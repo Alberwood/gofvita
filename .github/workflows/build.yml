@@ -1,0 +1,25 @@
+name: build-vpk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencias (zlib, kubridge stubs)
+        run: |
+          apt-get update -qq && apt-get install -y -qq git cmake make || true
+          vdpm zlib || true
+          git clone --depth 1 https://github.com/bythos14/kubridge /tmp/kubridge
+          cd /tmp/kubridge && git fetch --depth 1 origin exceptions_mprotect && git checkout FETCH_HEAD || true
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && cmake --install build --prefix $VITASDK/arm-vita-eabi
+          cp build/kubridge.skprx /tmp/ || true
+      - name: build
+        run: |
+          cmake -S . -B build && cmake --build build -j2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoFVita00
+          path: |
+            build/GoFVita00.vpk
+            /tmp/kubridge.skprx
