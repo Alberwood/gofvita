@@ -10,7 +10,7 @@ set(VITA_APP_NAME "GoF Vita - Fase 0")
 set(VITA_TITLEID "GOFVITA00")
 set(VITA_VERSION "00.01")
 
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11 -mfloat-abi=softfp")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c)
 target_link_libraries(gofvita
   kubridge_stub
