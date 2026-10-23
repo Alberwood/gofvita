@@ -6,20 +6,29 @@ jobs:
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - name: dependencias (zlib, kubridge stubs)
+
+      - name: 1 - zlib
+        run: vdpm zlib
+
+      - name: 2 - stubs do kubridge (so as stubs, sem compilar o plugin)
         run: |
-          apt-get update -qq && apt-get install -y -qq git cmake make || true
-          vdpm zlib || true
           git clone --depth 1 https://github.com/bythos14/kubridge /tmp/kubridge
-          cd /tmp/kubridge && git fetch --depth 1 origin exceptions_mprotect && git checkout FETCH_HEAD || true
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 && cmake --install build --prefix $VITASDK/arm-vita-eabi
-          cp build/kubridge.skprx /tmp/ || true
-      - name: build
+          cmake -S /tmp/kubridge -B /tmp/kubridge/build
+          cmake --build /tmp/kubridge/build --target kubridge_all
+          cmake --install /tmp/kubridge/build --prefix $VITASDK/arm-vita-eabi
+          ls $VITASDK/arm-vita-eabi/lib | grep -i kubridge
+          ls $VITASDK/arm-vita-eabi/include | grep -i kubridge
+
+      - name: 3 - build do VPK
         run: |
-          cmake -S . -B build && cmake --build build -j2
+          cmake -S . -B build
+          cmake --build build --verbose
+
+      - name: 3b - mostrar erro (se falhou)
+        if: failure()
+        run: cmake --build build --verbose 2>&1 | grep -iE "error|undefined|cannot find|no such" | head -40
+
       - uses: actions/upload-artifact@v4
         with:
           name: GoFVita00
-          path: |
-            build/GoFVita00.vpk
-            /tmp/kubridge.skprx
+          path: build/GoFVita00.vpk
