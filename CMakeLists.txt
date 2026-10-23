@@ -15,8 +15,7 @@ add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
-  SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceThreadmgr_stub
-  SceDisplay_stub SceCtrl_stub SceRtc_stub)
+  SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub)
 
 vita_create_self(eboot.bin gofvita UNSAFE)
 vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
