@@ -7,6 +7,10 @@
 /* Fase 1: so um punhado de funcoes simples, para testar o mecanismo.
    ATENCAO: o binario iOS usa softfp ABI para float; as funcoes que recebem/retornam
    float/double precisarao de adaptadores (Fase 2). */
+extern char s_list_hook, s_list_unhook, s_throw_fatal;
+extern char rb_insert __asm__("_ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_") __attribute__((weak));
+extern char rb_decrement __asm__("_ZSt18_Rb_tree_decrementPSt18_Rb_tree_node_base") __attribute__((weak));
+extern char str_assign __asm__("_ZNSs6assignEPKcj") __attribute__((weak));
 extern char s_addsf;
 extern char s_subsf;
 extern char s_mulsf;
@@ -81,7 +85,12 @@ static const shim_t tab[] = {
   {"_strlen", strlen}, {"_strcmp", strcmp}, {"_strncmp", strncmp}, {"_strcpy", strcpy},
   {"_strncpy", strncpy}, {"_strcat", strcat}, {"_strchr", strchr}, {"_strstr", strstr},
   {"_atoi", atoi}, {"_abort", abort},
-  {"_time", time}, {"_exit", exit},
+  {"_time", time},
+  {"__ZNSt15_List_node_base4hookEPS_", &s_list_hook}, {"__ZNSt15_List_node_base6unhookEv", &s_list_unhook},
+  {"__ZSt17__throw_bad_allocv", &s_throw_fatal}, {"__ZSt20__throw_length_errorPKc", &s_throw_fatal}, {"__ZSt20__throw_out_of_rangePKc", &s_throw_fatal},
+  {"__ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_", &rb_insert},
+  {"__ZSt18_Rb_tree_decrementPSt18_Rb_tree_node_base", &rb_decrement},
+  {"__ZNSs6assignEPKcm", &str_assign}, {"_exit", exit},
   {"___addsf3vfp", &s_addsf},
   {"___subsf3vfp", &s_subsf},
   {"___mulsf3vfp", &s_mulsf},
@@ -152,6 +161,6 @@ static const shim_t tab[] = {
   {NULL, NULL}
 };
 uintptr_t shim_lookup(const char *name) {
-  for (const shim_t *s = tab; s->n; s++) if (!strcmp(s->n, name)) return (uintptr_t)s->f;
+  for (const shim_t *s = tab; s->n; s++) if (s->f && !strcmp(s->n, name)) return (uintptr_t)s->f;
   return 0;
 }

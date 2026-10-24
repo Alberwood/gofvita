@@ -9,8 +9,23 @@ static char **names; static uint32_t nnames, delta_; static uint32_t counts[4096
 
 void stubs_set_names(char **n, uint32_t cnt, uint32_t delta) { names = n; nnames = cnt; delta_ = delta; }
 
+static const char *gstr(uint32_t p) { return (p >= 0x90000000u && p < 0x901a8000u) ? (const char *)(uintptr_t)p : "?"; }
+static uint32_t objc_total;
+
 uint32_t stub_trace(uint32_t idx, uint32_t *regs) {
   total++;
+  if (idx < nnames && !strncmp(names[idx], "_objc_msgSend", 13)) {
+    if (objc_total++ < 800) {
+      const char *sel = gstr(regs[1]);
+      log_printf("[objc] %s sel=%s r0=%08x r2=%08x r3=%08x lr_orig=%08x", names[idx], sel, regs[0], regs[2], regs[3], (regs[4] & ~1u) - delta_);
+      if (!strcmp(sel, "initWithCharacters:length:") && regs[3] < 200 && regs[2]) {
+        char b[220]; uint16_t *u = (uint16_t *)(uintptr_t)regs[2]; uint32_t i;
+        for (i = 0; i < regs[3]; i++) b[i] = u[i] < 128 ? (char)u[i] : '?';
+        b[i] = 0; log_printf("        utf16: \"%s\"", b);
+      }
+    }
+    return 0;
+  }
   if (idx < nnames && idx < 4096 && counts[idx]++ < 3 && total < 4000)
     log_printf("[imp] %s r0=%08x r1=%08x r2=%08x r3=%08x lr_orig=%08x", names[idx],
                regs[0], regs[1], regs[2], regs[3], (regs[4] & ~1u) - delta_);

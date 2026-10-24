@@ -159,5 +159,18 @@ int loader_run(const char *ipa_path) {
     log_printf("init %d: ok", i);
   }
   log_printf("== static initializers concluidos ==");
+
+  /* --- Fase 2b: sequencia do AppView initGLES (sem ObjC) --- */
+  #define G(a) ((uintptr_t)((a) + DELTA) | 1u)
+  typedef uint32_t (*g1)(uint32_t);
+  typedef uint32_t (*g2)(uint32_t, uint32_t);
+  uint32_t eng = (uint32_t)(uintptr_t)calloc(1, 0xb8);
+  log_printf("Engine obj @%08x; chamando Engine::Engine() ...", eng);
+  ((g1)G(0x8cec))(eng);                       log_printf("Engine::Engine ok");
+  log_printf("Engine::InitGL ...");           ((g1)G(0x8794))(eng); log_printf("Engine::InitGL ok");
+  log_printf("Engine::Initialize(OnCreateApplication) ...");
+  ((g2)G(0x8764))(eng, (uint32_t)G(0x19c98)); log_printf("Engine::Initialize ok");
+  ((g2)G(0x8784))(eng, (uint32_t)G(0x1a34c)); log_printf("SetOnDestroyApp ok");
+  log_printf("== engine criada ==");
   return 0;
 }

@@ -89,3 +89,9 @@ static void *sjlj_top;
 void s_sjlj_register(void *ctx) { *(void **)ctx = sjlj_top; sjlj_top = ctx; }
 void s_sjlj_unregister(void *ctx) { sjlj_top = *(void **)ctx; }
 void s_sjlj_resume(void *exc) { log_printf("SjLj_Resume chamado (excecao) - nao suportado ainda"); abort(); }
+
+/* std::list (libstdc++ antigo): _List_node_base { next, prev } */
+typedef struct LN { struct LN *next, *prev; } LN;
+void s_list_hook(LN *self, LN *pos) { self->next = pos; self->prev = pos->prev; pos->prev->next = self; pos->prev = self; }
+void s_list_unhook(LN *self) { LN *n = self->next, *p = self->prev; p->next = n; n->prev = p; }
+void s_throw_fatal(void) { log_printf("__throw_* chamado (excecao C++) - nao suportado"); abort(); }
