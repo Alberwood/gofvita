@@ -9,6 +9,20 @@
 #include "probe.h"
 #include "ipa.h"
 #include "loader.h"
+#include <stdio.h>
+#include <kubridge.h>
+#include <psp2/io/stat.h>
+#include <psp2/io/fcntl.h>
+#define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
+static void on_fault(KuKernelExceptionContext *c) {
+  static const char *tn[] = { "DATA ABORT", "PREFETCH ABORT", "UNDEFINED" };
+  log_printf("!!! CRASH: %s  pc=%08x (orig %08x)  lr=%08x (orig %08x)  sp=%08x  FAR=%08x FSR=%08x",
+             c->exceptionType < 3 ? tn[c->exceptionType] : "?", c->pc, (c->pc & ~1u) - DELTA_, c->lr, (c->lr & ~1u) - DELTA_, c->sp, c->FAR, c->FSR);
+  log_printf("    r0=%08x r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x r6=%08x r7=%08x", c->r0, c->r1, c->r2, c->r3, c->r4, c->r5, c->r6, c->r7);
+  log_printf("    r8=%08x r9=%08x r10=%08x r11=%08x r12=%08x", c->r8, c->r9, c->r10, c->r11, c->r12);
+  log_close();
+  sceKernelExitProcess(0);
+}
 
 int _newlib_heap_size_user = 96 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
@@ -30,6 +44,14 @@ int main(void) {
                rd32(bin + 4), rd32(bin + 8), rd32(bin + 12), rd32(bin + 16));
     /* esperado: feedface 12 6 2 */
     free(bin);
+  }
+  for (int t = 0; t < 3; t++) kuKernelRegisterExceptionHandler(t, on_fault, NULL, NULL);
+  {
+    SceIoStat st;
+    if (sceIoGetstat("ux0:data/gof/app/.done", &st) < 0) {
+      log_printf("== primeira execucao: extraindo arquivos do IPA ==");
+      if (ipa_extract(IPA_PATH, "ux0:data/gof/app") == 0) { FILE *d = fopen("ux0:data/gof/app/.done", "wb"); if (d) fclose(d); }
+    }
   }
   log_printf("== loader ==");
   int r = loader_run(IPA_PATH);

@@ -11,6 +11,7 @@
 #include "log.h"
 #include "shims.h"
 #include "stubs.h"
+#include "objc_rt.h"
 
 #ifndef SCE_KERNEL_MEMBLOCK_TYPE_USER_RX
 #define SCE_KERNEL_MEMBLOCK_TYPE_USER_RX (0x0C20D050)
@@ -96,6 +97,7 @@ int loader_run(const char *ipa_path) {
     if (addr >= IMG_LO && addr + 4 <= IMG_HI) { wr32(img + (addr - IMG_LO), val); nex++; }
   }
   log_printf("externas: %u relocacoes, %u simbolos distintos", nex, nn);
+  objc_rt_init(names, nn, DELTA);
 
   /* --- imports (slots lazy / non-lazy) --- */
   uint32_t isz; uint8_t *it = read_file("app0:data/import_slots.tsv", &isz);

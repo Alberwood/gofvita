@@ -11,6 +11,7 @@ extern char s_list_hook, s_list_unhook, s_throw_fatal;
 extern char rb_insert __asm__("_ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_") __attribute__((weak));
 extern char rb_decrement __asm__("_ZSt18_Rb_tree_decrementPSt18_Rb_tree_node_base") __attribute__((weak));
 extern char str_assign __asm__("_ZNSs6assignEPKcj") __attribute__((weak));
+extern char s_objc_msgSend;
 extern char s_addsf;
 extern char s_subsf;
 extern char s_mulsf;
@@ -86,6 +87,7 @@ static const shim_t tab[] = {
   {"_strncpy", strncpy}, {"_strcat", strcat}, {"_strchr", strchr}, {"_strstr", strstr},
   {"_atoi", atoi}, {"_abort", abort},
   {"_time", time},
+  {"_objc_msgSend", &s_objc_msgSend},
   {"__ZNSt15_List_node_base4hookEPS_", &s_list_hook}, {"__ZNSt15_List_node_base6unhookEv", &s_list_unhook},
   {"__ZSt17__throw_bad_allocv", &s_throw_fatal}, {"__ZSt20__throw_length_errorPKc", &s_throw_fatal}, {"__ZSt20__throw_out_of_rangePKc", &s_throw_fatal},
   {"__ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_", &rb_insert},

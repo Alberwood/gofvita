@@ -1,0 +1,187 @@
+/* Mini "Foundation": implementa so o subconjunto de mensagens ObjC que a engine usa
+   (NSString, NSFileManager, NSFileHandle, NSData, NSBundle, NSArray). Todo o resto -> nil + log. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include "objc_rt.h"
+#include "log.h"
+
+#define APP_ROOT  "ux0:data/gof/app"
+#define SAVE_ROOT "ux0:data/gof/save"
+#define CLS_BASE  0xA0000000u
+#define INT_BASE  0xA0004000u
+enum { C_HANDLE = 0, C_DATA, C_ARRAY, C_ATTRS, C_MANAGER, C_BUNDLE };
+
+typedef struct Obj {          /* os 4 primeiros campos = layout de CFConstantString */
+  uint32_t isa, flags; char *s; int32_t len;
+  FILE *fp; uint8_t *data; uint32_t dlen; uint64_t fsize; char **items; uint32_t nitems;
+} Obj;
+
+static char **cls_names; static uint32_t ncls, cfstr_isa, delta_;
+
+void objc_rt_init(char **names, uint32_t n, uint32_t delta) {
+  cls_names = names; ncls = n; delta_ = delta; cfstr_isa = 0;
+  for (uint32_t i = 0; i < n; i++) if (!strcmp(names[i], "___CFConstantStringClassReference")) cfstr_isa = CLS_BASE + 16 * i;
+  log_printf("objc_rt: CFString isa = %08x, %u classes externas", cfstr_isa, n);
+  mkdir("ux0:data/gof/save", 0777);
+}
+
+static Obj *mk(uint32_t isa) { Obj *o = calloc(1, sizeof *o); o->isa = isa; return o; }
+static Obj *mkstr(const char *s, int n) {
+  Obj *o = mk(cfstr_isa); o->flags = 0x7c8; o->s = malloc(n + 1); memcpy(o->s, s, n); o->s[n] = 0; o->len = n; return o;
+}
+static int valid(uint32_t p) { return p >= 0x81000000u && p < 0xA0000000u || (p >= 0x90000000u && p < 0x901a8000u); }
+static int is_str(uint32_t p) { return p && cfstr_isa && valid(p) && *(uint32_t *)(uintptr_t)p == cfstr_isa; }
+static const char *S(uint32_t p) { return is_str(p) ? ((Obj *)(uintptr_t)p)->s : ""; }
+static const char *class_of(uint32_t p) {
+  if (p >= CLS_BASE && p < INT_BASE) { uint32_t i = (p - CLS_BASE) / 16; return i < ncls ? cls_names[i] : NULL; }
+  return NULL;
+}
+static uint32_t cls_internal(int k) { return INT_BASE + 16 * k; }
+static int kind(uint32_t p) { if (!valid(p)) return -1; uint32_t isa = *(uint32_t *)(uintptr_t)p; return (isa >= INT_BASE && isa < INT_BASE + 256) ? (int)((isa - INT_BASE) / 16) : -1; }
+
+static char *expand(const char *p) {              /* '~' -> SAVE_ROOT */
+  static char b[512];
+  if (p[0] == '~') snprintf(b, sizeof b, SAVE_ROOT "%s", p + 1); else snprintf(b, sizeof b, "%s", p);
+  return b;
+}
+static void mkdirs(const char *path) {
+  char b[512]; snprintf(b, sizeof b, "%s", path);
+  for (char *q = b + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(b, 0777); *q = '/'; }
+  mkdir(b, 0777);
+}
+
+static void fmt(char *out, size_t cap, const char *f, uint32_t *args, int nargs) {
+  size_t o = 0; int ai = 0;
+  for (; *f && o + 1 < cap; f++) {
+    if (*f != '%') { out[o++] = *f; continue; }
+    f++;
+    if (*f == '%') { out[o++] = '%'; continue; }
+    while (*f && strchr("0123456789.lh", *f)) f++;
+    uint32_t a = ai < nargs ? args[ai++] : 0;
+    char tmp[64]; const char *r = tmp;
+    if (*f == '@') r = S(a); else if (*f == 's') r = valid(a) ? (const char *)(uintptr_t)a : "";
+    else if (*f == 'd' || *f == 'i') snprintf(tmp, sizeof tmp, "%d", (int)a);
+    else if (*f == 'u') snprintf(tmp, sizeof tmp, "%u", a); else if (*f == 'x') snprintf(tmp, sizeof tmp, "%x", a);
+    else tmp[0] = 0;
+    while (*r && o + 1 < cap) out[o++] = *r++;
+  }
+  out[o] = 0;
+}
+
+#define IS(x) (!strcmp(sel, x))
+static char seen[64][40]; static int nseen;
+
+uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6, uint32_t a7) {
+  if (!self) return 0;
+  const char *cn = class_of(self);
+
+  /* ---- mensagens para classes ---- */
+  if (cn) {
+    if (IS("alloc")) {
+      if (!strcmp(cn, "_OBJC_CLASS_$_NSString") || !strcmp(cn, "_OBJC_CLASS_$_NSMutableString")) return (uint32_t)(uintptr_t)mkstr("", 0);
+      if (strstr(cn, "NSData")) return (uint32_t)(uintptr_t)mk(cls_internal(C_DATA));
+    }
+    if (IS("defaultManager")) { static Obj *m; if (!m) m = mk(cls_internal(C_MANAGER)); return (uint32_t)(uintptr_t)m; }
+    if (IS("mainBundle"))     { static Obj *b; if (!b) b = mk(cls_internal(C_BUNDLE)); return (uint32_t)(uintptr_t)b; }
+    if (IS("fileHandleForReadingAtPath:") || IS("fileHandleForWritingAtPath:")) {
+      char *p = expand(S(a2)); FILE *f = fopen(p, IS("fileHandleForReadingAtPath:") ? "rb" : "r+b");
+      if (!f) { log_printf("[fs] abrir falhou: %s", p); return 0; }
+      Obj *h = mk(cls_internal(C_HANDLE)); h->fp = f; return (uint32_t)(uintptr_t)h;
+    }
+    goto unknown;
+  }
+  int k = kind(self);
+  Obj *o = (Obj *)(uintptr_t)self;
+
+  if (IS("release") || IS("retain") || IS("autorelease")) return self;
+
+  /* ---- NSString ---- */
+  if (is_str(self)) {
+    if (IS("initWithFormat:")) {
+      uint32_t args[4] = { a3, a4, a5, a6 }; char b[512]; fmt(b, sizeof b, S(a2), args, 4);
+      o->len = strlen(b); o->s = strdup(b); return self;
+    }
+    if (IS("initWithCharacters:length:")) {
+      uint16_t *u = (uint16_t *)(uintptr_t)a2; char *b = malloc(a3 + 1);
+      for (uint32_t i = 0; i < a3; i++) b[i] = u[i] < 128 ? (char)u[i] : '?';
+      b[a3] = 0; o->s = b; o->len = a3; return self;
+    }
+    if (IS("initWithUTF8String:")) { const char *c = (const char *)(uintptr_t)a2; o->s = strdup(c); o->len = strlen(c); return self; }
+    if (IS("stringByExpandingTildeInPath")) { char *e = expand(o->s); return (uint32_t)(uintptr_t)mkstr(e, strlen(e)); }
+    if (IS("stringByAppendingString:")) {
+      const char *b = S(a2); int n = o->len + strlen(b); char *t = malloc(n + 1);
+      memcpy(t, o->s, o->len); strcpy(t + o->len, b); Obj *r = mkstr(t, n); free(t); return (uint32_t)(uintptr_t)r;
+    }
+    if (IS("length")) return o->len;
+    if (strstr(sel, "getCharacters:")) {
+      uint16_t *dst = (uint16_t *)(uintptr_t)a2; uint32_t loc = 0, len = o->len;
+      if (strstr(sel, "range")) { loc = a3; len = a4; }
+      for (uint32_t i = 0; i < len && loc + i < (uint32_t)o->len; i++) dst[i] = (uint8_t)o->s[loc + i];
+      return 0;
+    }
+    goto unknown;
+  }
+  /* ---- objetos internos ---- */
+  switch (k) {
+  case C_MANAGER: {
+    if (IS("fileExistsAtPath:isDirectory:")) {
+      struct stat st; char *p = expand(S(a2)); int ok = stat(p, &st) == 0;
+      if (a3) *(uint8_t *)(uintptr_t)a3 = ok && S_ISDIR(st.st_mode);
+      return ok;
+    }
+    if (IS("fileAttributesAtPath:traverseLink:")) {
+      struct stat st; char *p = expand(S(a2)); if (stat(p, &st) != 0) return 0;
+      Obj *r = mk(cls_internal(C_ATTRS)); r->fsize = st.st_size; return (uint32_t)(uintptr_t)r;
+    }
+    if (IS("createDirectoryAtPath:attributes:")) { mkdirs(expand(S(a2))); return 1; }
+    if (IS("removeItemAtPath:error:")) { return remove(expand(S(a2))) == 0; }
+    if (IS("createFileAtPath:contents:attributes:")) {
+      char *p = expand(S(a2)); FILE *f = fopen(p, "wb"); if (!f) return 0; fclose(f); return 1;
+    }
+    if (IS("directoryContentsAtPath:")) {
+      char *p = expand(S(a2)); DIR *d = opendir(p); if (!d) return 0;
+      Obj *a = mk(cls_internal(C_ARRAY)); struct dirent *e;
+      while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        a->items = realloc(a->items, sizeof(char *) * (a->nitems + 1)); a->items[a->nitems++] = strdup(e->d_name);
+      }
+      closedir(d); return (uint32_t)(uintptr_t)a;
+    }
+    break;
+  }
+  case C_ATTRS: if (IS("fileSize")) return o->fsize; break;
+  case C_ARRAY:
+    if (IS("count")) return o->nitems;
+    if (IS("objectAtIndex:")) return a2 < o->nitems ? (uint32_t)(uintptr_t)mkstr(o->items[a2], strlen(o->items[a2])) : 0;
+    break;
+  case C_BUNDLE:
+    if (IS("bundlePath")) return (uint32_t)(uintptr_t)mkstr(APP_ROOT, strlen(APP_ROOT));
+    if (IS("preferredLocalizations")) {
+      Obj *a = mk(cls_internal(C_ARRAY)); a->items = malloc(sizeof(char *)); a->items[0] = strdup("en"); a->nitems = 1; return (uint32_t)(uintptr_t)a;
+    }
+    break;
+  case C_HANDLE:
+    if (IS("seekToFileOffset:")) { fseek(o->fp, a2, SEEK_SET); return 0; }
+    if (IS("closeFile")) { fclose(o->fp); o->fp = NULL; return 0; }
+    if (IS("readDataOfLength:")) {
+      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(a2 ? a2 : 1); d->dlen = fread(d->data, 1, a2, o->fp); return (uint32_t)(uintptr_t)d;
+    }
+    if (IS("writeData:")) { if (kind(a2) == C_DATA) { Obj *d = (Obj *)(uintptr_t)a2; fwrite(d->data, 1, d->dlen, o->fp); fflush(o->fp); } return 0; }
+    break;
+  case C_DATA:
+    if (IS("initWithBytes:length:")) { o->data = malloc(a3 ? a3 : 1); memcpy(o->data, (void *)(uintptr_t)a2, a3); o->dlen = a3; return self; }
+    if (strstr(sel, "getBytes:")) { uint32_t n = strstr(sel, "length") ? (a3 < o->dlen ? a3 : o->dlen) : o->dlen; memcpy((void *)(uintptr_t)a2, o->data, n); return 0; }
+    if (IS("length")) return o->dlen;
+    break;
+  }
+unknown:
+  {
+    int i; for (i = 0; i < nseen; i++) if (!strcmp(seen[i], sel)) break;
+    if (i == nseen && nseen < 64) { snprintf(seen[nseen++], 40, "%s", sel); log_printf("[objc?] sem implementacao: %s em %s (self=%08x k=%d)", sel, cn ? cn : "obj", self, k); }
+  }
+  return 0;
+}
