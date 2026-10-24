@@ -105,6 +105,9 @@ int loader_run(const char *ipa_path) {
   uint8_t *stubblk = alloc_fixed("gof_stubs", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, 0xA0010000u, 0x10000);
   if (!stubblk) return -1;
   uint8_t *stubbuf = calloc(1, 0x10000);
+  uint8_t *trampblk = alloc_fixed("gof_tramp", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, 0xA0020000u, 0x10000);
+  if (!trampblk) return -1;
+  uint8_t *trampbuf = calloc(1, 0x10000); uint32_t ntramp = 0;
   char **unres = calloc(2048, sizeof(char *));
   uint32_t nres = 0, nunres = 0, ndata = 0;
   line = strtok((char *)it, "\n");
@@ -114,11 +117,16 @@ int loader_run(const char *ipa_path) {
     if (slot < IMG_LO || slot + 4 > IMG_HI) continue;
     if (sym[0] == '(') continue;                            /* slot local: ja rebaseado */
     uintptr_t s = shim_lookup(sym);
-    if (s) { wr32(img + (slot - IMG_LO), (uint32_t)s); nres++; continue; }
+    if (s) {
+      if (ntramp * TRAMP_SIZE + TRAMP_SIZE > 0x10000) { log_printf("trampolins esgotados"); return -1; }
+      tramp_build(trampbuf + TRAMP_SIZE * ntramp, s);
+      wr32(img + (slot - IMG_LO), 0xA0020000u + TRAMP_SIZE * ntramp); ntramp++;
+      nres++; continue;
+    }
     if (!strcmp(sec, "__nl_symbol_ptr")) {                  /* dado externo: objeto falso zerado */
       wr32(img + (slot - IMG_LO), 0xA0008000u + 64 * ndata++); continue;
     }
-    if (nunres >= 2048) continue;
+    if (nunres >= 1000) continue;
     unres[nunres] = strdup(sym);
     stubs_build(stubbuf + STUB_SIZE * nunres, nunres);
     wr32(img + (slot - IMG_LO), 0xA0010000u + STUB_SIZE * nunres);
@@ -127,6 +135,8 @@ int loader_run(const char *ipa_path) {
   stubs_set_names(unres, nunres, DELTA);
   kuKernelCpuUnrestrictedMemcpy(stubblk, stubbuf, STUB_SIZE * nunres);
   kuKernelFlushCaches(stubblk, 0x10000);
+  kuKernelCpuUnrestrictedMemcpy(trampblk, trampbuf, TRAMP_SIZE * ntramp);
+  kuKernelFlushCaches(trampblk, 0x10000);
   log_printf("imports: %u com shim, %u com stub de rastreio, %u dados falsos", nres, nunres, ndata);
 
   /* --- copia para memoria final --- */
