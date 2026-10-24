@@ -10,6 +10,9 @@
 #include "ipa.h"
 #include "loader.h"
 
+int _newlib_heap_size_user = 96 * 1024 * 1024;
+unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+
 #define IPA_PATH "ux0:data/gof/GalaxyOnFire.ipa"
 
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }

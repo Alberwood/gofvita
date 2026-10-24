@@ -10,6 +10,7 @@
 #include "ipa.h"
 #include "log.h"
 #include "shims.h"
+#include "stubs.h"
 
 #ifndef SCE_KERNEL_MEMBLOCK_TYPE_USER_RX
 #define SCE_KERNEL_MEMBLOCK_TYPE_USER_RX (0x0C20D050)
@@ -99,7 +100,11 @@ int loader_run(const char *ipa_path) {
   /* --- imports (slots lazy / non-lazy) --- */
   uint32_t isz; uint8_t *it = read_file("app0:data/import_slots.tsv", &isz);
   if (!it) return -1;
-  uint32_t nres = 0, nunres = 0;
+  uint8_t *stubblk = alloc_fixed("gof_stubs", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, 0xA0010000u, 0x10000);
+  if (!stubblk) return -1;
+  uint8_t *stubbuf = calloc(1, 0x10000);
+  char **unres = calloc(2048, sizeof(char *));
+  uint32_t nres = 0, nunres = 0, ndata = 0;
   line = strtok((char *)it, "\n");
   while ((line = strtok(NULL, "\n"))) {
     char sec[40], sym[256]; unsigned slot;
@@ -107,14 +112,20 @@ int loader_run(const char *ipa_path) {
     if (slot < IMG_LO || slot + 4 > IMG_HI) continue;
     if (sym[0] == '(') continue;                            /* slot local: ja rebaseado */
     uintptr_t s = shim_lookup(sym);
-    if (s) { wr32(img + (slot - IMG_LO), (uint32_t)s); nres++; }
-    else {
-      /* marcador: 0xBAD00000 | indice -> se o jogo chamar, o crash mostra qual funcao */
-      wr32(img + (slot - IMG_LO), 0xBAD00000u | (nunres & 0xFFFFF)); nunres++;
-      if (!strcmp(sec, "__la_symbol_ptr") && nunres <= 400) log_printf("  sem shim: %s (idx %u)", sym, nunres - 1);
+    if (s) { wr32(img + (slot - IMG_LO), (uint32_t)s); nres++; continue; }
+    if (!strcmp(sec, "__nl_symbol_ptr")) {                  /* dado externo: objeto falso zerado */
+      wr32(img + (slot - IMG_LO), 0xA0008000u + 64 * ndata++); continue;
     }
+    if (nunres >= 2048) continue;
+    unres[nunres] = strdup(sym);
+    stubs_build(stubbuf + STUB_SIZE * nunres, nunres);
+    wr32(img + (slot - IMG_LO), 0xA0010000u + STUB_SIZE * nunres);
+    nunres++;
   }
-  log_printf("imports: %u com shim, %u sem shim", nres, nunres);
+  stubs_set_names(unres, nunres, DELTA);
+  kuKernelCpuUnrestrictedMemcpy(stubblk, stubbuf, STUB_SIZE * nunres);
+  kuKernelFlushCaches(stubblk, 0x10000);
+  log_printf("imports: %u com shim, %u com stub de rastreio, %u dados falsos", nres, nunres, ndata);
 
   /* --- copia para memoria final --- */
   uint32_t tsz = 0x16a000, dsz = 0x3d000;
@@ -137,6 +148,16 @@ int loader_run(const char *ipa_path) {
   /* amostra: palavra rebaseada em 0x16b4e8 (la_symbol_ptr[0]) e primeira instrucao da funcao de entrada */
   log_printf("amostra: stub[0] pool=%08x  inicio __text=%02x%02x", rd32(img + 0x1206d8 + 8 - IMG_LO),
              tb[0x2884 - IMG_LO], tb[0x2885 - IMG_LO]);
-  log_printf("== Fase 1 concluida sem executar o jogo ==");
+  log_printf("== imagem pronta ==");
+
+  /* --- Fase 2a: static initializers --- */
+  typedef void (*initfn)(void);
+  for (int i = 0; i < 28; i++) {
+    uint32_t f = rd32(img + mi + 4 * i);
+    log_printf("init %d: %08x (orig %08x) ...", i, f, (f & ~1u) - DELTA);
+    ((initfn)(uintptr_t)f)();
+    log_printf("init %d: ok", i);
+  }
+  log_printf("== static initializers concluidos ==");
   return 0;
 }
