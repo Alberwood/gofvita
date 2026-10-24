@@ -11,6 +11,9 @@
 #include "log.h"
 #include "shims.h"
 
+#ifndef SCE_KERNEL_MEMBLOCK_TYPE_USER_RX
+#define SCE_KERNEL_MEMBLOCK_TYPE_USER_RX (0x0C20D050)
+#endif
 #define DELTA (LOAD_BASE - IMG_LO)
 
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
