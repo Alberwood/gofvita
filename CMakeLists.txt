@@ -6,12 +6,12 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 0")
+set(VITA_APP_NAME "GoF Vita - Fase 1")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.01")
+set(VITA_VERSION "00.02")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
-add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c)
+add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
@@ -19,4 +19,7 @@ target_link_libraries(gofvita
 
 vita_create_self(eboot.bin gofvita UNSAFE)
 vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
-  VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
+  VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME}
+  FILE data/rebase_addrs.bin data/rebase_addrs.bin
+  FILE data/import_slots.tsv data/import_slots.tsv
+  FILE data/extern_relocs.tsv data/extern_relocs.tsv)
