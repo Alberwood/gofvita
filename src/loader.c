@@ -1,0 +1,139 @@
+/* Fase 1: carrega o Mach-O do iOS em LOAD_BASE, aplica rebase, liga imports a shims.
+   NAO executa nenhum codigo do jogo. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <psp2/kernel/sysmem.h>
+#include <kubridge.h>
+#include "loader.h"
+#include "ipa.h"
+#include "log.h"
+#include "shims.h"
+
+#define DELTA (LOAD_BASE - IMG_LO)
+
+static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static void wr32(uint8_t *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+
+static uint8_t *read_file(const char *path, uint32_t *sz) {
+  FILE *f = fopen(path, "rb");
+  if (!f) { log_printf("ERRO: nao abriu %s", path); return NULL; }
+  fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+  uint8_t *b = malloc(n + 1);
+  if (fread(b, 1, n, f) != (size_t)n) { log_printf("ERRO: leitura %s", path); free(b); fclose(f); return NULL; }
+  b[n] = 0; fclose(f); *sz = n; return b;
+}
+
+static void *alloc_fixed(const char *name, uint32_t type, uint32_t addr, uint32_t size) {
+  SceKernelAllocMemBlockKernelOpt opt; memset(&opt, 0, sizeof opt);
+  opt.size = sizeof opt; opt.attr = 0x1; opt.field_C = addr;
+  SceUID id = kuKernelAllocMemBlock(name, type, size, &opt);
+  if (id < 0) { log_printf("ERRO alloc %s @%08x+%x: 0x%08x", name, addr, size, id); return NULL; }
+  void *base = NULL; sceKernelGetMemBlockBase(id, &base);
+  log_printf("alloc %s @%p size %x ok", name, base, size);
+  return base;
+}
+
+int loader_run(const char *ipa_path) {
+  uint32_t binsz = 0;
+  uint8_t *bin = ipa_read_entry(ipa_path, ".app/GalaxyOnFire", &binsz);
+  if (!bin) return -1;
+  if (rd32(bin) != 0xfeedface) { log_printf("magic invalido"); return -1; }
+
+  /* --- segmentos --- */
+  uint8_t *img = calloc(1, IMG_HI - IMG_LO);
+  if (!img) { log_printf("sem memoria p/ imagem"); return -1; }
+  uint32_t ncmds = rd32(bin + 16), off = 28, entry = 0;
+  for (uint32_t i = 0; i < ncmds; i++) {
+    uint32_t cmd = rd32(bin + off), sz = rd32(bin + off + 4);
+    if (cmd == 1) {
+      char nm[17]; memcpy(nm, bin + off + 8, 16); nm[16] = 0;
+      uint32_t va = rd32(bin + off + 24), vs = rd32(bin + off + 28), fo = rd32(bin + off + 32), fs = rd32(bin + off + 36);
+      log_printf("segmento %-10s va=%08x vsize=%x foff=%x fsize=%x", nm, va, vs, fo, fs);
+      if (va >= IMG_LO && va + vs <= IMG_HI && fs) memcpy(img + (va - IMG_LO), bin + fo, fs);
+    } else if (cmd == 5) {                    /* LC_UNIXTHREAD: pc = estado[15] */
+      entry = rd32(bin + off + 16 + 15 * 4);
+    }
+    off += sz;
+  }
+  log_printf("entry pc (original) = %08x -> %08x", entry, entry + DELTA);
+
+  /* --- rebase --- */
+  uint32_t rsz; uint8_t *rb = read_file("app0:data/rebase_addrs.bin", &rsz);
+  if (!rb) return -1;
+  uint32_t n = rd32(rb), bad = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t a = rd32(rb + 4 + 4 * i);
+    if (a < IMG_LO || a + 4 > IMG_HI) { bad++; continue; }
+    uint8_t *p = img + (a - IMG_LO);
+    wr32(p, rd32(p) + DELTA);
+  }
+  log_printf("rebase: %u palavras, %u fora da imagem", n, bad);
+  free(rb);
+
+  /* --- bloco para simbolos externos falsos (isa de classes ObjC, typeinfo etc.) --- */
+  uint32_t dummy_sz = 0x10000;
+  uint8_t *dummy = alloc_fixed("gof_dummy", 0x0C20D060 /*USER_RW*/, 0xA0000000u, dummy_sz);
+  if (!dummy) return -1;
+  memset(dummy, 0, dummy_sz);
+
+  /* --- relocacoes externas --- */
+  uint32_t esz; uint8_t *et = read_file("app0:data/extern_relocs.tsv", &esz);
+  if (!et) return -1;
+  char **names = calloc(4096, sizeof(char *)); uint32_t nn = 0, nex = 0;
+  char *line = strtok((char *)et, "\n");                 /* cabecalho */
+  while ((line = strtok(NULL, "\n"))) {
+    char sec[40], sym[256]; unsigned addr, addend;
+    if (sscanf(line, "%x\t%39[^\t]\t%255[^\t]\t%x", &addr, sec, sym, &addend) != 4) continue;
+    uint32_t k; for (k = 0; k < nn; k++) if (!strcmp(names[k], sym)) break;
+    if (k == nn) { if (nn >= 4096) continue; names[nn++] = strdup(sym); }
+    uint32_t val = 0xA0000000u + 16 * k + addend;         /* objeto falso unico por simbolo */
+    if (addr >= IMG_LO && addr + 4 <= IMG_HI) { wr32(img + (addr - IMG_LO), val); nex++; }
+  }
+  log_printf("externas: %u relocacoes, %u simbolos distintos", nex, nn);
+
+  /* --- imports (slots lazy / non-lazy) --- */
+  uint32_t isz; uint8_t *it = read_file("app0:data/import_slots.tsv", &isz);
+  if (!it) return -1;
+  uint32_t nres = 0, nunres = 0;
+  line = strtok((char *)it, "\n");
+  while ((line = strtok(NULL, "\n"))) {
+    char sec[40], sym[256]; unsigned slot;
+    if (sscanf(line, "%x\t%39[^\t]\t%255[^\t]", &slot, sec, sym) != 3) continue;
+    if (slot < IMG_LO || slot + 4 > IMG_HI) continue;
+    if (sym[0] == '(') continue;                            /* slot local: ja rebaseado */
+    uintptr_t s = shim_lookup(sym);
+    if (s) { wr32(img + (slot - IMG_LO), (uint32_t)s); nres++; }
+    else {
+      /* marcador: 0xBAD00000 | indice -> se o jogo chamar, o crash mostra qual funcao */
+      wr32(img + (slot - IMG_LO), 0xBAD00000u | (nunres & 0xFFFFF)); nunres++;
+      if (!strcmp(sec, "__la_symbol_ptr") && nunres <= 400) log_printf("  sem shim: %s (idx %u)", sym, nunres - 1);
+    }
+  }
+  log_printf("imports: %u com shim, %u sem shim", nres, nunres);
+
+  /* --- copia para memoria final --- */
+  uint32_t tsz = 0x16a000, dsz = 0x3d000;
+  uint8_t *tb = alloc_fixed("gof_text", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, LOAD_BASE, tsz);
+  uint8_t *db = alloc_fixed("gof_data", 0x0C20D060, LOAD_BASE + tsz, dsz);
+  if (!tb || !db) return -1;
+  kuKernelCpuUnrestrictedMemcpy(tb, img, tsz);
+  memcpy(db, img + tsz, dsz);
+  kuKernelFlushCaches(tb, tsz);
+  log_printf("imagem copiada: texto %p, dados %p", tb, db);
+
+  /* --- verificacoes --- */
+  int ok = memcmp(tb, img, 64) == 0;                       /* texto lido de volta */
+  uint32_t mi = 0x16b01c - IMG_LO, goodinit = 0;
+  for (int i = 0; i < 28; i++) {
+    uint32_t f = rd32(img + mi + 4 * i);
+    if (f >= LOAD_BASE && f < LOAD_BASE + tsz) goodinit++;
+  }
+  log_printf("verificacao: leitura do texto %s; static initializers validos %u/28", ok ? "ok" : "DIFERENTE", goodinit);
+  /* amostra: palavra rebaseada em 0x16b4e8 (la_symbol_ptr[0]) e primeira instrucao da funcao de entrada */
+  log_printf("amostra: stub[0] pool=%08x  inicio __text=%02x%02x", rd32(img + 0x1206d8 + 8 - IMG_LO),
+             tb[0x2884 - IMG_LO], tb[0x2885 - IMG_LO]);
+  log_printf("== Fase 1 concluida sem executar o jogo ==");
+  return 0;
+}

@@ -8,6 +8,7 @@
 #include "log.h"
 #include "probe.h"
 #include "ipa.h"
+#include "loader.h"
 
 #define IPA_PATH "ux0:data/gof/GalaxyOnFire.ipa"
 
@@ -17,7 +18,6 @@ int main(void) {
   log_open("ux0:data/gof/log.txt");
   log_printf("GoF Vita fase 0 (build " __DATE__ " " __TIME__ ")");
 
-  probe_memory();
 
   log_printf("== IPA ==");
   uint32_t sz = 0;
@@ -28,6 +28,9 @@ int main(void) {
     /* esperado: feedface 12 6 2 */
     free(bin);
   }
+  log_printf("== loader ==");
+  int r = loader_run(IPA_PATH);
+  log_printf("loader_run -> %d", r);
   log_printf("== fim ==");
   log_close();
   sceKernelDelayThread(2 * 1000 * 1000);
