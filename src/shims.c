@@ -80,9 +80,10 @@ extern char s_guard_release;
 extern char s_sjlj_register;
 extern char s_sjlj_unregister;
 extern char s_sjlj_resume;
+void *g_malloc(size_t); void *g_calloc(size_t, size_t); void *g_realloc(void *, size_t);
 typedef struct { const char *n; void *f; } shim_t;
 static const shim_t tab[] = {
-  {"_malloc", malloc}, {"_free", free}, {"_realloc", realloc}, {"_calloc", calloc},
+  {"_malloc", g_malloc}, {"_free", free}, {"_realloc", g_realloc}, {"_calloc", g_calloc},
   {"_memcpy", memcpy}, {"_memmove", memmove}, {"_memset", memset}, {"_memcmp", memcmp},
   {"_strlen", strlen}, {"_strcmp", strcmp}, {"_strncmp", strncmp}, {"_strcpy", strcpy},
   {"_strncpy", strncpy}, {"_strcat", strcat}, {"_strchr", strchr}, {"_strstr", strstr},

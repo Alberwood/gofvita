@@ -79,7 +79,15 @@ void  s_assert_rtn(const char *fn, const char *file, int line, const char *expr)
   log_printf("ASSERT: %s (%s:%d) em %s", expr, file, line, fn); abort();
 }
 /* C++ */
-void *s_new(size_t n) { return malloc(n ? n : 1); }
+#include <malloc.h>
+#include "log.h"
+static int mem_fail_n;
+static void mem_fail(const char *w, size_t n) { if (mem_fail_n++ < 20) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s(%u) FALHOU  arena=%d usado=%d livre=%d", w, (unsigned)n, mi.arena, mi.uordblks, mi.fordblks); } }
+void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", n); return p; }
+void *g_calloc(size_t a, size_t b) { void *p = calloc(a, b); if (!p && a && b) mem_fail("calloc", a * b); return p; }
+void *g_realloc(void *q, size_t n) { void *p = realloc(q, n); if (!p && n) mem_fail("realloc", n); return p; }
+void log_mem(const char *tag) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s: arena=%d usado=%d livre=%d", tag, mi.arena, mi.uordblks, mi.fordblks); }
+void *s_new(size_t n) { return g_malloc(n ? n : 1); }
 void  s_delete(void *p) { free(p); }
 int   s_cxa_atexit(void (*f)(void *), void *a, void *d) { return 0; }
 int   s_guard_acquire(volatile uint8_t *g) { return *g ? 0 : 1; }

@@ -1,6 +1,7 @@
 /* Fase 1: carrega o Mach-O do iOS em LOAD_BASE, aplica rebase, liga imports a shims.
    NAO executa nenhum codigo do jogo. */
 #include <sys/time.h>
+void log_mem(const char *);
 #include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <unistd.h>
@@ -187,6 +188,7 @@ int loader_run(const char *ipa_path) {
   log_printf("Engine::Initialize(OnCreateApplication) ...");
   ((g2)G(0x8764))(eng, (uint32_t)G(0x19c98)); log_printf("Engine::Initialize ok");
   ((g2)G(0x8784))(eng, (uint32_t)G(0x1a34c)); log_printf("SetOnDestroyApp ok");
+  log_mem("engine criada");
   log_printf("== engine criada ==");
 
   /* --- Fase 3a: laco de quadros (AppView drawView -> ApplicationManager::OnUpdate(long long ms)) --- */
@@ -205,6 +207,7 @@ int loader_run(const char *ipa_path) {
       uint32_t now = (uint32_t)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_usec - t0.tv_usec) / 1000);
       uint32_t dt = now - last; if (dt > 100) dt = 100; if (dt < 1) dt = 1;
       last = now;
+      if (fr < 3) log_mem("antes do quadro");
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
       tramp_trace_on = (fr < 3);
       OnUpdate(am, dt, 0);

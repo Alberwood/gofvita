@@ -21,6 +21,13 @@ static void on_fault(KuKernelExceptionContext *c) {
              c->exceptionType < 3 ? tn[c->exceptionType] : "?", c->pc, (c->pc & ~1u) - DELTA_, c->lr, (c->lr & ~1u) - DELTA_, c->sp, c->FAR, c->FSR);
   log_printf("    r0=%08x r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x r6=%08x r7=%08x", c->r0, c->r1, c->r2, c->r3, c->r4, c->r5, c->r6, c->r7);
   log_printf("    r8=%08x r9=%08x r10=%08x r11=%08x r12=%08x", c->r8, c->r9, c->r10, c->r11, c->r12);
+  { /* pilha: palavras que parecem enderecos do jogo (traduzidos para o original) */
+    uint32_t *sp = (uint32_t *)(uintptr_t)c->sp; int n = 0;
+    for (int i = 0; i < 400 && n < 24; i++) {
+      uint32_t v = sp[i];
+      if (v >= 0x90000000u && v < 0x9016a000u) { log_printf("    stack[%d] = %08x (orig %08x)", i, v, (v & ~1u) - DELTA_); n++; }
+    }
+  }
   log_close();
   sceKernelExitProcess(0);
 }
