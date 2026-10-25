@@ -175,6 +175,7 @@ int loader_run(const char *ipa_path) {
     ((initfn)(uintptr_t)f)();
     log_printf("init %d: ok", i);
   }
+  log_mem("apos static init");
   log_printf("== static initializers concluidos ==");
 
   /* --- Fase 2b: sequencia do AppView initGLES (sem ObjC) --- */
@@ -184,7 +185,7 @@ int loader_run(const char *ipa_path) {
   uint32_t eng = (uint32_t)(uintptr_t)calloc(1, 0xb8);
   log_printf("Engine obj @%08x; chamando Engine::Engine() ...", eng);
   ((g1)G(0x8cec))(eng);                       log_printf("Engine::Engine ok");
-  log_printf("Engine::InitGL ...");           ((g1)G(0x8794))(eng); log_printf("Engine::InitGL ok");
+  log_printf("Engine::InitGL ...");           ((g1)G(0x8794))(eng); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
   log_printf("Engine::Initialize(OnCreateApplication) ...");
   ((g2)G(0x8764))(eng, (uint32_t)G(0x19c98)); log_printf("Engine::Initialize ok");
   ((g2)G(0x8784))(eng, (uint32_t)G(0x1a34c)); log_printf("SetOnDestroyApp ok");

@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <kubridge.h>
 #include <vitaGL.h>
+void log_mem(const char *);
 #include <psp2/io/stat.h>
 #include <psp2/io/fcntl.h>
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
@@ -32,7 +33,7 @@ static void on_fault(KuKernelExceptionContext *c) {
   sceKernelExitProcess(0);
 }
 
-int _newlib_heap_size_user = 96 * 1024 * 1024;
+int _newlib_heap_size_user = 128 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
 #define IPA_PATH "ux0:data/gof/GalaxyOnFire.ipa"
@@ -61,9 +62,11 @@ int main(void) {
       if (ipa_extract(IPA_PATH, "ux0:data/gof/app") == 0) { FILE *d = fopen("ux0:data/gof/app/.done", "wb"); if (d) fclose(d); }
     }
   }
+  log_mem("antes do vitaGL");
   log_printf("== vitaGL ==");
   vglInitExtended(0, 960, 544, 0x1000000, SCE_GXM_MULTISAMPLE_NONE);
   vglWaitVblankStart(GL_TRUE);
+  log_mem("depois do vitaGL");
   log_printf("vitaGL ok");
   log_printf("== loader ==");
   int r = loader_run(IPA_PATH);
