@@ -1,0 +1,51 @@
+/* Fase 3b: GL ES 1.1 (ponto fixo) do jogo -> vitaGL.
+   Todos os parametros sao inteiros/ponteiros (as variantes *x recebem GLfixed), entao nao ha problema de ABI softfp;
+   o trampolim ja alinha a pilha e copia os argumentos de pilha (glTexImage2D tem 9). */
+#include <string.h>
+#include <vitaGL.h>
+#include "gl_shims.h"
+
+#define SCR_W 960
+#define SCR_H 544
+#define GAME_W 480
+#define GAME_H 320
+/* 480x320 -> escala 1.7 -> 816x544, centralizado (barras laterais de 72 px) */
+#define SC_NUM 17
+#define SC_DEN 10
+#define OFF_X ((SCR_W - GAME_W * SC_NUM / SC_DEN) / 2)
+
+static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
+  glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
+}
+/* FBO "OES": o jogo so os usa dentro do AppView (ObjC), que nao executamos; basta responder "completo". */
+static void s_genobj(GLsizei n, GLuint *p) { for (GLsizei i = 0; i < n; i++) p[i] = 1 + i; }
+static void s_nop3(GLenum a, GLuint b) { (void)a; (void)b; }
+static void s_nop_del(GLsizei n, const GLuint *p) { (void)n; (void)p; }
+static void s_fbrb(GLenum a, GLenum b, GLenum c, GLuint d) { (void)a; (void)b; (void)c; (void)d; }
+static GLenum s_fbstatus(GLenum t) { (void)t; return 0x8CD5; }
+static void s_rbstorage(GLenum t, GLenum f, GLsizei w, GLsizei h) { (void)t; (void)f; (void)w; (void)h; }
+static void s_rbparam(GLenum t, GLenum p, GLint *v) { (void)t; *v = (p == 0x8D42) ? GAME_W : GAME_H; }
+
+typedef struct { const char *n; void *f; } glshim_t;
+#define S(x) {"_" #x, (void *)x}
+static const glshim_t gtab[] = {
+  S(glBindTexture), S(glBlendFunc), S(glClear), S(glClearColorx), S(glColor4ub), S(glColor4x), S(glColorPointer),
+  S(glCullFace), S(glDeleteTextures), S(glDepthMask), S(glDisable), S(glDisableClientState), S(glDrawArrays),
+  S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetError), S(glGetIntegerv),
+  S(glHint), S(glLightfv), S(glLoadIdentity), S(glLoadMatrixx), S(glMaterialfv), S(glMatrixMode), S(glMultMatrixx),
+  S(glNormalPointer), S(glPixelStorei), S(glScalex), S(glShadeModel), S(glTexCoordPointer), S(glTexEnvx),
+  S(glTexImage2D), S(glTexParameterx), S(glVertexPointer),
+  {"_glViewport", (void *)s_glViewport},
+  {"_glBindFramebufferOES", (void *)s_nop3}, {"_glBindRenderbufferOES", (void *)s_nop3},
+  {"_glCheckFramebufferStatusOES", (void *)s_fbstatus},
+  {"_glDeleteFramebuffersOES", (void *)s_nop_del}, {"_glDeleteRenderbuffersOES", (void *)s_nop_del},
+  {"_glFramebufferRenderbufferOES", (void *)s_fbrb},
+  {"_glGenFramebuffersOES", (void *)s_genobj}, {"_glGenRenderbuffersOES", (void *)s_genobj},
+  {"_glGetRenderbufferParameterivOES", (void *)s_rbparam}, {"_glRenderbufferStorageOES", (void *)s_rbstorage},
+  {NULL, NULL}
+};
+
+uintptr_t gl_shim_lookup(const char *name) {
+  for (const glshim_t *s = gtab; s->n; s++) if (!strcmp(s->n, name)) return (uintptr_t)s->f;
+  return 0;
+}

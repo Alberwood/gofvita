@@ -4,6 +4,7 @@
 #include <math.h>
 #include <time.h>
 #include "shims.h"
+#include "gl_shims.h"
 /* Fase 1: so um punhado de funcoes simples, para testar o mecanismo.
    ATENCAO: o binario iOS usa softfp ABI para float; as funcoes que recebem/retornam
    float/double precisarao de adaptadores (Fase 2). */
@@ -163,6 +164,7 @@ static const shim_t tab[] = {
   {NULL, NULL}
 };
 uintptr_t shim_lookup(const char *name) {
+  { uintptr_t g = gl_shim_lookup(name); if (g) return g; }
   for (const shim_t *s = tab; s->n; s++) if (s->f && !strcmp(s->n, name)) return (uintptr_t)s->f;
   return 0;
 }

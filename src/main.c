@@ -11,6 +11,7 @@
 #include "loader.h"
 #include <stdio.h>
 #include <kubridge.h>
+#include <vitaGL.h>
 #include <psp2/io/stat.h>
 #include <psp2/io/fcntl.h>
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
@@ -53,6 +54,10 @@ int main(void) {
       if (ipa_extract(IPA_PATH, "ux0:data/gof/app") == 0) { FILE *d = fopen("ux0:data/gof/app/.done", "wb"); if (d) fclose(d); }
     }
   }
+  log_printf("== vitaGL ==");
+  vglInitExtended(0, 960, 544, 0x1000000, SCE_GXM_MULTISAMPLE_NONE);
+  vglWaitVblankStart(GL_TRUE);
+  log_printf("vitaGL ok");
   log_printf("== loader ==");
   int r = loader_run(IPA_PATH);
   log_printf("loader_run -> %d", r);

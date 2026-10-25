@@ -1,6 +1,8 @@
 /* Fase 1: carrega o Mach-O do iOS em LOAD_BASE, aplica rebase, liga imports a shims.
    NAO executa nenhum codigo do jogo. */
 #include <sys/time.h>
+#include <vitaGL.h>
+#include <psp2/ctrl.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -196,15 +198,19 @@ int loader_run(const char *ipa_path) {
     upd OnUpdate = (upd)G(0x6ae6);
     struct timeval t0, t1; gettimeofday(&t0, NULL);
     uint32_t last = 0;
-    for (int fr = 0; fr < 1800; fr++) {
+    SceCtrlData pad; memset(&pad, 0, sizeof pad);
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
+    for (int fr = 0; fr < 216000; fr++) {
       gettimeofday(&t1, NULL);
       uint32_t now = (uint32_t)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_usec - t0.tv_usec) / 1000);
       uint32_t dt = now - last; if (dt > 100) dt = 100; if (dt < 1) dt = 1;
       last = now;
-      if (fr < 5 || fr % 120 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
+      if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
       OnUpdate(am, dt, 0);
-      if (fr < 5 || fr % 120 == 0) log_printf("frame %d ok", fr);
-      usleep(16000);
+      if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
+      vglSwapBuffers(GL_FALSE);
+      sceCtrlPeekBufferPositive(0, &pad, 1);
+      if ((pad.buttons & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) { log_printf("saida pedida (L+R+Start)"); break; }
     }
     log_printf("== laco de quadros terminou ==");
   }
