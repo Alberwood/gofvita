@@ -1,0 +1,6 @@
+#pragma once
+#include <stdint.h>
+typedef void (*touch_fn)(uint32_t am, int x, int y, uint32_t id);
+/* Le toque frontal e botoes; injeta eventos de toque no jogo (coordenadas do jogo: 480x320, origem no canto superior esquerdo).
+   Retorna 1 se o usuario pediu para sair (L+R+Start). */
+int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end);

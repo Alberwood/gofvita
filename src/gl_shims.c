@@ -6,6 +6,7 @@
 #include "gl_shims.h"
 #include "log.h"
 
+static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
 #define SCR_W 960
 #define SCR_H 544
 #define GAME_W 480
@@ -24,6 +25,39 @@ static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h,
 }
 /* vitaGL so aceita UNPACK_ROW_LENGTH; o jogo usa UNPACK_ALIGNMENT=1 (irrelevante para RGBA8) e trata o erro como falha */
 static void s_glPixelStorei(GLenum pname, GLint param) { if (pname == 0x0CF5 /* GL_UNPACK_ALIGNMENT */) return; glPixelStorei(pname, param); }
+/* ---- rotacao da imagem: o jogo desenha de lado (o UIKit girava a vista no iOS) ---- */
+static GLenum cur_mode = 0x1700;
+static int rot_mode = 0;
+static const GLfloat ROT[4][16] = {
+  { 0,-1,0,0,  1,0,0,0,  0,0,1,0,  0,0,0,1 },   /* CW  : (x,y)->(y,-x) */
+  { 0, 1,0,0, -1,0,0,0,  0,0,1,0,  0,0,0,1 },   /* CCW : (x,y)->(-y,x) */
+  {-1, 0,0,0,  0,-1,0,0, 0,0,1,0,  0,0,0,1 },   /* 180 */
+  { 1, 0,0,0,  0,1,0,0,  0,0,1,0,  0,0,0,1 },   /* nenhuma */
+};
+void gl_set_rotation(int m) { rot_mode = m & 3; }
+static void s_glMatrixMode(GLenum m) { cur_mode = m; glMatrixMode(m); }
+static void s_glLoadIdentity(void) { if (cur_mode == 0x1701) glLoadMatrixf(ROT[rot_mode]); else glLoadIdentity(); }
+static void s_glLoadMatrixx(const GLfixed *m) { if (cur_mode == 0x1701) { glLoadMatrixf(ROT[rot_mode]); glMultMatrixx(m); } else glLoadMatrixx(m); }
+
+/* cursor desenhado por cima do quadro (espaco de tela) */
+void gl_draw_cursor(float gx, float gy) {
+  float sx = OFF_X + gx * SC_NUM / SC_DEN, sy = gy * SC_NUM / SC_DEN;
+  GLfloat v[8 * 2] = { sx - 7, sy - 1, sx + 7, sy - 1, sx + 7, sy + 1, sx - 7, sy + 1,
+                       sx - 1, sy - 7, sx + 1, sy - 7, sx + 1, sy + 7, sx - 1, sy + 7 };
+  glViewport(0, 0, SCR_W, SCR_H);
+  glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrthof(0, SCR_W, SCR_H, 0, -1, 1);
+  glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+  glDisable(GL_TEXTURE_2D); glDisable(GL_DEPTH_TEST); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_NORMAL_ARRAY);
+  glEnableClientState(GL_VERTEX_ARRAY);
+  glVertexPointer(2, GL_FLOAT, 0, v);
+  glColor4f(1.0f, 0.9f, 0.1f, 1.0f);
+  glDrawArrays(GL_TRIANGLE_FAN, 0, 4); glDrawArrays(GL_TRIANGLE_FAN, 4, 4);
+  glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW); glPopMatrix();
+  glMatrixMode(cur_mode);
+  s_glViewport(0, 0, GAME_W, GAME_H);
+}
+
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
   glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
 }
@@ -42,10 +76,10 @@ static const glshim_t gtab[] = {
   S(glBindTexture), S(glBlendFunc), S(glClear), S(glClearColorx), S(glColor4ub), S(glColor4x), S(glColorPointer),
   S(glCullFace), S(glDeleteTextures), S(glDepthMask), S(glDisable), S(glDisableClientState), S(glDrawArrays),
   S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetIntegerv),
-  S(glHint), S(glLightfv), S(glLoadIdentity), S(glLoadMatrixx), S(glMaterialfv), S(glMatrixMode), S(glMultMatrixx),
+  S(glHint), S(glLightfv), S(glMaterialfv), S(glMultMatrixx),
   S(glNormalPointer), S(glScalex), S(glShadeModel), S(glTexCoordPointer), S(glTexEnvx),
   S(glTexParameterx), S(glVertexPointer),
-  {"_glViewport", (void *)s_glViewport}, {"_glPixelStorei", (void *)s_glPixelStorei}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
+  {"_glViewport", (void *)s_glViewport}, {"_glMatrixMode", (void *)s_glMatrixMode}, {"_glLoadIdentity", (void *)s_glLoadIdentity}, {"_glLoadMatrixx", (void *)s_glLoadMatrixx}, {"_glPixelStorei", (void *)s_glPixelStorei}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
   {"_glBindFramebufferOES", (void *)s_nop3}, {"_glBindRenderbufferOES", (void *)s_nop3},
   {"_glCheckFramebufferStatusOES", (void *)s_fbstatus},
   {"_glDeleteFramebuffersOES", (void *)s_nop_del}, {"_glDeleteRenderbuffersOES", (void *)s_nop_del},
