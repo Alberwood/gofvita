@@ -6,12 +6,12 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 3b9")
+set(VITA_APP_NAME "GoF Vita - Fase 4a")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.16")
+set(VITA_VERSION "00.17")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
-add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c)
+add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
