@@ -168,7 +168,15 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     if (IS("seekToFileOffset:")) { fseek(o->fp, a2, SEEK_SET); return 0; }
     if (IS("closeFile")) { fclose(o->fp); o->fp = NULL; return 0; }
     if (IS("readDataOfLength:")) {
-      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(a2 ? a2 : 1); d->dlen = fread(d->data, 1, a2, o->fp); return (uint32_t)(uintptr_t)d;
+      /* aloca so o que existe no arquivo (o jogo pede blocos de 4 MB mesmo para arquivos pequenos) */
+      long cur = ftell(o->fp); fseek(o->fp, 0, SEEK_END); long endp = ftell(o->fp); fseek(o->fp, cur, SEEK_SET);
+      uint32_t rem = endp > cur ? (uint32_t)(endp - cur) : 0, n = a2 < rem ? a2 : rem;
+      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); d->dlen = fread(d->data, 1, n, o->fp);
+      /* autorelease aproximado: guarda os ultimos 6 e libera o mais antigo */
+      static Obj *ring[6]; static int rp;
+      if (ring[rp]) { free(ring[rp]->data); free(ring[rp]); }
+      ring[rp] = d; rp = (rp + 1) % 6;
+      return (uint32_t)(uintptr_t)d;
     }
     if (IS("writeData:")) { if (kind(a2) == C_DATA) { Obj *d = (Obj *)(uintptr_t)a2; fwrite(d->data, 1, d->dlen, o->fp); fflush(o->fp); } return 0; }
     break;
