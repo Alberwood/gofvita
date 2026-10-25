@@ -2,6 +2,8 @@
    NAO executa nenhum codigo do jogo. */
 #include <sys/time.h>
 void log_mem(const char *);
+#include <stdint.h>
+#include "log.h"
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
 static volatile int g_frame = -1;
