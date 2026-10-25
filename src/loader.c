@@ -2,6 +2,18 @@
    NAO executa nenhum codigo do jogo. */
 #include <sys/time.h>
 void log_mem(const char *);
+#include <psp2/kernel/threadmgr.h>
+extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
+static volatile int g_frame = -1;
+static int wd_thread(SceSize a, void *b) {
+  int last = -2, n = 0; uint32_t lc = 0;
+  for (;;) {
+    sceKernelDelayThread(3 * 1000 * 1000);
+    if (g_frame == last && n < 12) { n++; log_printf("[wd] travado: frame=%d chamadas=%u (+%u) ultima=%s", g_frame, g_shim_count, g_shim_count - lc, g_last_shim ? (const char *)g_last_shim : "?"); }
+    last = g_frame; lc = g_shim_count;
+  }
+  return 0;
+}
 #include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <unistd.h>
@@ -201,6 +213,7 @@ int loader_run(const char *ipa_path) {
     upd OnUpdate = (upd)G(0x6ae6);
     struct timeval t0, t1; gettimeofday(&t0, NULL);
     uint32_t last = 0;
+    { SceUID t = sceKernelCreateThread("wd", wd_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
     SceCtrlData pad; memset(&pad, 0, sizeof pad);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
     for (int fr = 0; fr < 216000; fr++) {
@@ -210,6 +223,7 @@ int loader_run(const char *ipa_path) {
       last = now;
       if (fr < 3) log_mem("antes do quadro");
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
+      g_frame = fr;
       tramp_trace_on = (fr < 3);
       OnUpdate(am, dt, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);

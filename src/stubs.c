@@ -58,7 +58,11 @@ void tramp_log(const char *name) {
   if (tramp_trace_on && tramp_trace_n < 600) { tramp_trace_n++; log_printf("[gl] %s", name); }
 }
 
+volatile const char *g_last_shim; volatile uint32_t g_shim_count;
+void tramp_rec(const char *name) { g_last_shim = name; g_shim_count++; }
+
 void tramp_build(uint8_t *o, uintptr_t target, const char *name) {
+  int use_rec = 0;
   memset(o, 0, TRAMP_SIZE);
   w32(o + 0,  0xe92d4010);   /* push {r4, lr}         */
   w32(o + 4,  0xe1a0400d);   /* mov  r4, sp           */
@@ -70,8 +74,11 @@ void tramp_build(uint8_t *o, uintptr_t target, const char *name) {
     w32(o + 24, 0xe59fc000 | 72);   /* ldr ip, [pc,#72] -> +104 (tramp_log) */
     w32(o + 28, 0xe12fff3c); /* blx ip                */
     w32(o + 32, 0xe8bd000f); /* pop  {r0-r3}          */
-  } else {
+  } else if (name[1] == '_' && name[2] == '_') {
     for (int i = 0; i < 5; i++) w32(o + 16 + 4 * i, 0xe1a00000);
+  } else {
+    w32(o + 16, 0xe92d000f); w32(o + 20, 0xe59f0000 | 72); w32(o + 24, 0xe59fc000 | 72); w32(o + 28, 0xe12fff3c); w32(o + 32, 0xe8bd000f);
+    use_rec = 1;
   }
   for (int i = 0; i < 6; i++) {
     w32(o + 36 + 8 * i, 0xe594c008 + 4 * i);   /* ldr ip, [r4, #8+4i] */
@@ -82,6 +89,6 @@ void tramp_build(uint8_t *o, uintptr_t target, const char *name) {
   w32(o + 92, 0xe1a0d004);   /* mov  sp, r4           */
   w32(o + 96, 0xe8bd8010);   /* pop  {r4, pc}         */
   w32(o + 100, (uint32_t)(uintptr_t)strdup(name));
-  w32(o + 104, (uint32_t)(uintptr_t)tramp_log);
+  w32(o + 104, (uint32_t)(uintptr_t)(use_rec ? tramp_rec : tramp_log));
   w32(o + 108, (uint32_t)target);
 }
