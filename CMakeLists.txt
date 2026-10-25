@@ -16,10 +16,10 @@ target_link_libraries(gofvita
   kubridge_stub
   z
   m
-  stdc++
   vitaGL vitashark SceShaccCgExt taihen_stub mathneon
   SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCommonDialog_stub SceSysmodule_stub
-  SceAppMgr_stub SceCtrl_stub SceTouch_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub)
+  SceAppMgr_stub SceCtrl_stub SceTouch_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub
+  stdc++ m)
 
 vita_create_self(eboot.bin gofvita UNSAFE)
 vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
