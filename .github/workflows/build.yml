@@ -19,7 +19,7 @@ jobs:
           ls $VITASDK/arm-vita-eabi/lib | grep -i kubridge
           ls $VITASDK/arm-vita-eabi/include | grep -i kubridge
 
-      -  name: 2b - vitaGL e dependencias
+      - name: 2b - vitaGL e dependencias
         run: |
           git clone --depth 1 https://github.com/bythos14/SceShaccCgExt /tmp/sce_ext
           cmake -S /tmp/sce_ext -B /tmp/sce_ext/build -DCMAKE_C_FLAGS="-std=gnu11"
