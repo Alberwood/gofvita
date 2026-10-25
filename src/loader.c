@@ -123,7 +123,7 @@ int loader_run(const char *ipa_path) {
     uintptr_t s = shim_lookup(sym);
     if (s) {
       if (ntramp * TRAMP_SIZE + TRAMP_SIZE > 0x10000) { log_printf("trampolins esgotados"); return -1; }
-      tramp_build(trampbuf + TRAMP_SIZE * ntramp, s);
+      tramp_build(trampbuf + TRAMP_SIZE * ntramp, s, sym);
       wr32(img + (slot - IMG_LO), 0xA0020000u + TRAMP_SIZE * ntramp); ntramp++;
       nres++; continue;
     }
@@ -206,6 +206,7 @@ int loader_run(const char *ipa_path) {
       uint32_t dt = now - last; if (dt > 100) dt = 100; if (dt < 1) dt = 1;
       last = now;
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
+      tramp_trace_on = (fr < 3);
       OnUpdate(am, dt, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       vglSwapBuffers(GL_FALSE);

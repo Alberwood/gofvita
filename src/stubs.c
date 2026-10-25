@@ -52,19 +52,36 @@ void stubs_build(uint8_t *o, uint32_t idx) {
   w32(o + 52, (uint32_t)(uintptr_t)stub_trace);
 }
 
-void tramp_build(uint8_t *o, uintptr_t target) {
+volatile int tramp_trace_on = 0;
+static int tramp_trace_n = 0;
+void tramp_log(const char *name) {
+  if (tramp_trace_on && tramp_trace_n < 600) { tramp_trace_n++; log_printf("[gl] %s", name); }
+}
+
+void tramp_build(uint8_t *o, uintptr_t target, const char *name) {
   memset(o, 0, TRAMP_SIZE);
   w32(o + 0,  0xe92d4010);   /* push {r4, lr}         */
   w32(o + 4,  0xe1a0400d);   /* mov  r4, sp           */
   w32(o + 8,  0xe24dd020);   /* sub  sp, sp, #32      */
   w32(o + 12, 0xe3cdd007);   /* bic  sp, sp, #7       */
-  for (int i = 0; i < 6; i++) {
-    w32(o + 16 + 8 * i, 0xe594c008 + 4 * i);   /* ldr ip, [r4, #8+4i] */
-    w32(o + 20 + 8 * i, 0xe58dc000 + 4 * i);   /* str ip, [sp, #4i]   */
+  if (name[1] == 'g' && name[2] == 'l') {
+    w32(o + 16, 0xe92d000f); /* push {r0-r3}          */
+    w32(o + 20, 0xe59f0000 | 72);   /* ldr r0, [pc,#72] -> +100 (nome) */
+    w32(o + 24, 0xe59fc000 | 72);   /* ldr ip, [pc,#72] -> +104 (tramp_log) */
+    w32(o + 28, 0xe12fff3c); /* blx ip                */
+    w32(o + 32, 0xe8bd000f); /* pop  {r0-r3}          */
+  } else {
+    for (int i = 0; i < 5; i++) w32(o + 16 + 4 * i, 0xe1a00000);
   }
-  w32(o + 64, 0xe59fc00c);   /* ldr  ip, [pc, #12]    -> +84 */
-  w32(o + 68, 0xe12fff3c);   /* blx  ip               */
-  w32(o + 72, 0xe1a0d004);   /* mov  sp, r4           */
-  w32(o + 76, 0xe8bd8010);   /* pop  {r4, pc}         */
-  w32(o + 84, (uint32_t)target);
+  for (int i = 0; i < 6; i++) {
+    w32(o + 36 + 8 * i, 0xe594c008 + 4 * i);   /* ldr ip, [r4, #8+4i] */
+    w32(o + 40 + 8 * i, 0xe58dc000 + 4 * i);   /* str ip, [sp, #4i]   */
+  }
+  w32(o + 84, 0xe59fc000 | 16);   /* ldr  ip, [pc,#16] -> +108 (alvo) */
+  w32(o + 88, 0xe12fff3c);   /* blx  ip               */
+  w32(o + 92, 0xe1a0d004);   /* mov  sp, r4           */
+  w32(o + 96, 0xe8bd8010);   /* pop  {r4, pc}         */
+  w32(o + 100, (uint32_t)(uintptr_t)strdup(name));
+  w32(o + 104, (uint32_t)(uintptr_t)tramp_log);
+  w32(o + 108, (uint32_t)target);
 }
