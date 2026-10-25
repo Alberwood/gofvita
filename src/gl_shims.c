@@ -22,6 +22,8 @@ static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h,
   if (tex_n++ < 40) log_printf("[tex] #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
   glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px);
 }
+/* vitaGL so aceita UNPACK_ROW_LENGTH; o jogo usa UNPACK_ALIGNMENT=1 (irrelevante para RGBA8) e trata o erro como falha */
+static void s_glPixelStorei(GLenum pname, GLint param) { if (pname == 0x0CF5 /* GL_UNPACK_ALIGNMENT */) return; glPixelStorei(pname, param); }
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
   glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
 }
@@ -41,9 +43,9 @@ static const glshim_t gtab[] = {
   S(glCullFace), S(glDeleteTextures), S(glDepthMask), S(glDisable), S(glDisableClientState), S(glDrawArrays),
   S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetIntegerv),
   S(glHint), S(glLightfv), S(glLoadIdentity), S(glLoadMatrixx), S(glMaterialfv), S(glMatrixMode), S(glMultMatrixx),
-  S(glNormalPointer), S(glPixelStorei), S(glScalex), S(glShadeModel), S(glTexCoordPointer), S(glTexEnvx),
+  S(glNormalPointer), S(glScalex), S(glShadeModel), S(glTexCoordPointer), S(glTexEnvx),
   S(glTexParameterx), S(glVertexPointer),
-  {"_glViewport", (void *)s_glViewport}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
+  {"_glViewport", (void *)s_glViewport}, {"_glPixelStorei", (void *)s_glPixelStorei}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
   {"_glBindFramebufferOES", (void *)s_nop3}, {"_glBindRenderbufferOES", (void *)s_nop3},
   {"_glCheckFramebufferStatusOES", (void *)s_fbstatus},
   {"_glDeleteFramebuffersOES", (void *)s_nop_del}, {"_glDeleteRenderbuffersOES", (void *)s_nop_del},
