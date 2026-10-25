@@ -55,7 +55,7 @@ void stubs_build(uint8_t *o, uint32_t idx) {
 volatile int tramp_trace_on = 0;
 static int tramp_trace_n = 0;
 void tramp_log(const char *name) {
-  if (tramp_trace_on && tramp_trace_n < 600) { tramp_trace_n++; log_printf("[gl] %s", name); }
+  if (tramp_trace_on && tramp_trace_n < 150) { tramp_trace_n++; log_printf("[gl] %s", name); }
 }
 
 volatile const char *g_last_shim; volatile uint32_t g_shim_count;

@@ -83,9 +83,18 @@ void  s_assert_rtn(const char *fn, const char *file, int line, const char *expr)
 #include "log.h"
 static int mem_fail_n;
 static void mem_fail(const char *w, size_t n) { if (mem_fail_n++ < 20) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s(%u) FALHOU  arena=%d usado=%d livre=%d", w, (unsigned)n, mi.arena, mi.uordblks, mi.fordblks); } }
-void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", n); return p; }
-void *g_calloc(size_t a, size_t b) { void *p = calloc(a, b); if (!p && a && b) mem_fail("calloc", a * b); return p; }
-void *g_realloc(void *q, size_t n) { void *p = realloc(q, n); if (!p && n) mem_fail("realloc", n); return p; }
+static int big_n;
+static void big_log(const char *w, size_t n, void *p) {
+  if (n < 512 * 1024 || big_n >= 80) return;
+  big_n++;
+  uint32_t *fp = (uint32_t *)__builtin_frame_address(0); uint32_t c[4]; int k = 0;
+  for (int i = 0; i < 200 && k < 4; i++) { uint32_t v = fp[i]; if ((v & 1) && v >= 0x90000000u && v < 0x9016a000u) c[k++] = (v & ~1u) - 0x8FFFF000u; }
+  struct mallinfo mi = mallinfo();
+  log_printf("[big] %s(%u)=%08x usado=%d  de: %08x %08x %08x %08x", w, (unsigned)n, (unsigned)(uintptr_t)p, mi.uordblks, k > 0 ? c[0] : 0, k > 1 ? c[1] : 0, k > 2 ? c[2] : 0, k > 3 ? c[3] : 0);
+}
+void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", n); else big_log("malloc", n, p); return p; }
+void *g_calloc(size_t a, size_t b) { void *p = calloc(a, b); if (!p && a && b) mem_fail("calloc", a * b); else big_log("calloc", a * b, p); return p; }
+void *g_realloc(void *q, size_t n) { void *p = realloc(q, n); if (!p && n) mem_fail("realloc", n); else big_log("realloc", n, p); return p; }
 void log_mem(const char *tag) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s: arena=%d usado=%d livre=%d", tag, mi.arena, mi.uordblks, mi.fordblks); }
 void *s_new(size_t n) { return g_malloc(n ? n : 1); }
 void  s_delete(void *p) { free(p); }
