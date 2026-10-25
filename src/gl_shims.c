@@ -4,6 +4,7 @@
 #include <string.h>
 #include <vitaGL.h>
 #include "gl_shims.h"
+#include "log.h"
 
 #define SCR_W 960
 #define SCR_H 544
@@ -14,6 +15,13 @@
 #define SC_DEN 10
 #define OFF_X ((SCR_W - GAME_W * SC_NUM / SC_DEN) / 2)
 
+/* diagnostico: erros GL e parametros das primeiras texturas */
+static int gerr_n, tex_n;
+static GLenum s_glGetError(void) { GLenum e = glGetError(); if (e && gerr_n++ < 30) log_printf("[glerr] 0x%04x", e); return e; }
+static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h, GLint b, GLenum f, GLenum ty, const void *px) {
+  if (tex_n++ < 40) log_printf("[tex] #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
+  glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px);
+}
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
   glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
 }
@@ -31,11 +39,11 @@ typedef struct { const char *n; void *f; } glshim_t;
 static const glshim_t gtab[] = {
   S(glBindTexture), S(glBlendFunc), S(glClear), S(glClearColorx), S(glColor4ub), S(glColor4x), S(glColorPointer),
   S(glCullFace), S(glDeleteTextures), S(glDepthMask), S(glDisable), S(glDisableClientState), S(glDrawArrays),
-  S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetError), S(glGetIntegerv),
+  S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetIntegerv),
   S(glHint), S(glLightfv), S(glLoadIdentity), S(glLoadMatrixx), S(glMaterialfv), S(glMatrixMode), S(glMultMatrixx),
   S(glNormalPointer), S(glPixelStorei), S(glScalex), S(glShadeModel), S(glTexCoordPointer), S(glTexEnvx),
-  S(glTexImage2D), S(glTexParameterx), S(glVertexPointer),
-  {"_glViewport", (void *)s_glViewport},
+  S(glTexParameterx), S(glVertexPointer),
+  {"_glViewport", (void *)s_glViewport}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
   {"_glBindFramebufferOES", (void *)s_nop3}, {"_glBindRenderbufferOES", (void *)s_nop3},
   {"_glCheckFramebufferStatusOES", (void *)s_fbstatus},
   {"_glDeleteFramebuffersOES", (void *)s_nop_del}, {"_glDeleteRenderbuffersOES", (void *)s_nop_del},

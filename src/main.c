@@ -33,7 +33,7 @@ static void on_fault(KuKernelExceptionContext *c) {
   sceKernelExitProcess(0);
 }
 
-int _newlib_heap_size_user = 128 * 1024 * 1024;
+int _newlib_heap_size_user = 176 * 1024 * 1024;
 unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 
 #define IPA_PATH "ux0:data/gof/GalaxyOnFire.ipa"

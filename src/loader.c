@@ -229,6 +229,12 @@ int loader_run(const char *ipa_path) {
       tramp_trace_on = (fr < 3);
       OnUpdate(am, dt, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
+      if (fr < 4 || fr == 30 || fr == 120 || fr == 600) {
+        static const int pts[5][2] = {{480, 272}, {200, 100}, {760, 440}, {480, 60}, {300, 400}};
+        unsigned char px[4]; char b[160]; int o = 0;
+        for (int k = 0; k < 5; k++) { px[0] = px[1] = px[2] = px[3] = 0; glReadPixels(pts[k][0], pts[k][1], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px); o += snprintf(b + o, sizeof b - o, " %02x%02x%02x%02x", px[0], px[1], px[2], px[3]); }
+        log_printf("[pix] frame %d:%s", fr, b);
+      }
       vglSwapBuffers(GL_FALSE);
       sceCtrlPeekBufferPositive(0, &pad, 1);
       if ((pad.buttons & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) { log_printf("saida pedida (L+R+Start)"); break; }
