@@ -6,9 +6,9 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 3b5")
+set(VITA_APP_NAME "GoF Vita - Fase 3b6")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.12")
+set(VITA_VERSION "00.13")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c)
