@@ -19,18 +19,18 @@ jobs:
           ls $VITASDK/arm-vita-eabi/lib | grep -i kubridge
           ls $VITASDK/arm-vita-eabi/include | grep -i kubridge
 
-      - name: 2b - vitaGL e dependencias
+      -  name: 2b - vitaGL e dependencias
         run: |
           git clone --depth 1 https://github.com/bythos14/SceShaccCgExt /tmp/sce_ext
-          cmake -S /tmp/sce_ext -B /tmp/sce_ext/build
+          cmake -S /tmp/sce_ext -B /tmp/sce_ext/build -DCMAKE_C_FLAGS="-std=gnu11"
           cmake --build /tmp/sce_ext/build
           cmake --install /tmp/sce_ext/build --prefix $VITASDK/arm-vita-eabi
           git clone --depth 1 https://github.com/Rinnegatamante/vitaShaRK /tmp/shark
-          make -C /tmp/shark install
+          make -C /tmp/shark install CC="arm-vita-eabi-gcc -std=gnu11"
           git clone --depth 1 https://github.com/Rinnegatamante/math-neon /tmp/mathneon
-          make -C /tmp/mathneon install
+          make -C /tmp/mathneon install CC="arm-vita-eabi-gcc -std=gnu11"
           git clone --depth 1 https://github.com/Rinnegatamante/vitaGL /tmp/vitagl
-          make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 install
+          make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 CC="arm-vita-eabi-gcc -std=gnu11" install
           ls $VITASDK/arm-vita-eabi/lib | grep -iE "vitagl|shark|mathneon|ShaccCgExt"
 
       - name: 3 - build do VPK
