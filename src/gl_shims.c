@@ -58,7 +58,19 @@ void gl_draw_cursor(float gx, float gy) {
   s_glViewport(0, 0, GAME_W, GAME_H);
 }
 
+static GLint g_vp[4] = {0, 0, GAME_W, GAME_H};
+static GLfixed g_cc[4];
+static void s_glClearColorx(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { g_cc[0]=r; g_cc[1]=g; g_cc[2]=b; g_cc[3]=a; glClearColorx(r, g, b, a); }
+/* limpa a tela inteira (inclusive as bordas fora do viewport do jogo) para evitar piscar entre buffers */
+void gl_begin_frame(void) {
+  glViewport(0, 0, SCR_W, SCR_H);
+  glClearColor(0.f, 0.f, 0.f, 1.f);
+  glClear(GL_COLOR_BUFFER_BIT);
+  glClearColorx(g_cc[0], g_cc[1], g_cc[2], g_cc[3]);
+  s_glViewport(g_vp[0], g_vp[1], g_vp[2], g_vp[3]);
+}
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
+  g_vp[0]=x; g_vp[1]=y; g_vp[2]=w; g_vp[3]=h;
   glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
 }
 /* FBO "OES": o jogo so os usa dentro do AppView (ObjC), que nao executamos; basta responder "completo". */
@@ -73,7 +85,7 @@ static void s_rbparam(GLenum t, GLenum p, GLint *v) { (void)t; *v = (p == 0x8D42
 typedef struct { const char *n; void *f; } glshim_t;
 #define S(x) {"_" #x, (void *)x}
 static const glshim_t gtab[] = {
-  S(glBindTexture), S(glBlendFunc), S(glClear), S(glClearColorx), S(glColor4ub), S(glColor4x), S(glColorPointer),
+  S(glBindTexture), S(glBlendFunc), S(glClear), {"_glClearColorx", (void *)s_glClearColorx}, S(glColor4ub), S(glColor4x), S(glColorPointer),
   S(glCullFace), S(glDeleteTextures), S(glDepthMask), S(glDisable), S(glDisableClientState), S(glDrawArrays),
   S(glDrawElements), S(glEnable), S(glEnableClientState), S(glGenTextures), S(glGetIntegerv),
   S(glHint), S(glLightfv), S(glMaterialfv), S(glMultMatrixx),

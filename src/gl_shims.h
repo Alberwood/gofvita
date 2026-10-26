@@ -3,3 +3,4 @@
 uintptr_t gl_shim_lookup(const char *name);
 void gl_set_rotation(int mode);          /* 0=CW 1=CCW 2=180 3=nenhuma */
 void gl_draw_cursor(float gx, float gy); /* cursor em coordenadas do jogo (480x320) */
+void gl_begin_frame(void);

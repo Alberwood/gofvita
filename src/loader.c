@@ -5,6 +5,7 @@
 void log_mem(const char *);
 #include <stdint.h>
 #include "log.h"
+#include "gl_shims.h"
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
 static volatile int g_frame = -1;
@@ -215,7 +216,7 @@ int loader_run(const char *ipa_path) {
     typedef void (*upd)(uint32_t, uint32_t, uint32_t);
     upd OnUpdate = (upd)G(0x6ae6);
     struct timeval t0, t1; gettimeofday(&t0, NULL);
-    uint32_t last = 0;
+    uint32_t last = 0, vclock = 1000; /* OnUpdate recebe tempo ABSOLUTO em ms (acumula a diferenca) */
     { SceUID t = sceKernelCreateThread("wd", wd_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
     SceCtrlData pad; memset(&pad, 0, sizeof pad);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
@@ -223,12 +224,13 @@ int loader_run(const char *ipa_path) {
       gettimeofday(&t1, NULL);
       uint32_t now = (uint32_t)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_usec - t0.tv_usec) / 1000);
       uint32_t dt = now - last; if (dt > 100) dt = 100; if (dt < 1) dt = 1;
-      last = now;
+      last = now; vclock += dt;
       if (fr < 3) log_mem("antes do quadro");
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
       g_frame = fr;
       tramp_trace_on = 0;
-      OnUpdate(am, dt, 0);
+      gl_begin_frame();
+      OnUpdate(am, vclock, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       vglSwapBuffers(GL_FALSE);
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
