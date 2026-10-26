@@ -129,7 +129,7 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
   switch (k) {
   case C_MANAGER: {
     if (IS("fileExistsAtPath:isDirectory:")) {
-      struct stat st; char *p = expand(S(a2)); int ok = stat(p, &st) == 0; if (!ok) log_printf("[fs] nao existe: %s", p);
+      struct stat st; char *p = expand(S(a2)); int ok = stat(p, &st) == 0;
       if (a3) *(uint8_t *)(uintptr_t)a3 = ok && S_ISDIR(st.st_mode);
       return ok;
     }

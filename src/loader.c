@@ -61,6 +61,25 @@ static void *alloc_fixed(const char *name, uint32_t type, uint32_t addr, uint32_
   return base;
 }
 
+
+/* O codigo iOS ARMv6 trata r9 (e talvez outros) como registrador de rascunho; o compilador C assume r4-r11/d8-d15
+   preservados. Toda chamada ao codigo do jogo passa por aqui, que salva/restaura esses registradores. */
+__attribute__((naked, target("arm"))) uint32_t gcall(uint32_t fn, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+  __asm__ volatile(
+    "push {r4-r11, lr}\n"
+    "vpush {d8-d15}\n"
+    "sub sp, sp, #4\n"
+    "mov r4, r0\n"
+    "mov r0, r1\n"
+    "mov r1, r2\n"
+    "mov r2, r3\n"
+    "ldr r3, [sp, #104]\n"
+    "blx r4\n"
+    "add sp, sp, #4\n"
+    "vpop {d8-d15}\n"
+    "pop {r4-r11, pc}\n");
+}
+
 int loader_run(const char *ipa_path) {
   uint32_t binsz = 0;
   uint8_t *bin = ipa_read_entry(ipa_path, ".app/GalaxyOnFire", &binsz);
@@ -188,7 +207,7 @@ int loader_run(const char *ipa_path) {
   for (int i = 0; i < 28; i++) {
     uint32_t f = rd32(img + mi + 4 * i);
     log_printf("init %d: %08x (orig %08x) ...", i, f, (f & ~1u) - DELTA);
-    ((initfn)(uintptr_t)f)();
+    gcall(f, 0, 0, 0, 0); (void)(initfn)0;
     log_printf("init %d: ok", i);
   }
   log_mem("apos static init");
@@ -200,11 +219,11 @@ int loader_run(const char *ipa_path) {
   typedef uint32_t (*g2)(uint32_t, uint32_t);
   uint32_t eng = (uint32_t)(uintptr_t)calloc(1, 0xb8);
   log_printf("Engine obj @%08x; chamando Engine::Engine() ...", eng);
-  ((g1)G(0x8cec))(eng);                       log_printf("Engine::Engine ok");
-  log_printf("Engine::InitGL ...");           ((g1)G(0x8794))(eng); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
+  gcall(G(0x8cec), eng, 0, 0, 0);                       log_printf("Engine::Engine ok");
+  log_printf("Engine::InitGL ...");           gcall(G(0x8794), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
   log_printf("Engine::Initialize(OnCreateApplication) ...");
-  ((g2)G(0x8764))(eng, (uint32_t)G(0x19c98)); log_printf("Engine::Initialize ok");
-  ((g2)G(0x8784))(eng, (uint32_t)G(0x1a34c)); log_printf("SetOnDestroyApp ok");
+  gcall(G(0x8764), eng, (uint32_t)G(0x19c98), 0, 0); log_printf("Engine::Initialize ok");
+  gcall(G(0x8784), eng, (uint32_t)G(0x1a34c), 0, 0); log_printf("SetOnDestroyApp ok");
   log_mem("engine criada");
   log_printf("== engine criada ==");
 
@@ -231,7 +250,7 @@ int loader_run(const char *ipa_path) {
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr % 900 == 300 || fr == 20);
-      OnUpdate(am, vclock, 0);
+      gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       vglSwapBuffers(GL_FALSE);
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
