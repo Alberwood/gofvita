@@ -6,7 +6,7 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 4b")
+set(VITA_APP_NAME "GoF Vita - Fase 4c")
 set(VITA_TITLEID "GOFVITA00")
 set(VITA_VERSION "00.17")
 
