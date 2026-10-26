@@ -230,6 +230,7 @@ int loader_run(const char *ipa_path) {
       g_frame = fr;
       tramp_trace_on = 0;
       gl_begin_frame();
+      gl_trace_frame(fr % 900 == 300 || fr == 20);
       OnUpdate(am, vclock, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       vglSwapBuffers(GL_FALSE);
