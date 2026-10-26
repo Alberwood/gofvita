@@ -74,6 +74,7 @@ float  A s_cosf(float x) { return cosf(x); }
 void  s_bzero(void *p, size_t n) { memset(p, 0, n); }
 int  *s_error(void) { return &errno; }
 int   s_toupper(int c) { return toupper(c); }
+double A s_CFAbsoluteTimeGetCurrent(void) { struct timeval tv; gettimeofday(&tv, NULL); return (double)tv.tv_sec - 978307200.0 + tv.tv_usec / 1e6; }
 int   s_gettimeofday(struct timeval *tv, void *tz) { return gettimeofday(tv, NULL); }
 void  s_assert_rtn(const char *fn, const char *file, int line, const char *expr) {
   log_printf("ASSERT: %s (%s:%d) em %s", expr, file, line, fn); abort();

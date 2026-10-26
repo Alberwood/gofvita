@@ -69,6 +69,7 @@ extern char s_bzero;
 extern char s_error;
 extern char s_toupper;
 extern char s_gettimeofday;
+extern char s_CFAbsoluteTimeGetCurrent;
 extern char s_assert_rtn;
 extern char s_new;
 extern char s_new;
@@ -151,6 +152,7 @@ static const shim_t tab[] = {
   {"___error", &s_error},
   {"___toupper", &s_toupper},
   {"_gettimeofday", &s_gettimeofday},
+  {"_CFAbsoluteTimeGetCurrent", &s_CFAbsoluteTimeGetCurrent},
   {"___assert_rtn", &s_assert_rtn},
   {"__Znwm", &s_new},
   {"__Znam", &s_new},

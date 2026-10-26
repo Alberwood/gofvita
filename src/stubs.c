@@ -26,7 +26,7 @@ uint32_t stub_trace(uint32_t idx, uint32_t *regs) {
     }
     return 0;
   }
-  if (idx < nnames && idx < 4096 && counts[idx]++ < 3 && total < 4000)
+  if (idx < nnames && idx < 4096 && counts[idx]++ < 3)
     log_printf("[imp] %s r0=%08x r1=%08x r2=%08x r3=%08x lr_orig=%08x", names[idx],
                regs[0], regs[1], regs[2], regs[3], (regs[5] & ~1u) - delta_);
   return 0;
