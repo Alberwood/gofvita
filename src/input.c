@@ -52,6 +52,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   }
   if (b & SCE_CTRL_RTRIGGER) {
     if (pressed & SCE_CTRL_TRIANGLE) g_want_shot = 1;
+    if (pressed & SCE_CTRL_CIRCLE) { g_want_trace = 1; g_want_steps = 1; log_printf("[in] passos pedidos"); }
     if (pressed & SCE_CTRL_SQUARE) { g_want_trace = 1; log_printf("[in] rastro pedido"); }
   }
   /* cursor: direcional e analogico esquerdo */
