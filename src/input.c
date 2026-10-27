@@ -50,6 +50,10 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     if (pressed & SCE_CTRL_CIRCLE) gl_experiment(1);
     if (pressed & SCE_CTRL_TRIANGLE) gl_experiment(2);
   }
+  if (b & SCE_CTRL_RTRIGGER) {
+    if (pressed & SCE_CTRL_TRIANGLE) g_want_shot = 1;
+    if (pressed & SCE_CTRL_SQUARE) { g_want_trace = 1; log_printf("[in] rastro pedido"); }
+  }
   /* cursor: direcional e analogico esquerdo */
   float dx = 0, dy = 0;
   if (b & SCE_CTRL_LEFT) dx -= 3; if (b & SCE_CTRL_RIGHT) dx += 3; if (b & SCE_CTRL_UP) dy -= 3; if (b & SCE_CTRL_DOWN) dy += 3;

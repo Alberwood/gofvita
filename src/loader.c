@@ -249,9 +249,10 @@ int loader_run(const char *ipa_path) {
       g_frame = fr;
       tramp_trace_on = 0;
       gl_begin_frame();
-      gl_trace_frame(fr == 300 || fr % 1800 == 1200);
+      gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
+      if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       vglSwapBuffers(GL_FALSE);
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
     }

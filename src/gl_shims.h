@@ -6,3 +6,5 @@ void gl_draw_cursor(float gx, float gy); /* cursor em coordenadas do jogo (480x3
 void gl_begin_frame(void);
 void gl_trace_frame(int on);
 void gl_experiment(int id);
+void gl_screenshot(const char *path);
+extern volatile int g_want_shot, g_want_trace;
