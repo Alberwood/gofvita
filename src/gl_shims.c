@@ -3,6 +3,7 @@
    o trampolim ja alinha a pilha e copia os argumentos de pilha (glTexImage2D tem 9). */
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <vitaGL.h>
@@ -173,16 +174,42 @@ static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
   if (dtn == 1) log_printf("[PR] %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f", pr[0], pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7], pr[8], pr[9], pr[10], pr[11], pr[12], pr[13], pr[14], pr[15]);
 }
 void gl_shot_scaled(const char *path, int sc);
+static int exp_on[3];
+static float *tc_buf; 
+/* experimento 2: aplica a matriz de textura (escala/inversao) na CPU e entrega floats ja normalizados ao vitaGL */
+static int cpu_texcoords(GLsizei n, GLenum ity, const void *idx) {
+  if (!tp_p || tp_t != 0x1402 || ity != 0x1403 || !idx || n <= 0 || n > 20000) return 0;
+  if (!tc_buf) tc_buf = (float *)malloc(65536 * 2 * sizeof(float)); if (!tc_buf) return 0;
+  float tm[16] = {0}; glGetFloatv(0x0BA8, tm);
+  float sx = tm[0], sy = tm[5], tx = tm[12], ty = tm[13];
+  if (sx == 0.0f && sy == 0.0f) return 0;
+  unsigned mx = 0; const uint16_t *ix = (const uint16_t *)idx;
+  for (int i = 0; i < n; i++) if (ix[i] > mx) mx = ix[i];
+  if (mx >= 65535) return 0;
+  int st = tp_st ? tp_st : tp_sz * 2;
+  float smin = 1e30f, tmin = 1e30f;
+  for (int i = 0; i < n; i++) { const int16_t *v = (const int16_t *)((const uint8_t *)tp_p + ix[i] * st); float a = v[0] * sx + tx, b = v[1] * sy + ty; if (a < smin) smin = a; if (b < tmin) tmin = b; }
+  float ds = -floorf(smin + 1e-4f), dt = -floorf(tmin + 1e-4f);
+  for (unsigned i = 0; i <= mx; i++) { const int16_t *v = (const int16_t *)((const uint8_t *)tp_p + i * st); tc_buf[i*2] = v[0] * sx + tx + ds; tc_buf[i*2+1] = v[1] * sy + ty + dt; }
+  glMatrixMode(GL_TEXTURE); glPushMatrix(); glLoadIdentity();
+  glTexCoordPointer(2, GL_FLOAT, 0, tc_buf);
+  return 1;
+}
+static void cpu_texcoords_end(void) {
+  glMatrixMode(GL_TEXTURE); glPopMatrix(); glMatrixMode(cur_mode);
+  glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
+}
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
-  draw_diag(m, n, t, i); glDrawElements(m, n, t, i);
+  draw_diag(m, n, t, i);
+  int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
+  glDrawElements(m, n, t, i);
+  if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
 static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
-static int exp_on[3];
-void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=blend-alfa 2=sem-cull) = %d", id, exp_on[id]); } }
+void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=blend-alfa 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
-  if (c == 0xb44 && exp_on[2]) return;
   if (c == 0xb71 && exp_on[0]) glDepthFunc(GL_LEQUAL);
   glEnable(c);
 }
