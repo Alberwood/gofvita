@@ -45,6 +45,11 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     else { rot_mode = (rot_mode + 1) & 3; gl_set_rotation(rot_mode); log_printf("[in] rotacao = %d (0=CW 1=CCW 2=180 3=nenhuma)", rot_mode); }
   }
 
+  if (b & SCE_CTRL_LTRIGGER) {
+    if (pressed & SCE_CTRL_SQUARE) gl_experiment(0);
+    if (pressed & SCE_CTRL_CIRCLE) gl_experiment(1);
+    if (pressed & SCE_CTRL_TRIANGLE) gl_experiment(2);
+  }
   /* cursor: direcional e analogico esquerdo */
   float dx = 0, dy = 0;
   if (b & SCE_CTRL_LEFT) dx -= 3; if (b & SCE_CTRL_RIGHT) dx += 3; if (b & SCE_CTRL_UP) dy -= 3; if (b & SCE_CTRL_DOWN) dy += 3;

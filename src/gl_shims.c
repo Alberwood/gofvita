@@ -90,12 +90,25 @@ void gl_trace_frame(int on) { gl_trace = on; gtn = 0; }
 #define TR(...) do { if (gl_trace && gtn < 260) { gtn++; log_printf(__VA_ARGS__); } } while (0)
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { TR("[d] DrawElements mode=%x n=%d type=%x", m, n, t); glDrawElements(m, n, t, i); }
 static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
-static void d_glEnable(GLenum c) { TR("[s] Enable %x", c); glEnable(c); }
-static void d_glDisable(GLenum c) { TR("[s] Disable %x", c); glDisable(c); }
+static int exp_on[3];
+void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=blend-alfa 2=sem-cull) = %d", id, exp_on[id]); } }
+static void d_glEnable(GLenum c) {
+  TR("[s] Enable %x", c);
+  if (c == 0xb44 && exp_on[2]) return;
+  if (c == 0xb71 && exp_on[0]) glDepthFunc(GL_LEQUAL);
+  glEnable(c);
+}
+static void d_glDisable(GLenum c) {
+  TR("[s] Disable %x", c);
+  if (c == 0xb71 && exp_on[0]) { glEnable(0xb71); glDepthFunc(GL_ALWAYS); return; }
+  glDisable(c);
+}
 static void d_glEnableClientState(GLenum c) { TR("[s] EnableCS %x", c); glEnableClientState(c); }
 static void d_glDisableClientState(GLenum c) { TR("[s] DisableCS %x", c); glDisableClientState(c); }
 static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); glBindTexture(t, id); }
-static void d_glBlendFunc(GLenum a, GLenum b) { TR("[s] BlendFunc %x %x", a, b); glBlendFunc(a, b); }
+static void d_glBlendFunc(GLenum a, GLenum b) { TR("[s] BlendFunc %x %x", a, b); if (exp_on[1] && a == 1 && b == 1) glBlendFunc(GL_SRC_ALPHA, GL_ONE); else glBlendFunc(a, b); }
+static void d_glCullFace(GLenum m) { TR("[s] CullFace %x", m); glCullFace(m); }
+static void d_glTexParameterx(GLenum t, GLenum p, GLfixed v) { TR("[s] TexParam %x %x", p, v); glTexParameterx(t, p, v); }
 static void d_glDepthMask(GLboolean f) { TR("[s] DepthMask %d", f); glDepthMask(f); }
 static void d_glTexEnvx(GLenum t, GLenum p, GLfixed v) { TR("[s] TexEnvx %x %x %x", t, p, v); glTexEnvx(t, p, v); }
 static void d_glVertexPointer(GLint sz, GLenum t, GLsizei st, const void *p) { TR("[p] Vertex size=%d type=%x stride=%d", sz, t, st); glVertexPointer(sz, t, st, p); }
@@ -107,11 +120,11 @@ typedef struct { const char *n; void *f; } glshim_t;
 #define S(x) {"_" #x, (void *)x}
 static const glshim_t gtab[] = {
   {"_glBindTexture", (void *)d_glBindTexture}, {"_glBlendFunc", (void *)d_glBlendFunc}, S(glClear), {"_glClearColorx", (void *)s_glClearColorx}, S(glColor4ub), S(glColor4x), {"_glColorPointer", (void *)d_glColorPointer},
-  S(glCullFace), S(glDeleteTextures), {"_glDepthMask", (void *)d_glDepthMask}, {"_glDisable", (void *)d_glDisable}, {"_glDisableClientState", (void *)d_glDisableClientState}, {"_glDrawArrays", (void *)d_glDrawArrays},
+  {"_glCullFace", (void *)d_glCullFace}, S(glDeleteTextures), {"_glDepthMask", (void *)d_glDepthMask}, {"_glDisable", (void *)d_glDisable}, {"_glDisableClientState", (void *)d_glDisableClientState}, {"_glDrawArrays", (void *)d_glDrawArrays},
   {"_glDrawElements", (void *)d_glDrawElements}, {"_glEnable", (void *)d_glEnable}, {"_glEnableClientState", (void *)d_glEnableClientState}, S(glGenTextures), {"_glGetIntegerv", (void *)d_glGetIntegerv},
   S(glHint), S(glLightfv), S(glMaterialfv), {"_glMultMatrixx", (void *)d_glMultMatrixx},
   S(glNormalPointer), S(glScalex), S(glShadeModel), {"_glTexCoordPointer", (void *)d_glTexCoordPointer}, {"_glTexEnvx", (void *)d_glTexEnvx},
-  S(glTexParameterx), {"_glVertexPointer", (void *)d_glVertexPointer},
+  {"_glTexParameterx", (void *)d_glTexParameterx}, {"_glVertexPointer", (void *)d_glVertexPointer},
   {"_glViewport", (void *)s_glViewport}, {"_glMatrixMode", (void *)s_glMatrixMode}, {"_glLoadIdentity", (void *)s_glLoadIdentity}, {"_glLoadMatrixx", (void *)s_glLoadMatrixx}, {"_glPixelStorei", (void *)s_glPixelStorei}, {"_glGetError", (void *)s_glGetError}, {"_glTexImage2D", (void *)s_glTexImage2D},
   {"_glBindFramebufferOES", (void *)s_nop3}, {"_glBindRenderbufferOES", (void *)s_nop3},
   {"_glCheckFramebufferStatusOES", (void *)s_fbstatus},
