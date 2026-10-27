@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <vitaGL.h>
 #include "gl_shims.h"
 #include "log.h"
@@ -21,8 +22,35 @@ static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
 /* diagnostico: erros GL e parametros das primeiras texturas */
 static int gerr_n, tex_n;
 static GLenum s_glGetError(void) { GLenum e = glGetError(); if (e && gerr_n++ < 30) log_printf("[glerr] 0x%04x", e); return e; }
+static void tex_dump(int n, int w, int h, const uint8_t *px) {
+  /* estatistica + miniatura BMP (ate 256 px) para ver se o conteudo da textura chegou certo */
+  unsigned long sr = 0, sg = 0, sb = 0, sa = 0, cnt = 0, white = 0;
+  int step = (w * h > 65536) ? 7 : 1;
+  for (long i = 0; i < (long)w * h; i += step) { const uint8_t *q = px + i * 4; sr += q[0]; sg += q[1]; sb += q[2]; sa += q[3]; cnt++; if (q[0] == 255 && q[1] == 255 && q[2] == 255) white++; }
+  if (!cnt) return;
+  log_printf("[texstat] #%d %dx%d media rgba=(%lu %lu %lu %lu) branco=%lu%%", n, w, h, sr / cnt, sg / cnt, sb / cnt, sa / cnt, white * 100 / cnt);
+  int sc = w / 256; if (sc < 1) sc = 1;
+  int ow = w / sc, oh = h / sc;
+  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/tex_%02d.bmp", n);
+  FILE *f = fopen(path, "wb"); if (!f) return;
+  uint32_t sz = 54 + ow * oh * 3; uint8_t hd[54] = {0};
+  hd[0] = 'B'; hd[1] = 'M'; memcpy(hd + 2, &sz, 4); hd[10] = 54; hd[14] = 40; memcpy(hd + 18, &ow, 4); memcpy(hd + 22, &oh, 4); hd[26] = 1; hd[28] = 24;
+  fwrite(hd, 1, 54, f);
+  uint8_t *row = (uint8_t *)malloc(ow * 3 + 4);
+  for (int y = oh - 1; y >= 0; y--) {
+    for (int x = 0; x < ow; x++) { const uint8_t *q = px + ((long)(y * sc) * w + x * sc) * 4; uint8_t a = q[3];
+      /* composicao sobre cinza medio para enxergar o alfa */
+      row[x*3] = (q[2] * a + 128 * (255 - a)) / 255; row[x*3+1] = (q[1] * a + 128 * (255 - a)) / 255; row[x*3+2] = (q[0] * a + 128 * (255 - a)) / 255; }
+    int rl = ow * 3; fwrite(row, 1, rl, f);
+    int pad = (4 - rl % 4) % 4; if (pad) fwrite("\0\0\0", 1, pad, f);
+  }
+  free(row); fclose(f);
+}
 static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h, GLint b, GLenum f, GLenum ty, const void *px) {
-  if (tex_n++ < 40) log_printf("[tex] #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
+  if (tex_n++ < 40) {
+    log_printf("[tex] #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
+    if (px && f == 0x1908 && ty == 0x1401 && lv == 0) tex_dump(tex_n, w, h, (const uint8_t *)px);
+  }
   glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px);
 }
 /* vitaGL so aceita UNPACK_ROW_LENGTH; o jogo usa UNPACK_ALIGNMENT=1 (irrelevante para RGBA8) e trata o erro como falha */
@@ -62,6 +90,8 @@ void gl_draw_cursor(float gx, float gy) {
 
 static GLint g_vp[4] = {0, 0, GAME_W, GAME_H};
 static GLfixed g_cc[4];
+static GLuint cur_tex; static GLfixed cur_col[4]; static GLenum bf_s, bf_d; static int dmask = 1, cap_b71, cap_be2, cap_b44, cap_b50, cap_de1;
+
 static void s_glClearColorx(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { g_cc[0]=r; g_cc[1]=g; g_cc[2]=b; g_cc[3]=a; glClearColorx(r, g, b, a); }
 /* limpa a tela inteira (inclusive as bordas fora do viewport do jogo) para evitar piscar entre buffers */
 void gl_begin_frame(void) {
@@ -91,7 +121,7 @@ volatile int g_want_shot, g_want_trace;
 static int gl_trace, gtn, dtn;
 void gl_trace_frame(int on) { gl_trace = on; gtn = 0; dtn = 0; }
 #define TR(...) do { if (gl_trace && gtn < 120) { gtn++; log_printf(__VA_ARGS__); } } while (0)
-static void d_glClear(GLbitfield m) { TR("[s] Clear %x", m); glClear(m); }
+static void d_glClear(GLbitfield m) { TR("[s] Clear %x cor=%.2f,%.2f,%.2f,%.2f", m, g_cc[0]/65536.f, g_cc[1]/65536.f, g_cc[2]/65536.f, g_cc[3]/65536.f); glClear(m); }
 static GLint vp_sz; static GLenum vp_t; static GLsizei vp_st; static const void *vp_p;
 
 static void mat_mul_vec(const float *m, const float *v, float *o) { for (int r = 0; r < 4; r++) o[r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]; }
@@ -117,7 +147,8 @@ static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
   float c[4] = {(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2, 1}, e[4], q[4];
   if (!ok) { c[0] = c[1] = c[2] = 0; }
   mat_mul_vec(mv, c, e); mat_mul_vec(pr, e, q);
-  log_printf("[D] #%d mode=%x n=%d bbox=(%.1f %.1f %.1f)-(%.1f %.1f %.1f) olho=(%.1f %.1f %.1f) clip=(%.2f %.2f %.2f w=%.2f)",
+  log_printf("[D] tex=%u cor=%.2f,%.2f,%.2f,%.2f depth=%d blend=%d(%x,%x) cull=%d luz=%d tex2d=%d dmask=%d", cur_tex, cur_col[0]/65536.f, cur_col[1]/65536.f, cur_col[2]/65536.f, cur_col[3]/65536.f, cap_b71, cap_be2, bf_s, bf_d, cap_b44, cap_b50, cap_de1, dmask);
+  log_printf("[D] #%d mode=%x n=%d bbox=(%.3f %.3f %.3f)-(%.3f %.3f %.3f) olho=(%.3f %.3f %.3f) clip=(%.2f %.2f %.2f w=%.2f)",
              dtn, mode, n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2], e[0], e[1], e[2], q[0], q[1], q[2], q[3]);
   if (dtn == 1) log_printf("[PR] %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f", pr[0], pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7], pr[8], pr[9], pr[10], pr[11], pr[12], pr[13], pr[14], pr[15]);
 }
@@ -126,23 +157,25 @@ static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { TR("[d] DrawArrays mo
 static int exp_on[3];
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=blend-alfa 2=sem-cull) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
-  TR("[s] Enable %x", c);
+  TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
   if (c == 0xb44 && exp_on[2]) return;
   if (c == 0xb71 && exp_on[0]) glDepthFunc(GL_LEQUAL);
   glEnable(c);
 }
 static void d_glDisable(GLenum c) {
-  TR("[s] Disable %x", c);
+  TR("[s] Disable %x", c); if (c==0xb71) cap_b71=0; if (c==0xbe2) cap_be2=0; if (c==0xb44) cap_b44=0; if (c==0xb50) cap_b50=0; if (c==0xde1) cap_de1=0;
   if (c == 0xb71 && exp_on[0]) { glEnable(0xb71); glDepthFunc(GL_ALWAYS); return; }
   glDisable(c);
 }
 static void d_glEnableClientState(GLenum c) { glEnableClientState(c); }
 static void d_glDisableClientState(GLenum c) { glDisableClientState(c); }
-static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); glBindTexture(t, id); }
-static void d_glBlendFunc(GLenum a, GLenum b) { TR("[s] BlendFunc %x %x", a, b); if (exp_on[1] && a == 1 && b == 1) glBlendFunc(GL_SRC_ALPHA, GL_ONE); else glBlendFunc(a, b); }
+static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); cur_tex = id; glBindTexture(t, id); }
+static void d_glColor4x(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { cur_col[0]=r; cur_col[1]=g; cur_col[2]=b; cur_col[3]=a; glColor4x(r, g, b, a); }
+static void d_glColor4ub(GLubyte r, GLubyte g, GLubyte b, GLubyte a) { cur_col[0]=r*257; cur_col[1]=g*257; cur_col[2]=b*257; cur_col[3]=a*257; glColor4ub(r, g, b, a); }
+static void d_glBlendFunc(GLenum a, GLenum b) { TR("[s] BlendFunc %x %x", a, b); bf_s = a; bf_d = b; if (exp_on[1] && a == 1 && b == 1) glBlendFunc(GL_SRC_ALPHA, GL_ONE); else glBlendFunc(a, b); }
 static void d_glCullFace(GLenum m) { TR("[s] CullFace %x", m); glCullFace(m); }
 static void d_glTexParameterx(GLenum t, GLenum p, GLfixed v) { TR("[s] TexParam %x %x", p, v); glTexParameterx(t, p, v); }
-static void d_glDepthMask(GLboolean f) { TR("[s] DepthMask %d", f); glDepthMask(f); }
+static void d_glDepthMask(GLboolean f) { TR("[s] DepthMask %d", f); dmask = f; glDepthMask(f); }
 static void d_glTexEnvx(GLenum t, GLenum p, GLfixed v) { TR("[s] TexEnvx %x %x %x", t, p, v); glTexEnvx(t, p, v); }
 static void d_glVertexPointer(GLint sz, GLenum t, GLsizei st, const void *p) { vp_sz=sz; vp_t=t; vp_st=st; vp_p=p; glVertexPointer(sz, t, st, p); }
 static void d_glTexCoordPointer(GLint sz, GLenum t, GLsizei st, const void *p) { glTexCoordPointer(sz, t, st, p); }
@@ -152,7 +185,7 @@ static void d_glGetIntegerv(GLenum p, GLint *v) { glGetIntegerv(p, v); if (gi_n+
 typedef struct { const char *n; void *f; } glshim_t;
 #define S(x) {"_" #x, (void *)x}
 static const glshim_t gtab[] = {
-  {"_glBindTexture", (void *)d_glBindTexture}, {"_glBlendFunc", (void *)d_glBlendFunc}, {"_glClear", (void *)d_glClear}, {"_glClearColorx", (void *)s_glClearColorx}, S(glColor4ub), S(glColor4x), {"_glColorPointer", (void *)d_glColorPointer},
+  {"_glBindTexture", (void *)d_glBindTexture}, {"_glBlendFunc", (void *)d_glBlendFunc}, {"_glClear", (void *)d_glClear}, {"_glClearColorx", (void *)s_glClearColorx}, {"_glColor4ub", (void *)d_glColor4ub}, {"_glColor4x", (void *)d_glColor4x}, {"_glColorPointer", (void *)d_glColorPointer},
   {"_glCullFace", (void *)d_glCullFace}, S(glDeleteTextures), {"_glDepthMask", (void *)d_glDepthMask}, {"_glDisable", (void *)d_glDisable}, {"_glDisableClientState", (void *)d_glDisableClientState}, {"_glDrawArrays", (void *)d_glDrawArrays},
   {"_glDrawElements", (void *)d_glDrawElements}, {"_glEnable", (void *)d_glEnable}, {"_glEnableClientState", (void *)d_glEnableClientState}, S(glGenTextures), {"_glGetIntegerv", (void *)d_glGetIntegerv},
   S(glHint), S(glLightfv), S(glMaterialfv), {"_glMultMatrixx", (void *)d_glMultMatrixx},
