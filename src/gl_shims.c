@@ -53,7 +53,15 @@ static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h,
     log_printf("[tex] id=%u #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", cur_tex, tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
     if (px && f == 0x1908 && ty == 0x1401 && lv == 0) tex_dump(tex_n, w, h, (const uint8_t *)px);
   }
+  size_t m0[5] = {0}, m1[5] = {0};
+  if (tex_n <= 40) for (int k = 0; k < 5; k++) m0[k] = vglMemFree((vglMemType)k);
   glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px);
+  if (tex_n <= 40) {
+    for (int k = 0; k < 5; k++) m1[k] = vglMemFree((vglMemType)k);
+    log_printf("[vmem] id=%u livre antes/depois KB: vram %u/%u ram %u/%u phy %u/%u budget %u/%u ext %u/%u", cur_tex,
+      (unsigned)(m0[0]>>10), (unsigned)(m1[0]>>10), (unsigned)(m0[1]>>10), (unsigned)(m1[1]>>10), (unsigned)(m0[2]>>10), (unsigned)(m1[2]>>10),
+      (unsigned)(m0[3]>>10), (unsigned)(m1[3]>>10), (unsigned)(m0[4]>>10), (unsigned)(m1[4]>>10));
+  }
 }
 /* vitaGL so aceita UNPACK_ROW_LENGTH; o jogo usa UNPACK_ALIGNMENT=1 (irrelevante para RGBA8) e trata o erro como falha */
 static void s_glPixelStorei(GLenum pname, GLint param) { if (pname == 0x0CF5 /* GL_UNPACK_ALIGNMENT */) return; glPixelStorei(pname, param); }
@@ -97,7 +105,19 @@ static GLfixed cur_col[4]; static GLenum bf_s, bf_d; static int dmask = 1, cap_b
 
 static void s_glClearColorx(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { g_cc[0]=r; g_cc[1]=g; g_cc[2]=b; g_cc[3]=a; glClearColorx(r, g, b, a); }
 /* limpa a tela inteira (inclusive as bordas fora do viewport do jogo) para evitar piscar entre buffers */
+/* delecao de texturas adiada: evita que o vitaGL reaproveite/limpe ids recem-recriados pelo jogo */
+#define DQN 256
+static struct { GLuint id; int fr; } dq[DQN]; static int dq_n, cur_frame_n;
+static void dq_flush(int force) {
+  int j = 0;
+  for (int i = 0; i < dq_n; i++) {
+    if (force || cur_frame_n - dq[i].fr >= 240) { GLuint id = dq[i].id; glDeleteTextures(1, &id); }
+    else dq[j++] = dq[i];
+  }
+  dq_n = j;
+}
 void gl_begin_frame(void) {
+  cur_frame_n++; dq_flush(0);
   glViewport(0, 0, SCR_W, SCR_H);
   glClearColor(0.f, 0.f, 0.f, 1.f);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -232,7 +252,7 @@ static void d_glVertexPointer(GLint sz, GLenum t, GLsizei st, const void *p) { v
 static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void *tp_p;
 static void d_glTexCoordPointer(GLint sz, GLenum t, GLsizei st, const void *p) { tp_sz = sz; tp_t = t; tp_st = st; tp_p = p; tp_sz=sz; tp_t=t; tp_st=st; tp_p=p; glTexCoordPointer(sz, t, st, p); }
 static void d_glGenTextures(GLsizei n, GLuint *ids) { glGenTextures(n, ids); if (gen_n++ < 80) log_printf("[gen] n=%d -> %u", n, n > 0 ? ids[0] : 0); }
-static void d_glDeleteTextures(GLsizei n, const GLuint *ids) { if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0); glDeleteTextures(n, ids); }
+static void d_glDeleteTextures(GLsizei n, const GLuint *ids) { if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0); for (int i = 0; i < n; i++) { if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; } dq[dq_n].id = ids[i]; dq[dq_n].fr = cur_frame_n; dq_n++; } }
 static void d_glColorPointer(GLint sz, GLenum t, GLsizei st, const void *p) { TR("[p] Color size=%d type=%x stride=%d", sz, t, st); glColorPointer(sz, t, st, p); }
 static void d_glMultMatrixx(const GLfixed *m) { TR("[m] MultMatrixx modo=%x m0=%d m5=%d m10=%d m12=%d m13=%d m14=%d", (unsigned)cur_mode, m[0], m[5], m[10], m[12], m[13], m[14]); glMultMatrixx(m); }
 static void d_glScalex(GLfixed x, GLfixed y, GLfixed z) { TR("[m] Scalex modo=%x %d %d %d", (unsigned)cur_mode, x, y, z); glScalex(x, y, z); }
