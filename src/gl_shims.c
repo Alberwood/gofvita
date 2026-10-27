@@ -88,12 +88,12 @@ static int gi_n;
 
 /* ---- diagnostico: rastro de chamadas GL em quadros escolhidos (gl_trace_frame) ---- */
 volatile int g_want_shot, g_want_trace;
-static int gl_trace, gtn;
+static int gl_trace, gtn, dtn;
 void gl_trace_frame(int on) { gl_trace = on; gtn = 0; dtn = 0; }
 #define TR(...) do { if (gl_trace && gtn < 120) { gtn++; log_printf(__VA_ARGS__); } } while (0)
 static void d_glClear(GLbitfield m) { TR("[s] Clear %x", m); glClear(m); }
 static GLint vp_sz; static GLenum vp_t; static GLsizei vp_st; static const void *vp_p;
-static int dtn;
+
 static void mat_mul_vec(const float *m, const float *v, float *o) { for (int r = 0; r < 4; r++) o[r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]; }
 static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
   if (!gl_trace || dtn >= 150) return;
