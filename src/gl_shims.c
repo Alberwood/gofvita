@@ -81,6 +81,8 @@ static void s_glLoadIdentity(void) { if (mtr) log_printf("[m] LoadIdentity (modo
 static void s_glLoadMatrixx(const GLfixed *m) { if (mtr) log_printf("[m] LoadMatrixx modo=%x m0=%d m5=%d m12=%d m13=%d", (unsigned)cur_mode, m[0], m[5], m[12], m[13]); if (cur_mode == 0x1701) { glLoadMatrixf(ROT[rot_mode]); glMultMatrixx(m); } else glLoadMatrixx(m); }
 
 /* cursor desenhado por cima do quadro (espaco de tela) */
+static void restore_game_state(void);
+static GLint g_vp[4] = {0, 0, GAME_W, GAME_H};
 void gl_draw_cursor(float gx, float gy) {
   float sx = OFF_X + gx * SC_NUM / SC_DEN, sy = gy * SC_NUM / SC_DEN;
   GLfloat v[8 * 2] = { sx - 7, sy - 1, sx + 7, sy - 1, sx + 7, sy + 1, sx - 7, sy + 1,
@@ -96,12 +98,12 @@ void gl_draw_cursor(float gx, float gy) {
   glDrawArrays(GL_TRIANGLE_FAN, 0, 4); glDrawArrays(GL_TRIANGLE_FAN, 4, 4);
   glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW); glPopMatrix();
   glMatrixMode(cur_mode);
-  s_glViewport(0, 0, GAME_W, GAME_H);
+  restore_game_state();
+  s_glViewport(g_vp[0], g_vp[1], g_vp[2], g_vp[3]);
 }
 
-static GLint g_vp[4] = {0, 0, GAME_W, GAME_H};
 static GLfixed g_cc[4];
-static int arr_vtx, arr_tc, arr_col, arr_nrm; static GLenum np_t; static GLsizei np_st;
+static int arr_vtx, arr_tc, arr_col, arr_nrm; static GLenum np_t; static GLsizei np_st; static const void *np_p;
 static GLfixed cur_col[4]; static GLenum bf_s, bf_d; static int dmask = 1, cap_b71, cap_be2, cap_b44, cap_b50, cap_de1;
 
 static void s_glClearColorx(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { g_cc[0]=r; g_cc[1]=g; g_cc[2]=b; g_cc[3]=a; glClearColorx(r, g, b, a); }
@@ -149,6 +151,25 @@ void gl_trace_frame(int on) { mtr = on; gl_trace = on; gtn = 0; dtn = 0; step_ac
 static void d_glClear(GLbitfield m) { TR("[s] Clear %x cor=%.2f,%.2f,%.2f,%.2f", m, g_cc[0]/65536.f, g_cc[1]/65536.f, g_cc[2]/65536.f, g_cc[3]/65536.f); glClear(m); }
 static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void *tp_p;
 static GLint vp_sz; static GLenum vp_t; static GLsizei vp_st; static const void *vp_p;
+static GLint cp_sz; static GLenum cp_t; static GLsizei cp_st; static const void *cp_p;
+/* O cursor (e qualquer desenho nosso) altera o estado GL real; o jogo guarda o estado em cache e nao o reenvia.
+   Depois de desenhar o cursor devolvemos exatamente o estado que o jogo pediu. */
+static void restore_game_state(void) {
+  glColor4x(cur_col[0], cur_col[1], cur_col[2], cur_col[3]);
+  if (cap_b71) glEnable(0xb71); else glDisable(0xb71);
+  if (cap_be2) glEnable(0xbe2); else glDisable(0xbe2);
+  if (cap_b44) glEnable(0xb44); else glDisable(0xb44);
+  if (cap_b50) glEnable(0xb50); else glDisable(0xb50);
+  if (cap_de1) glEnable(0xde1); else glDisable(0xde1);
+  if (vp_p) glVertexPointer(vp_sz, vp_t, vp_st, vp_p);
+  if (tp_p) glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
+  if (np_p) glNormalPointer(np_t, np_st, np_p);
+  if (cp_p) glColorPointer(cp_sz, cp_t, cp_st, cp_p);
+  if (arr_vtx) glEnableClientState(0x8074); else glDisableClientState(0x8074);
+  if (arr_tc) glEnableClientState(0x8078); else glDisableClientState(0x8078);
+  if (arr_col) glEnableClientState(0x8076); else glDisableClientState(0x8076);
+  if (arr_nrm) glEnableClientState(0x8075); else glDisableClientState(0x8075);
+}
 
 static void mat_mul_vec(const float *m, const float *v, float *o) { for (int r = 0; r < 4; r++) o[r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r] * v[3]; }
 static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
@@ -183,6 +204,7 @@ static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
   if (!ok) { c[0] = c[1] = c[2] = 0; }
   mat_mul_vec(mv, c, e); mat_mul_vec(pr, e, q);
   log_printf("[D] tex=%u cor=%.2f,%.2f,%.2f,%.2f depth=%d blend=%d(%x,%x) cull=%d luz=%d tex2d=%d dmask=%d", cur_tex, cur_col[0]/65536.f, cur_col[1]/65536.f, cur_col[2]/65536.f, cur_col[3]/65536.f, cap_b71, cap_be2, bf_s, bf_d, cap_b44, cap_b50, cap_de1, dmask);
+  log_printf("[D] estado REAL: tex2d=%d depth=%d cull=%d luz=%d blend=%d (jogo pediu tex2d=%d)", glIsEnabled(0xde1), glIsEnabled(0xb71), glIsEnabled(0xb44), glIsEnabled(0xb50), glIsEnabled(0xbe2), cap_de1);
   log_printf("[D] arrays vtx=%d tc=%d col=%d nrm=%d normal(tipo=%x stride=%d) vtx(tipo=%x tam=%d stride=%d) tc(tipo=%x tam=%d stride=%d)", arr_vtx, arr_tc, arr_col, arr_nrm, np_t, np_st, vp_t, vp_sz, vp_st, tp_t, tp_sz, tp_st);
   log_printf("[D] #%d mode=%x n=%d bbox=(%.3f %.3f %.3f)-(%.3f %.3f %.3f) olho=(%.3f %.3f %.3f) clip=(%.2f %.2f %.2f w=%.2f)",
              dtn, mode, n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2], e[0], e[1], e[2], q[0], q[1], q[2], q[3]);
@@ -196,7 +218,7 @@ static void draw_diag(GLenum mode, GLsizei n, GLenum ity, const void *idx) {
   if (dtn == 1) log_printf("[PR] %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f", pr[0], pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7], pr[8], pr[9], pr[10], pr[11], pr[12], pr[13], pr[14], pr[15]);
 }
 void gl_shot_scaled(const char *path, int sc);
-static int exp_on[3];
+static int exp_on[3] = {0, 1, 0};
 static float *tc_buf; 
 /* experimento 2: aplica a matriz de textura (escala/inversao) na CPU e entrega floats ja normalizados ao vitaGL */
 static int cpu_texcoords(GLsizei n, GLenum ity, const void *idx) {
@@ -244,7 +266,7 @@ static void d_glDisable(GLenum c) {
   glDisable(c);
 }
 static void d_glEnableClientState(GLenum c) { if (c==0x8074) arr_vtx=1; if (c==0x8078) arr_tc=1; if (c==0x8076) arr_col=1; if (c==0x8075) arr_nrm=1; glEnableClientState(c); }
-static void d_glNormalPointer(GLenum t, GLsizei st, const void *p) { np_t = t; np_st = st; glNormalPointer(t, st, p); }
+static void d_glNormalPointer(GLenum t, GLsizei st, const void *p) { np_t = t; np_st = st; np_p = p; glNormalPointer(t, st, p); }
 static void d_glDisableClientState(GLenum c) { if (c==0x8074) arr_vtx=0; if (c==0x8078) arr_tc=0; if (c==0x8076) arr_col=0; if (c==0x8075) arr_nrm=0; glDisableClientState(c); }
 static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); cur_tex = id; glBindTexture(t, id); }
 static void d_glColor4x(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { cur_col[0]=r; cur_col[1]=g; cur_col[2]=b; cur_col[3]=a; glColor4x(r, g, b, a); }
@@ -259,7 +281,7 @@ static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void 
 static void d_glTexCoordPointer(GLint sz, GLenum t, GLsizei st, const void *p) { tp_sz = sz; tp_t = t; tp_st = st; tp_p = p; tp_sz=sz; tp_t=t; tp_st=st; tp_p=p; glTexCoordPointer(sz, t, st, p); }
 static void d_glGenTextures(GLsizei n, GLuint *ids) { glGenTextures(n, ids); if (gen_n++ < 80) log_printf("[gen] n=%d -> %u", n, n > 0 ? ids[0] : 0); }
 static void d_glDeleteTextures(GLsizei n, const GLuint *ids) { if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0); for (int i = 0; i < n; i++) { if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; } dq[dq_n].id = ids[i]; dq[dq_n].fr = cur_frame_n; dq_n++; } }
-static void d_glColorPointer(GLint sz, GLenum t, GLsizei st, const void *p) { TR("[p] Color size=%d type=%x stride=%d", sz, t, st); glColorPointer(sz, t, st, p); }
+static void d_glColorPointer(GLint sz, GLenum t, GLsizei st, const void *p) { TR("[p] Color size=%d type=%x stride=%d", sz, t, st); cp_sz = sz; cp_t = t; cp_st = st; cp_p = p; glColorPointer(sz, t, st, p); }
 static void d_glMultMatrixx(const GLfixed *m) { TR("[m] MultMatrixx modo=%x m0=%d m5=%d m10=%d m12=%d m13=%d m14=%d", (unsigned)cur_mode, m[0], m[5], m[10], m[12], m[13], m[14]); glMultMatrixx(m); }
 static void d_glScalex(GLfixed x, GLfixed y, GLfixed z) { TR("[m] Scalex modo=%x %d %d %d", (unsigned)cur_mode, x, y, z); glScalex(x, y, z); }
 static void d_glGetIntegerv(GLenum p, GLint *v) { glGetIntegerv(p, v); if (gi_n++ < 20) log_printf("[gi] GetIntegerv %x -> %d", p, v ? *v : -1); }

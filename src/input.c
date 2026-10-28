@@ -86,6 +86,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       if (!f) { gcall((uint32_t)(uintptr_t)end, am, act[k].x, act[k].y, 200 + act[k].id); act[k] = act[nact - 1]; nact--; }
     }
   }
-  gl_draw_cursor(cx, cy);
   return 0;
 }
+
+void input_draw_cursor(void) { gl_draw_cursor(cx, cy); }
