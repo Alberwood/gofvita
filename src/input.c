@@ -13,7 +13,7 @@
 #define PX_OFF 72      /* faixa preta lateral (pixels de tela) */
 #define PX_W 816
 
-static int inited, flip_touch;
+static int inited, flip_touch = 1;   /* 0 nenhuma, 1 so X (padrao), 2 so Y, 3 X e Y */
 static float cx = GW / 2, cy = GH / 2;
 static int cross_down, prev_btn, rot_mode;
 static int tlog;
@@ -25,7 +25,7 @@ static void to_game(int tx, int ty, int *gx, int *gy) {
   if (x < 0) x = 0; if (x > GW - 1) x = GW - 1; if (y < 0) y = 0; if (y > GH - 1) y = GH - 1;
   *gx = (int)x; *gy = (int)y;
 }
-static void flipc(int *x, int *y) { if (flip_touch) { *x = GW - *x; *y = GH - *y - 4; } }
+static void flipc(int *x, int *y) { if (flip_touch & 1) *x = GW - 1 - *x; if (flip_touch & 2) *y = GH - 4 - *y; }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if (!inited) {
@@ -41,7 +41,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
   if (pressed & SCE_CTRL_SELECT) {
-    if (b & SCE_CTRL_LTRIGGER) { flip_touch ^= 1; log_printf("[in] inversao de toque = %d", flip_touch); }
+    if (b & SCE_CTRL_LTRIGGER) { flip_touch = (flip_touch + 1) & 3; log_printf("[in] inversao de toque = %d (0=nenhuma 1=X 2=Y 3=XY)", flip_touch); }
     else { rot_mode = (rot_mode + 1) & 3; gl_set_rotation(rot_mode); log_printf("[in] rotacao = %d (0=CW 1=CCW 2=180 3=nenhuma)", rot_mode); }
   }
 
@@ -64,7 +64,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   int down = (b & SCE_CTRL_CROSS) != 0;
   int ix = (int)cx, iy = (int)cy; flipc(&ix, &iy);
-  if (down && !cross_down) { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 320; gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100); }
+  if (down && !cross_down) {  gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100); }
   else if (down && (dx != 0 || dy != 0)) gcall((uint32_t)(uintptr_t)move, am, ix, iy, 100);
   else if (!down && cross_down) gcall((uint32_t)(uintptr_t)end, am, ix, iy, 100);
   cross_down = down;
@@ -77,7 +77,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
-      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; nact++; { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 320; } gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
+      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; nact++; {  } gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
         if (tlog++ < 20) log_printf("[in] toque %d raw=(%d,%d) jogo=(%d,%d)", id, td.report[i].x, td.report[i].y, gx, gy); }
       else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
     }
