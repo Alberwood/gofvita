@@ -254,6 +254,10 @@ int loader_run(const char *ipa_path) {
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       input_draw_cursor();
+      if (g_after_touch > 0) {
+        static int atn; g_after_touch--;
+        if ((g_after_touch == 140 || g_after_touch == 90 || g_after_touch == 30) && atn < 24) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/pos_%02d.bmp", atn++); gl_shot_scaled(pth, 2); log_printf("[in] captura pos-toque %s (quadro %d)", pth, fr); }
+      }
       vglSwapBuffers(GL_FALSE);
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
     }

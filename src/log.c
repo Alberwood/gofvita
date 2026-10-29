@@ -5,6 +5,7 @@
 #include <psp2/io/fcntl.h>
 #include "log.h"
 static FILE *lf;
+volatile int g_ctrace, g_after_touch;
 void log_open(const char *path) {
   sceIoMkdir("ux0:data/gof", 0777);
   lf = fopen(path, "w");

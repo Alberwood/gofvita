@@ -78,6 +78,8 @@ static char seen[64][40]; static int nseen;
 uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6, uint32_t a7) {
   if (!self) return 0;
   const char *cn = class_of(self);
+  if (g_ctrace > 0) { g_ctrace--; log_printf("[oc] %s %s a2=%08x a3=%08x%s%s%s%s", cn ? cn : "obj", sel, a2, a3,
+      is_str(a2) ? " s2=\"" : "", is_str(a2) ? S(a2) : "", is_str(a2) ? "\"" : "", ""); }
 
   /* ---- mensagens para classes ---- */
   if (cn) {
@@ -89,6 +91,7 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     if (IS("mainBundle"))     { static Obj *b; if (!b) b = mk(cls_internal(C_BUNDLE)); return (uint32_t)(uintptr_t)b; }
     if (IS("fileHandleForReadingAtPath:") || IS("fileHandleForWritingAtPath:")) {
       char *p = expand(S(a2)); FILE *f = fopen(p, IS("fileHandleForReadingAtPath:") ? "rb" : "r+b");
+      { static int fo; if (fo++ < 400) log_printf("[fs] %s %s -> %s", sel, p, f ? "ok" : "FALHOU"); }
       if (!f) { log_printf("[fs] abrir falhou: %s", p); return 0; }
       Obj *h = mk(cls_internal(C_HANDLE)); h->fp = f; return (uint32_t)(uintptr_t)h;
     }

@@ -7,4 +7,5 @@ void gl_begin_frame(void);
 void gl_trace_frame(int on);
 void gl_experiment(int id);
 void gl_screenshot(const char *path);
+void gl_shot_scaled(const char *path, int sc);
 extern volatile int g_want_shot, g_want_trace, g_want_steps;
