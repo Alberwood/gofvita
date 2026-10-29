@@ -64,7 +64,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   int down = (b & SCE_CTRL_CROSS) != 0;
   int ix = (int)cx, iy = (int)cy; flipc(&ix, &iy);
-  if (down && !cross_down) { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 150; } gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100);
+  if (down && !cross_down) { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 150; gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100); }
   else if (down && (dx != 0 || dy != 0)) gcall((uint32_t)(uintptr_t)move, am, ix, iy, 100);
   else if (!down && cross_down) gcall((uint32_t)(uintptr_t)end, am, ix, iy, 100);
   cross_down = down;
