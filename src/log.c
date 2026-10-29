@@ -8,6 +8,7 @@ static FILE *lf;
 volatile int g_ctrace, g_after_touch;
 void log_open(const char *path) {
   sceIoMkdir("ux0:data/gof", 0777);
+  { char old[256]; snprintf(old, sizeof old, "%s", path); char *dot = strrchr(old, '.'); if (dot) strcpy(dot, "_anterior.txt"); sceIoRemove(old); sceIoRename(path, old); }
   lf = fopen(path, "w");
 }
 void log_printf(const char *fmt, ...) {
