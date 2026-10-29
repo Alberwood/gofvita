@@ -6,7 +6,7 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 4p")
+set(VITA_APP_NAME "GoF Vita - Fase 5a")
 set(VITA_TITLEID "GOFVITA00")
 set(VITA_VERSION "00.17")
 
@@ -18,7 +18,7 @@ target_link_libraries(gofvita
   m
   vitaGL vitashark SceShaccCgExt taihen_stub mathneon
   SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCommonDialog_stub SceSysmodule_stub
-  SceAppMgr_stub SceCtrl_stub SceTouch_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub
+  SceAppMgr_stub SceCtrl_stub SceTouch_stub SceMotion_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub
   stdc++ m)
 
 vita_create_self(eboot.bin gofvita UNSAFE)
