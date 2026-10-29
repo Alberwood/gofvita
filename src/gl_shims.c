@@ -243,7 +243,9 @@ static void cpu_texcoords_end(void) {
   glMatrixMode(GL_TEXTURE); glPopMatrix(); glMatrixMode(cur_mode);
   glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
 }
+volatile unsigned g_draws;
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
+  g_draws++;
   draw_diag(m, n, t, i);
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
@@ -253,7 +255,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
@@ -342,4 +344,30 @@ void gl_shot_scaled(const char *path, int sc) {
     free(row); fclose(f);
   }
   free(px);
+}
+
+/* "filme": miniaturas (240x136) em grade 4x4, uma a cada 10 quadros apos um toque; o arquivo e regravado a cada adicao */
+static uint8_t *film; static int film_n, film_id;
+void gl_film_start(void) {
+  if (!film) film = (uint8_t *)malloc(960 * 544 * 3); if (!film) return;
+  memset(film, 0, 960 * 544 * 3); film_n = 0; film_id++;
+}
+void gl_film_add(void) {
+  if (!film || film_n >= 16) return;
+  const int W = SCR_W, H = SCR_H;
+  uint8_t *px = (uint8_t *)malloc(W * H * 4); if (!px) return;
+  glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  int cx = (film_n % 4) * 240, cy = (film_n / 4) * 136;
+  for (int y = 0; y < 136; y++) for (int x = 0; x < 240; x++) {
+    const uint8_t *q = px + ((long)(H - 1 - y * 4) * W + x * 4) * 4; uint8_t *d = film + ((long)(cy + y) * 960 + cx + x) * 3;
+    d[0] = q[2]; d[1] = q[1]; d[2] = q[0];
+  }
+  free(px); film_n++;
+  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/filme_%02d.bmp", film_id % 100);
+  FILE *f = fopen(path, "wb"); if (!f) return;
+  const int fw = 960, fh = 544; uint32_t sz = 54 + fw * fh * 3; uint8_t h[54] = {0};
+  h[0] = 'B'; h[1] = 'M'; memcpy(h + 2, &sz, 4); h[10] = 54; h[14] = 40; memcpy(h + 18, &fw, 4); memcpy(h + 22, &fh, 4); h[26] = 1; h[28] = 24;
+  fwrite(h, 1, 54, f);
+  for (int y = fh - 1; y >= 0; y--) fwrite(film + (long)y * fw * 3, 1, fw * 3, f);
+  fclose(f); log_printf("[in] filme %s quadro %d/16", path, film_n);
 }

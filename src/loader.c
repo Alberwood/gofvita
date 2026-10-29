@@ -8,7 +8,7 @@ void log_mem(const char *);
 #include "gl_shims.h"
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
-static volatile int g_frame = -1;
+static volatile int g_frame = -1; static unsigned g_draws_prev;
 static int wd_thread(SceSize a, void *b) {
   int last = -2, n = 0; uint32_t lc = 0;
   for (;;) {
@@ -21,6 +21,7 @@ static int wd_thread(SceSize a, void *b) {
 #include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <unistd.h>
+#include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -255,8 +256,10 @@ int loader_run(const char *ipa_path) {
       if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       input_draw_cursor();
       if (g_after_touch > 0) {
-        static int atn; g_after_touch--;
-        if ((g_after_touch == 140 || g_after_touch == 90 || g_after_touch == 30) && atn < 24) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/pos_%02d.bmp", atn++); gl_shot_scaled(pth, 2); log_printf("[in] captura pos-toque %s (quadro %d)", pth, fr); }
+        if (g_after_touch == 320) gl_film_start();
+        g_after_touch--;
+        { struct mallinfo mi = mallinfo(); log_printf("[hb] fr=%d desenhos=%u usado=%d vram=%uKB", fr, g_draws - g_draws_prev, mi.uordblks, (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 10)); g_draws_prev = g_draws; }
+        if (g_after_touch % 20 == 0) gl_film_add();
       }
       vglSwapBuffers(GL_FALSE);
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }

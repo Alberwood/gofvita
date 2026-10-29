@@ -64,7 +64,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   int down = (b & SCE_CTRL_CROSS) != 0;
   int ix = (int)cx, iy = (int)cy; flipc(&ix, &iy);
-  if (down && !cross_down) { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 150; gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100); }
+  if (down && !cross_down) { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 320; gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100); }
   else if (down && (dx != 0 || dy != 0)) gcall((uint32_t)(uintptr_t)move, am, ix, iy, 100);
   else if (!down && cross_down) gcall((uint32_t)(uintptr_t)end, am, ix, iy, 100);
   cross_down = down;
@@ -77,7 +77,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
-      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; nact++; { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 150; } gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
+      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; nact++; { g_ctrace = 500; if (g_after_touch <= 0) g_after_touch = 320; } gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
         if (tlog++ < 20) log_printf("[in] toque %d raw=(%d,%d) jogo=(%d,%d)", id, td.report[i].x, td.report[i].y, gx, gy); }
       else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
     }
