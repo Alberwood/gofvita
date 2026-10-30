@@ -38,7 +38,7 @@ static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
 static int zsign = 1;
-static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static uint8_t g_opt_prev[0x30]; static double facc[3]; static int mlog;
+static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static uint8_t g_opt_prev[0x60]; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
 
@@ -82,19 +82,16 @@ static void feed_accel(uint32_t am) {
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
-  /* opcoes do jogo: *(0x16b100) aponta para a estrutura (+0x20 = "Inverted Controls", +4 acelerometro, +5 toque, +1/+3 mudo musica/som, +0x18 orientacao,
-     +0x10/+0x14 = calibracao x/z em float). O jogo so aplica a inversao ao direcional de toque; no caminho do
-     acelerometro nao, entao refletimos o eixo vertical em torno da calibracao. */
+  /* diagnostico: estrutura de opcoes do jogo (*(0x16b100) aponta para ela); registra os bytes quando mudam */
   {
     uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
-      uint8_t ob[0x30]; memcpy(ob, (void *)(uintptr_t)op, sizeof ob);
+      uint8_t ob[0x60]; memcpy(ob, (void *)(uintptr_t)op, sizeof ob);
       if (memcmp(ob, g_opt_prev, sizeof ob)) {
         memcpy(g_opt_prev, ob, sizeof ob);
-        log_printf("[opt] +18=%02x +20=%02x +21=%02x +22=%02x | %02x %02x %02x %02x | %02x %02x | calib x=%.3f z=%.3f | sens %.2f %.2f", ob[0x18], ob[0x20], ob[0x21], ob[0x22], ob[0], ob[1], ob[2], ob[3], ob[4], ob[5],
-                   *(float *)(ob + 0x10), *(float *)(ob + 0x14), *(float *)(ob + 8), *(float *)(ob + 0xc));
+        char hx[0x60 * 3 + 1]; for (int k = 0; k < 0x60; k++) snprintf(hx + k * 3, 4, "%02x ", ob[k]);
+        log_printf("[opt] %s", hx);
       }
-      if (ob[0x20]) { float cxv; memcpy(&cxv, ob + 0x10, 4); raw[0] = 2.0 * cxv - raw[0]; }
     }
   }
   /* como o drawView do iOS: se o byte apontado por *(ApplicationManager) e nao nulo, filtro passa-baixa
