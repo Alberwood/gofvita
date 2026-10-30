@@ -38,7 +38,7 @@ static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
 static int zsign = 1;
-static uint32_t g_eng; static unsigned g_motion_ticks; static double facc[3]; static int facc_init, mlog;
+static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
 
@@ -76,18 +76,23 @@ void input_set_engine(uint32_t eng) { g_eng = eng; }
 /* entrega o acelerometro ao motor como o AppView faz no iOS: bruto em eng+0x44/0x4c/0x54 (doubles),
    filtrado (0,2*novo + 0,8*anterior) em eng+0x5c/0x64/0x6c, flag "tem acelerometro" em eng+0x78.
    Eixos iOS em paisagem (home a esquerda): x = -y_vita, y = x_vita, z = z_vita. Unidade: g. */
-static void feed_accel(void) {
+static void feed_accel(uint32_t am) {
   if (!g_eng) return;
   SceMotionState ms; memset(&ms, 0, sizeof ms);
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
+  /* como o drawView do iOS: se o byte apontado por *(ApplicationManager) e nao nulo, filtro passa-baixa
+     (0,05*novo + 0,95*anterior); senao o valor filtrado decai (x0,95) */
+  int active = 0;
+  { uint32_t p = am ? *(volatile uint32_t *)(uintptr_t)am : 0; if (p) active = *(volatile uint8_t *)(uintptr_t)p != 0; }
+  if (active != g_active) { g_active = active; log_printf("[acc] sensor %s", active ? "ativo" : "inativo"); }
   for (int k = 0; k < 3; k++) {
-    if (!facc_init) facc[k] = raw[k]; else facc[k] = 0.2 * raw[k] + 0.8 * facc[k];
+    if (active) facc[k] = 0.05 * raw[k] + 0.95 * facc[k]; else facc[k] *= 0.95;
     memcpy(e + 0x44 + 8 * k, &raw[k], 8);
     memcpy(e + 0x5c + 8 * k, &facc[k], 8);
   }
-  facc_init = 1; e[0x78] = 1;
+  e[0x78] = 1;
   if (mlog < 20 && (g_motion_ticks++ % 120) == 0 && ++mlog)
     log_printf("[acc] vita=(%.2f,%.2f,%.2f) ios=(%.2f,%.2f,%.2f)", ms.acceleration.x, ms.acceleration.y, ms.acceleration.z, raw[0], raw[1], raw[2]);
 }
@@ -109,7 +114,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
   if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_RTRIGGER)) { zsign = -zsign; cfg_save(); log_printf("[in] sinal do eixo Z = %d", zsign); }
-  feed_accel();
+  feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
 
   float ax = (pad.lx - 128) / 128.0f, ay = (pad.ly - 128) / 128.0f;
