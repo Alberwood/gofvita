@@ -229,6 +229,7 @@ int loader_run(const char *ipa_path) {
   log_printf("== engine criada ==");
 
   /* --- Fase 3a: laco de quadros (AppView drawView -> ApplicationManager::OnUpdate(long long ms)) --- */
+  input_set_engine(eng);
   uint32_t am = rd32((uint8_t *)(uintptr_t)eng + 0x40);
   log_printf("ApplicationManager @%08x (engine+0x40)", am);
   if (am) {

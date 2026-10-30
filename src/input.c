@@ -1,10 +1,11 @@
 /* Fase 5a: entrada. Esquema Zeebo mapeado sobre os botoes de tela do jogo.
    MENU : direcional move o cursor; X = toque no cursor (a tela sensivel ao toque tambem funciona).
-   VOO  : analogico esquerdo (ou inclinacao do Vita) = direcional virtual; X tiro; O turbo; quadrado missil;
+   VOO  : analogico esquerdo = direcional virtual (toque); X tiro; O turbo; quadrado missil;
           triangulo troca de arma; R botao extra; Start pausa.
    Troca MENU/VOO: mexer o analogico -> VOO; apertar o direcional -> MENU; Start no MENU -> VOO.
-   SELECT: alterna controle "toque" (analogico) / "acelerometro" (movimento). L+SELECT: recalibra o neutro.
-   R+SELECT: inverte o eixo vertical da inclinacao. R+Triangulo: captura de tela. L+R+Start: sair. */
+   Acelerometro: o movimento do Vita e entregue ao proprio jogo (como o UIAccelerometer do iOS); o jogo decide
+   se usa toque ou acelerometro e se inverte o eixo, conforme as opcoes do jogo.
+   R+SELECT: inverte o sinal do eixo Z entregue ao jogo (diagnostico). R+Triangulo: captura de tela. L+R+Start: sair. */
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -36,8 +37,8 @@ static int cross_down, prev_btn;
 static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
-static int accel_mode, invert_y;
-static float neu_roll, neu_pitch; static int have_neutral;
+static int zsign = 1;
+static uint32_t g_eng; static unsigned g_motion_ticks; static double facc[3]; static int facc_init, mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
 
@@ -51,11 +52,11 @@ static void flipc(int *x, int *y) { (void)y; if (flip_x) *x = GW - 1 - *x; }
 
 static void cfg_save(void) {
   FILE *f = fopen(CFG_PATH, "w"); if (!f) return;
-  fprintf(f, "%d %d\n", accel_mode, invert_y); fclose(f);
+  fprintf(f, "%d\n", zsign); fclose(f);
 }
 static void cfg_load(void) {
   FILE *f = fopen(CFG_PATH, "r"); if (!f) return;
-  int a = 0, b = 0; if (fscanf(f, "%d %d", &a, &b) == 2) { accel_mode = a != 0; invert_y = b != 0; } fclose(f);
+  int a = 0; if (fscanf(f, "%d", &a) == 1) zsign = (a < 0) ? -1 : 1; fclose(f);
 }
 
 /* toque virtual: slot -> evento begin/move/end no jogo */
@@ -70,18 +71,25 @@ static void vt_release_all(uint32_t am, touch_fn begin, touch_fn move, touch_fn 
   for (int s = 0; s < VT_N; s++) vt_set(s, 0, 0, 0, am, begin, move, end);
 }
 
-static int read_tilt(float *sx, float *sy) {
+void input_set_engine(uint32_t eng) { g_eng = eng; }
+
+/* entrega o acelerometro ao motor como o AppView faz no iOS: bruto em eng+0x44/0x4c/0x54 (doubles),
+   filtrado (0,2*novo + 0,8*anterior) em eng+0x5c/0x64/0x6c, flag "tem acelerometro" em eng+0x78.
+   Eixos iOS em paisagem (home a esquerda): x = -y_vita, y = x_vita, z = z_vita. Unidade: g. */
+static void feed_accel(void) {
+  if (!g_eng) return;
   SceMotionState ms; memset(&ms, 0, sizeof ms);
-  if (sceMotionGetState(&ms) < 0) return 0;
-  float ax = ms.acceleration.x, ay = ms.acceleration.y, az = ms.acceleration.z;
-  float roll = atan2f(ax, -ay), pitch = atan2f(az, -ay);
-  if (!have_neutral) { neu_roll = roll; neu_pitch = pitch; have_neutral = 1; log_printf("[in] neutro calibrado roll=%.2f pitch=%.2f", roll, pitch); }
-  float r = (roll - neu_roll), p = (pitch - neu_pitch);
-  const float full = 0.45f, dead = 0.05f;   /* ~26 graus = deflexao total; ~3 graus de zona morta */
-  r /= full; p /= full;
-  if (fabsf(r) < dead / full) r = 0; if (fabsf(p) < dead / full) p = 0;
-  if (r > 1) r = 1; if (r < -1) r = -1; if (p > 1) p = 1; if (p < -1) p = -1;
-  *sx = r; *sy = invert_y ? -p : p; return 1;
+  if (sceMotionGetState(&ms) < 0) return;
+  double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
+  uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
+  for (int k = 0; k < 3; k++) {
+    if (!facc_init) facc[k] = raw[k]; else facc[k] = 0.2 * raw[k] + 0.8 * facc[k];
+    memcpy(e + 0x44 + 8 * k, &raw[k], 8);
+    memcpy(e + 0x5c + 8 * k, &facc[k], 8);
+  }
+  facc_init = 1; e[0x78] = 1;
+  if (mlog < 20 && (g_motion_ticks++ % 120) == 0 && ++mlog)
+    log_printf("[acc] vita=(%.2f,%.2f,%.2f) ios=(%.2f,%.2f,%.2f)", ms.acceleration.x, ms.acceleration.y, ms.acceleration.z, raw[0], raw[1], raw[2]);
 }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
@@ -92,7 +100,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     sceMotionStartSampling();
     gl_set_rotation(0);
     cfg_load();
-    log_printf("[in] controle = %s, inverter vertical = %d", accel_mode ? "acelerometro" : "toque (analogico)", invert_y);
+    log_printf("[in] sinal Z = %d", zsign);
   }
   SceCtrlData pad; memset(&pad, 0, sizeof pad);
   sceCtrlPeekBufferPositive(0, &pad, 1);
@@ -100,11 +108,8 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if ((b & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) return 1;
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
-  if (pressed & SCE_CTRL_SELECT) {
-    if (b & SCE_CTRL_LTRIGGER) { have_neutral = 0; log_printf("[in] recalibrando neutro"); }
-    else if (b & SCE_CTRL_RTRIGGER) { invert_y = !invert_y; cfg_save(); log_printf("[in] inverter vertical = %d", invert_y); }
-    else { accel_mode = !accel_mode; have_neutral = 0; cfg_save(); log_printf("[in] controle = %s", accel_mode ? "acelerometro" : "toque (analogico)"); }
-  }
+  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_RTRIGGER)) { zsign = -zsign; cfg_save(); log_printf("[in] sinal do eixo Z = %d", zsign); }
+  feed_accel();
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
 
   float ax = (pad.lx - 128) / 128.0f, ay = (pad.ly - 128) / 128.0f;
@@ -119,12 +124,10 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     if (flight && !newflight) vt_release_all(am, begin, move, end);
     if (cross_down) { gcall((uint32_t)(uintptr_t)end, am, (int)cx, (int)cy, 100); cross_down = 0; }
     flight = newflight; log_printf("[in] modo = %s", flight ? "voo" : "menu");
-    if (flight && accel_mode) have_neutral = 0;
   }
 
   if (flight) {
     float sx = 0, sy = 0;
-    if (accel_mode) { if (!read_tilt(&sx, &sy)) sx = sy = 0; }
     if (stick_on) { sx = ax; sy = ay; }
     int on = (sx != 0 || sy != 0);
     vt_set(VT_STICK, on, STICK_X + (int)(sx * STICK_R), STICK_Y + (int)(sy * STICK_R), am, begin, move, end);

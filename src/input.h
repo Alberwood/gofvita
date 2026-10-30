@@ -6,3 +6,4 @@ typedef void (*touch_fn)(uint32_t am, int x, int y, uint32_t id);
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end);
 uint32_t gcall(uint32_t fn, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 void input_draw_cursor(void); /* desenha o cursor no quadro atual (antes do swap) */
+void input_set_engine(uint32_t eng); /* objeto Engine (recebe o acelerometro) */
