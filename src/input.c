@@ -38,7 +38,7 @@ static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
 static int zsign = 1;
-static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static uint8_t g_opt_prev[0x60]; static double facc[3]; static int mlog;
+static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static int g_inv_prev = -1, g_touch_prev = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
 
@@ -82,16 +82,15 @@ static void feed_accel(uint32_t am) {
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
-  /* diagnostico: estrutura de opcoes do jogo (*(0x16b100) aponta para ela); registra os bytes quando mudam */
+  /* opcoes do jogo: *(0x16b100) aponta para a estrutura. +4 = "Inverted Controls", +5 = "Enable Touch".
+     No caminho do acelerometro o proprio jogo inverte o sinal duas vezes (nao ha efeito), entao a inversao
+     e feita aqui: com +4 ligado o eixo vertical (x iOS) chega negado ao jogo; calibracao e zona morta seguem simetricas. */
   {
     uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
-      uint8_t ob[0x60]; memcpy(ob, (void *)(uintptr_t)op, sizeof ob);
-      if (memcmp(ob, g_opt_prev, sizeof ob)) {
-        memcpy(g_opt_prev, ob, sizeof ob);
-        char hx[0x60 * 3 + 1]; for (int k = 0; k < 0x60; k++) snprintf(hx + k * 3, 4, "%02x ", ob[k]);
-        log_printf("[opt] %s", hx);
-      }
+      uint8_t inv = *(volatile uint8_t *)(uintptr_t)(op + 4), touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
+      if (inv != g_inv_prev || touch != g_touch_prev) { g_inv_prev = inv; g_touch_prev = touch; log_printf("[opt] inverter=%d toque=%d", inv, touch); }
+      if (inv) raw[0] = -raw[0];
     }
   }
   /* como o drawView do iOS: se o byte apontado por *(ApplicationManager) e nao nulo, filtro passa-baixa
