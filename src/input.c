@@ -113,16 +113,16 @@ static void feed_accel(uint32_t am) {
 
 
 /* Inversao de arfagem: PlayerEgo::up (0x53e2c) e PlayerEgo::down (0x53ef0) sao irmas; com Inverted Controls ligado
-   (e acelerometro) o ponto de entrada de cada uma desvia para a outra (B Thumb), o que troca "sobe" por "desce" para
+   (e acelerometro) o corpo de cada uma (apos o prologo identico) desvia para o da outra (B Thumb), o que troca "sobe" por "desce" para
    qualquer chamador. Enderecos originais; DELTA_IMG = deslocamento do carregamento. */
 #define DELTA_IMG 0x8ffff000u
 static int g_alias = -1;
 static void set_alias(int on) {
   if (on == g_alias) return;
   g_alias = on;
-  const uint32_t up = 0x53e2c, dn = 0x53ef0;
-  uint16_t hu = on ? (uint16_t)(0xE000 | (((int)(dn - (up + 4)) >> 1) & 0x7FF)) : 0xb5f0;   /* up: push {r4-r7,lr} */
-  uint16_t hd = on ? (uint16_t)(0xE000 | (((int)(up - (dn + 4)) >> 1) & 0x7FF)) : 0xb5f0;
+  const uint32_t up = 0x53e38, dn = 0x53efc;   /* +0xC: depois do prologo identico (push..add r7), onde os corpos divergem */
+  uint16_t hu = on ? (uint16_t)(0xE000 | (((int)(dn - (up + 4)) >> 1) & 0x7FF)) : 0x2384;   /* movs r3,#0x84 */
+  uint16_t hd = on ? (uint16_t)(0xE000 | (((int)(up - (dn + 4)) >> 1) & 0x7FF)) : 0x2384;
   kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(up + DELTA_IMG), &hu, 2);
   kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(dn + DELTA_IMG), &hd, 2);
   kuKernelFlushCaches((void *)(uintptr_t)(up + DELTA_IMG), 2);
