@@ -5,7 +5,7 @@
    Troca MENU/VOO: mexer o analogico -> VOO; apertar o direcional -> MENU; Start no MENU -> VOO.
    Acelerometro: o movimento do Vita e entregue ao proprio jogo (como o UIAccelerometer do iOS); o jogo decide
    se usa toque ou acelerometro e se inverte o eixo, conforme as opcoes do jogo.
-   R+SELECT: inverte o sinal do eixo Z entregue ao jogo (diagnostico). L+SELECT: alterna o modo de inversao do acelerometro (nativo / troca up-down). R+Triangulo: captura de tela. L+R+Start: sair. */
+   L+SELECT: alterna o modo de inversao do acelerometro (0 nativo, 1 troca up/down com Inverted ligado, 2 com Inverted desligado). R+Triangulo: captura de tela. L+R+Start: sair. */
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -38,7 +38,7 @@ static int cross_down, prev_btn;
 static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
-static int zsign = 1, swap_mode;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
+static const int zsign = 1; static int swap_mode;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
 static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static int g_inv_prev = -1, g_touch_prev = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
@@ -53,11 +53,11 @@ static void flipc(int *x, int *y) { (void)y; if (flip_x) *x = GW - 1 - *x; }
 
 static void cfg_save(void) {
   FILE *f = fopen(CFG_PATH, "w"); if (!f) return;
-  fprintf(f, "%d %d\n", zsign, swap_mode); fclose(f);
+  fprintf(f, "1 %d\n", swap_mode); fclose(f);
 }
 static void cfg_load(void) {
   FILE *f = fopen(CFG_PATH, "r"); if (!f) return;
-  int a = 0, m = 0; if (fscanf(f, "%d %d", &a, &m) >= 1) { zsign = (a < 0) ? -1 : 1; swap_mode = m != 0; } fclose(f);
+  int a = 0, m = 0; if (fscanf(f, "%d %d", &a, &m) >= 1) { (void)a; swap_mode = (m >= 0 && m <= 2) ? m : 0; } fclose(f);
 }
 
 /* toque virtual: slot -> evento begin/move/end no jogo */
@@ -80,6 +80,7 @@ static void bl_encode(uint32_t at, uint32_t target, uint16_t out[2]) {
   out[0] = (uint16_t)(0xF000 | ((off >> 12) & 0x7FF));
   out[1] = (uint16_t)(0xF800 | ((off >> 1) & 0x7FF));
 }
+static int want_swap(int inv, int touch) { if (touch) return 0; return swap_mode == 1 ? inv : swap_mode == 2 ? !inv : 0; }
 static void patch_swap(int swap) {
   const uint32_t at_down = 0x454f6, at_up = 0x4551c, f_down = 0x53ef0, f_up = 0x53e2c;
   uint16_t a[2], b[2];
@@ -89,6 +90,8 @@ static void patch_swap(int swap) {
   kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_up + DELTA_IMG), b, 4);
   kuKernelFlushCaches((void *)(uintptr_t)(at_down + DELTA_IMG), 4);
   kuKernelFlushCaches((void *)(uintptr_t)(at_up + DELTA_IMG), 4);
+  { uint16_t *pd = (uint16_t *)(uintptr_t)(at_down + DELTA_IMG), *pu = (uint16_t *)(uintptr_t)(at_up + DELTA_IMG);
+    log_printf("[patch] swap=%d down=%04x %04x (esperado %04x %04x) up=%04x %04x (esperado %04x %04x)", swap, pd[0], pd[1], a[0], a[1], pu[0], pu[1], b[0], b[1]); }
 }
 
 void input_set_engine(uint32_t eng) { g_eng = eng; }
@@ -112,8 +115,8 @@ static void feed_accel(uint32_t am) {
       uint8_t inv = *(volatile uint8_t *)(uintptr_t)(op + 4), touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
       if (inv != g_inv_prev || touch != g_touch_prev) {
         g_inv_prev = inv; g_touch_prev = touch;
-        patch_swap(swap_mode && inv && !touch);
-        log_printf("[opt] inverter=%d toque=%d modo=%s (troca up/down=%d)", inv, touch, swap_mode ? "troca" : "nativo", swap_mode && inv && !touch);
+        patch_swap(want_swap(inv, touch));
+        log_printf("[opt] inverter=%d toque=%d modo=%d (troca up/down=%d)", inv, touch, swap_mode, want_swap(inv, touch));
       }
     }
   }
@@ -140,7 +143,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     sceMotionStartSampling();
     gl_set_rotation(0);
     cfg_load();
-    log_printf("[in] sinal Z = %d, modo de inversao = %s", zsign, swap_mode ? "troca" : "nativo");
+    log_printf("[in] modo de inversao = %d", swap_mode);
   }
   SceCtrlData pad; memset(&pad, 0, sizeof pad);
   sceCtrlPeekBufferPositive(0, &pad, 1);
@@ -148,8 +151,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if ((b & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) return 1;
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
-  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_RTRIGGER)) { zsign = -zsign; cfg_save(); log_printf("[in] sinal do eixo Z = %d", zsign); }
-  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_LTRIGGER)) { swap_mode = !swap_mode; g_inv_prev = -1; cfg_save(); log_printf("[in] modo de inversao = %s", swap_mode ? "troca up/down" : "nativo do jogo"); }
+  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_LTRIGGER)) { swap_mode = (swap_mode + 1) % 3; g_inv_prev = -1; cfg_save(); log_printf("[in] modo de inversao = %d (0 nativo, 1 troca quando Inverted ligado, 2 troca quando desligado)", swap_mode); }
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
 
