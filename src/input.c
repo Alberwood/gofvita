@@ -84,13 +84,13 @@ static void feed_accel(uint32_t am) {
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
   /* opcoes do jogo: *(0x16b100) aponta para a estrutura. +4 = "Inverted Controls", +5 = "Enable Touch".
      No caminho do acelerometro o proprio jogo inverte o sinal duas vezes (nao ha efeito), entao a inversao
-     e feita aqui: com +4 ligado o eixo vertical (x iOS) chega negado ao jogo; calibracao e zona morta seguem simetricas. */
+     e feita aqui: com +4 ligado os desvios de x e z (pitch usa os dois) chegam negados ao jogo (reflexo em torno de um ponto fixo, z continua negativo para nao acionar o ramo "de cabeca para baixo"); calibracao e zona morta seguem simetricas. */
   {
     uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
       uint8_t inv = *(volatile uint8_t *)(uintptr_t)(op + 4), touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
       if (inv != g_inv_prev || touch != g_touch_prev) { g_inv_prev = inv; g_touch_prev = touch; log_printf("[opt] inverter=%d toque=%d", inv, touch); }
-      if (inv) raw[0] = -raw[0];
+      if (inv) { raw[0] = 1.1 - raw[0]; raw[2] = -1.5 - raw[2]; }  /* reflexo de ponto: desvios x e z negados, z segue < 0 */
     }
   }
   /* como o drawView do iOS: se o byte apontado por *(ApplicationManager) e nao nulo, filtro passa-baixa
