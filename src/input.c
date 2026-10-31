@@ -78,6 +78,7 @@ void input_set_engine(uint32_t eng) { g_eng = eng; }
 /* entrega o acelerometro ao motor como o AppView faz no iOS: bruto em eng+0x44/0x4c/0x54 (doubles),
    filtrado (0,2*novo + 0,8*anterior) em eng+0x5c/0x64/0x6c, flag "tem acelerometro" em eng+0x78.
    Eixos iOS em paisagem (home a esquerda): x = -y_vita, y = x_vita, z = z_vita. Unidade: g. */
+
 static void feed_accel(uint32_t am) {
   if (!g_eng) return;
   SceMotionState ms; memset(&ms, 0, sizeof ms);
@@ -112,51 +113,9 @@ static void feed_accel(uint32_t am) {
 }
 
 
-/* Inversao de arfagem: no fim do tratamento de entrada de MGame::OnUpdate ha duas chamadas Thumb BL:
-   PlayerEgo::down em 0x454f6 e PlayerEgo::up em 0x4551c (enderecos originais). Com Inverted Controls ligado
-   (e acelerometro) os alvos sao trocados. DELTA_IMG = deslocamento do carregamento. */
-#define DELTA_IMG 0x8ffff000u
-static int g_alias = -1;
-static void bl_encode(uint32_t at, uint32_t target, uint16_t out[2]) {
-  int32_t off = (int32_t)(target - (at + 4));
-  out[0] = (uint16_t)(0xF000 | ((off >> 12) & 0x7FF));
-  out[1] = (uint16_t)(0xF800 | ((off >> 1) & 0x7FF));
-}
-static void set_alias(int on) {
-  if (on == g_alias) return;
-  g_alias = on;
-  const uint32_t at_down = 0x454f6, at_up = 0x4551c, f_down = 0x53ef0, f_up = 0x53e2c;
-  uint16_t a[2], b[2];
-  bl_encode(at_down, on ? f_up : f_down, a);
-  bl_encode(at_up, on ? f_down : f_up, b);
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_down + DELTA_IMG), a, 4);
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_up + DELTA_IMG), b, 4);
-  kuKernelFlushCaches((void *)(uintptr_t)(at_down + DELTA_IMG), 4);
-  kuKernelFlushCaches((void *)(uintptr_t)(at_up + DELTA_IMG), 4);
-  uint16_t *pd = (uint16_t *)(uintptr_t)(at_down + DELTA_IMG), *pu = (uint16_t *)(uintptr_t)(at_up + DELTA_IMG);
-  log_printf("[alias] troca up/down = %d down=%04x %04x (esperado %04x %04x) up=%04x %04x (esperado %04x %04x)", on, pd[0], pd[1], a[0], a[1], pu[0], pu[1], b[0], b[1]);
-}
-
-/* Depois de cada OnUpdate: aplica a troca conforme as opcoes e registra a arfagem real da nave
-   (PlayerEgo+0xc0 = angulo de arfagem alterado por up/down; +0xc4 = o de left/right) para comparar ligado/desligado. */
-static unsigned pl_tick; static int pl_log, mg_log;
-void input_post_update(uint32_t am) {
-  if (!am) return;
-  set_alias(swap_mode && g_inv && !g_touch);
-  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(am + 0x5c);
-  if (!mod) return;
-  uint32_t vp = *(volatile uint32_t *)(uintptr_t)mod, mg_vptr = *(volatile uint32_t *)(uintptr_t)(0x90000000u + 0x43e58u - 0x1000u);
-  if (vp != mg_vptr) { if (mg_log < 3 && (pl_tick++ % 300) == 0) { mg_log++; log_printf("[mod] modulo=%08x vptr=%08x nao e voo", mod, vp); } return; }
-  uint32_t pe = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
-  if (!pe || pl_log >= 150 || (pl_tick++ % 20) != 0) return;
-  pl_log++;
-  uint8_t *e = (uint8_t *)(uintptr_t)g_eng; double ex = 0, ey = 0, ez = 0; if (e) { memcpy(&ex, e + 0x44, 8); memcpy(&ey, e + 0x4c, 8); memcpy(&ez, e + 0x54, 8); }
-  uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u; float calx = 0, calz = 0;
-  if (op > 0x80000000u && op < 0xa0000000u) { calx = *(volatile float *)(uintptr_t)(op + 0x10); calz = *(volatile float *)(uintptr_t)(op + 0x14); }
-  log_printf("[pitch] arf=%d giro=%d dir=%d | x=%.2f y=%.2f z=%.2f calx=%.2f calz=%.2f | inv=%d toque=%d troca=%d",
-             (int)*(volatile uint32_t *)(uintptr_t)(pe + 0xc0), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0xc4), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x84),
-             ex, ey, ez, (double)calx, (double)calz, g_inv, g_touch, g_alias);
-}
+/* Inverted Controls so vale no modo toque (analogico): no acelerometro o jogo original ignora a opcao (confirmado no
+   binario e no emulador iOS), entao nada e alterado aqui. */
+void input_post_update(uint32_t am) { (void)am; }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if (!inited) {
@@ -174,7 +133,6 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if ((b & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) return 1;
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
-  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_LTRIGGER)) { swap_mode = !swap_mode; cfg_save(); log_printf("[in] modo de inversao do acelerometro = %s", swap_mode ? "corrigido (segue Inverted Controls)" : "nativo do jogo"); }
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
 
