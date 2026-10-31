@@ -137,7 +137,8 @@ static void set_alias(int on) {
   log_printf("[alias] troca up/down = %d down=%04x %04x (esperado %04x %04x) up=%04x %04x (esperado %04x %04x)", on, pd[0], pd[1], a[0], a[1], pu[0], pu[1], b[0], b[1]);
 }
 
-/* Depois de cada OnUpdate: aplica a inversao conforme as opcoes e registra o estado de voo para diagnostico. */
+/* Depois de cada OnUpdate: aplica a troca conforme as opcoes e registra a arfagem real da nave
+   (PlayerEgo+0xc0 = angulo de arfagem alterado por up/down; +0xc4 = o de left/right) para comparar ligado/desligado. */
 static unsigned pl_tick; static int pl_log, mg_log;
 void input_post_update(uint32_t am) {
   if (!am) return;
@@ -145,15 +146,16 @@ void input_post_update(uint32_t am) {
   uint32_t mod = *(volatile uint32_t *)(uintptr_t)(am + 0x5c);
   if (!mod) return;
   uint32_t vp = *(volatile uint32_t *)(uintptr_t)mod, mg_vptr = *(volatile uint32_t *)(uintptr_t)(0x90000000u + 0x43e58u - 0x1000u);
-  if ((pl_tick++ % 180) != 0) return;
-  if (vp != mg_vptr) { if (mg_log < 6) { mg_log++; log_printf("[mod] modulo=%08x vptr=%08x (MGame=%08x) nao e voo", mod, vp, mg_vptr); } return; }
+  if (vp != mg_vptr) { if (mg_log < 3 && (pl_tick++ % 300) == 0) { mg_log++; log_printf("[mod] modulo=%08x vptr=%08x nao e voo", mod, vp); } return; }
   uint32_t pe = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
-  if (!pe || pl_log >= 60) return;
+  if (!pe || pl_log >= 150 || (pl_tick++ % 20) != 0) return;
   pl_log++;
-  uint8_t *e = (uint8_t *)(uintptr_t)g_eng; double ex = 0, ez = 0; if (e) { memcpy(&ex, e + 0x44, 8); memcpy(&ez, e + 0x54, 8); }
-  log_printf("[pitch] pe=%08x dir=%d rate=%d amt=%08x | ax=%.2f az=%.2f cx=%.2f cz=%.2f | inv=%d toque=%d alias=%d",
-             pe, (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x84), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x94), *(volatile uint32_t *)(uintptr_t)(pe + 0xa8),
-             ex, ez, (double)*(volatile float *)(uintptr_t)(mod + 0x10), (double)*(volatile float *)(uintptr_t)(mod + 0x14), g_inv, g_touch, g_alias);
+  uint8_t *e = (uint8_t *)(uintptr_t)g_eng; double ex = 0, ey = 0, ez = 0; if (e) { memcpy(&ex, e + 0x44, 8); memcpy(&ey, e + 0x4c, 8); memcpy(&ez, e + 0x54, 8); }
+  uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u; float calx = 0, calz = 0;
+  if (op > 0x80000000u && op < 0xa0000000u) { calx = *(volatile float *)(uintptr_t)(op + 0x10); calz = *(volatile float *)(uintptr_t)(op + 0x14); }
+  log_printf("[pitch] arf=%d giro=%d dir=%d | x=%.2f y=%.2f z=%.2f calx=%.2f calz=%.2f | inv=%d toque=%d troca=%d",
+             (int)*(volatile uint32_t *)(uintptr_t)(pe + 0xc0), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0xc4), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x84),
+             ex, ey, ez, (double)calx, (double)calz, g_inv, g_touch, g_alias);
 }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
