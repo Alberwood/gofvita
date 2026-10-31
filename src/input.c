@@ -5,7 +5,7 @@
    Troca MENU/VOO: mexer o analogico -> VOO; apertar o direcional -> MENU; Start no MENU -> VOO.
    Acelerometro: o movimento do Vita e entregue ao proprio jogo (como o UIAccelerometer do iOS); o jogo decide
    se usa toque ou acelerometro e se inverte o eixo, conforme as opcoes do jogo.
-   L+SELECT: alterna o modo de inversao do acelerometro (0 nativo, 1 troca up/down com Inverted ligado, 2 com Inverted desligado). R+Triangulo: captura de tela. L+R+Start: sair. */
+   L+SELECT: alterna a inversao do acelerometro entre corrigida (padrao) e nativa do jogo. R+Triangulo: captura de tela. L+R+Start: sair. */
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -38,7 +38,7 @@ static int cross_down, prev_btn;
 static int tlog;
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
-static const int zsign = 1; static int swap_mode;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
+static const int zsign = 1; static int swap_mode = 1, g_inv, g_touch;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
 static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static int g_inv_prev = -1, g_touch_prev = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; } act[8]; static int nact;
@@ -57,7 +57,7 @@ static void cfg_save(void) {
 }
 static void cfg_load(void) {
   FILE *f = fopen(CFG_PATH, "r"); if (!f) return;
-  int a = 0, m = 0; if (fscanf(f, "%d %d", &a, &m) >= 1) { (void)a; swap_mode = (m >= 0 && m <= 2) ? m : 0; } fclose(f);
+  int a = 0, m = 0; if (fscanf(f, "%d %d", &a, &m) >= 1) { (void)a; swap_mode = m ? 1 : 0; } fclose(f);
 }
 
 /* toque virtual: slot -> evento begin/move/end no jogo */
@@ -73,27 +73,6 @@ static void vt_release_all(uint32_t am, touch_fn begin, touch_fn move, touch_fn 
 }
 
 
-/* troca os alvos das duas BL Thumb (down em 0x454f6, up em 0x4551c; enderecos originais) */
-#define DELTA_IMG 0x8ffff000u
-static void bl_encode(uint32_t at, uint32_t target, uint16_t out[2]) {
-  int32_t off = (int32_t)(target - (at + 4));
-  out[0] = (uint16_t)(0xF000 | ((off >> 12) & 0x7FF));
-  out[1] = (uint16_t)(0xF800 | ((off >> 1) & 0x7FF));
-}
-static int want_swap(int inv, int touch) { if (touch) return 0; return swap_mode == 1 ? inv : swap_mode == 2 ? !inv : 0; }
-static void patch_swap(int swap) {
-  const uint32_t at_down = 0x454f6, at_up = 0x4551c, f_down = 0x53ef0, f_up = 0x53e2c;
-  uint16_t a[2], b[2];
-  bl_encode(at_down, swap ? f_up : f_down, a);
-  bl_encode(at_up, swap ? f_down : f_up, b);
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_down + DELTA_IMG), a, 4);
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_up + DELTA_IMG), b, 4);
-  kuKernelFlushCaches((void *)(uintptr_t)(at_down + DELTA_IMG), 4);
-  kuKernelFlushCaches((void *)(uintptr_t)(at_up + DELTA_IMG), 4);
-  { uint16_t *pd = (uint16_t *)(uintptr_t)(at_down + DELTA_IMG), *pu = (uint16_t *)(uintptr_t)(at_up + DELTA_IMG);
-    log_printf("[patch] swap=%d down=%04x %04x (esperado %04x %04x) up=%04x %04x (esperado %04x %04x)", swap, pd[0], pd[1], a[0], a[1], pu[0], pu[1], b[0], b[1]); }
-}
-
 void input_set_engine(uint32_t eng) { g_eng = eng; }
 
 /* entrega o acelerometro ao motor como o AppView faz no iOS: bruto em eng+0x44/0x4c/0x54 (doubles),
@@ -105,18 +84,15 @@ static void feed_accel(uint32_t am) {
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
-  /* opcoes do jogo: *(0x16b100) aponta para a estrutura. +4 = "Inverted Controls", +5 = "Enable Touch".
-     No caminho do acelerometro o jogo inverte o sinal duas vezes (a opcao nao tem efeito), entao a inversao e
-     feita trocando os destinos das duas chamadas PlayerEgo::down / PlayerEgo::up no fim do tratamento
-     do acelerometro em MGame::OnUpdate (originais 0x454f6 e 0x4551c). Com toque ligado nada e trocado. */
+  /* opcoes do jogo: *(0x16b100) aponta para a estrutura (+4 = "Inverted Controls", +5 = "Enable Touch");
+     a inversao no acelerometro e aplicada em input_post_update() */
   {
     uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
-      uint8_t inv = *(volatile uint8_t *)(uintptr_t)(op + 4), touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
-      if (inv != g_inv_prev || touch != g_touch_prev) {
-        g_inv_prev = inv; g_touch_prev = touch;
-        patch_swap(want_swap(inv, touch));
-        log_printf("[opt] inverter=%d toque=%d modo=%d (troca up/down=%d)", inv, touch, swap_mode, want_swap(inv, touch));
+      g_inv = *(volatile uint8_t *)(uintptr_t)(op + 4); g_touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
+      if (g_inv != g_inv_prev || g_touch != g_touch_prev) {
+        g_inv_prev = g_inv; g_touch_prev = g_touch;
+        log_printf("[opt] inverter=%d toque=%d modo=%d", g_inv, g_touch, swap_mode);
       }
     }
   }
@@ -135,6 +111,29 @@ static void feed_accel(uint32_t am) {
     log_printf("[acc] vita=(%.2f,%.2f,%.2f) ios=(%.2f,%.2f,%.2f)", ms.acceleration.x, ms.acceleration.y, ms.acceleration.z, raw[0], raw[1], raw[2]);
 }
 
+
+/* Depois de cada OnUpdate: com acelerometro (toque desligado) e Inverted Controls ligado, inverte a entrada de
+   arfagem que o jogo acabou de gravar no PlayerEgo (+0x84 direcao, +0x94 taxa, +0xa8 quantidade com sinal).
+   O jogo nao aplica a opcao nesse caminho. ApplicationManager+0x5c = modulo atual; MGame+0x14 = PlayerEgo. */
+static uint32_t pl_last_dir, pl_last_rate, pl_last_amt; static int pl_log; static unsigned pl_tick;
+void input_post_update(uint32_t am) {
+  if (!am) return;
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(am + 0x5c);
+  if (mod < 0x80000000u || mod >= 0x90000000u) return;
+  uint32_t mg_vptr = *(volatile uint32_t *)(uintptr_t)(0x90000000u + 0x43e58u - 0x1000u);
+  if (*(volatile uint32_t *)(uintptr_t)mod != mg_vptr) return;          /* so no modulo de voo (MGame) */
+  uint32_t pe = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
+  if (pe < 0x80000000u || pe >= 0x90000000u) return;
+  volatile uint32_t *dir = (volatile uint32_t *)(uintptr_t)(pe + 0x84), *rate = (volatile uint32_t *)(uintptr_t)(pe + 0x94), *amt = (volatile uint32_t *)(uintptr_t)(pe + 0xa8);
+  uint32_t d = *dir, r = *rate, a = *amt;
+  int apply = swap_mode && g_inv && !g_touch;
+  if (pl_log < 80 && ((pl_tick++ & 63) == 0) && d) { pl_log++; log_printf("[pitch] dir=%d rate=%d amt=%08x inv=%d toque=%d aplicar=%d", (int)d, (int)r, a, g_inv, g_touch, apply); }
+  if (!apply || !d) return;
+  if (d == pl_last_dir && r == pl_last_rate && a == pl_last_amt) return;   /* nada novo desde o ultimo reflexo */
+  *dir = (uint32_t)(-(int32_t)d); *rate = (uint32_t)(-(int32_t)r); *amt = a ^ 0x80000000u;
+  pl_last_dir = *dir; pl_last_rate = *rate; pl_last_amt = *amt;
+}
+
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if (!inited) {
     inited = 1;
@@ -151,7 +150,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if ((b & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) == (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_START)) return 1;
 
   unsigned pressed = b & ~prev_btn; prev_btn = b;
-  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_LTRIGGER)) { swap_mode = (swap_mode + 1) % 3; g_inv_prev = -1; cfg_save(); log_printf("[in] modo de inversao = %d (0 nativo, 1 troca quando Inverted ligado, 2 troca quando desligado)", swap_mode); }
+  if ((pressed & SCE_CTRL_SELECT) && (b & SCE_CTRL_LTRIGGER)) { swap_mode = !swap_mode; cfg_save(); log_printf("[in] modo de inversao do acelerometro = %s", swap_mode ? "corrigido (segue Inverted Controls)" : "nativo do jogo"); }
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
 
