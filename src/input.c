@@ -16,6 +16,7 @@
 #include "input.h"
 #include "gl_shims.h"
 #include "log.h"
+#include <kubridge.h>
 
 #define GW 480
 #define GH 320
@@ -71,6 +72,25 @@ static void vt_release_all(uint32_t am, touch_fn begin, touch_fn move, touch_fn 
   for (int s = 0; s < VT_N; s++) vt_set(s, 0, 0, 0, am, begin, move, end);
 }
 
+
+/* troca os alvos das duas BL Thumb (down em 0x454f6, up em 0x4551c; enderecos originais) */
+#define DELTA_IMG 0x8ffff000u
+static void bl_encode(uint32_t at, uint32_t target, uint16_t out[2]) {
+  int32_t off = (int32_t)(target - (at + 4));
+  out[0] = (uint16_t)(0xF000 | ((off >> 12) & 0x7FF));
+  out[1] = (uint16_t)(0xF800 | ((off >> 1) & 0x7FF));
+}
+static void patch_swap(int swap) {
+  const uint32_t at_down = 0x454f6, at_up = 0x4551c, f_down = 0x53ef0, f_up = 0x53e2c;
+  uint16_t a[2], b[2];
+  bl_encode(at_down, swap ? f_up : f_down, a);
+  bl_encode(at_up, swap ? f_down : f_up, b);
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_down + DELTA_IMG), a, 4);
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_up + DELTA_IMG), b, 4);
+  kuKernelFlushCaches((void *)(uintptr_t)(at_down + DELTA_IMG), 4);
+  kuKernelFlushCaches((void *)(uintptr_t)(at_up + DELTA_IMG), 4);
+}
+
 void input_set_engine(uint32_t eng) { g_eng = eng; }
 
 /* entrega o acelerometro ao motor como o AppView faz no iOS: bruto em eng+0x44/0x4c/0x54 (doubles),
@@ -83,14 +103,18 @@ static void feed_accel(uint32_t am) {
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
   uint8_t *e = (uint8_t *)(uintptr_t)g_eng;
   /* opcoes do jogo: *(0x16b100) aponta para a estrutura. +4 = "Inverted Controls", +5 = "Enable Touch".
-     No caminho do acelerometro o proprio jogo inverte o sinal duas vezes (nao ha efeito), entao a inversao
-     e feita aqui: com +4 ligado os desvios de x e z (pitch usa os dois) chegam negados ao jogo (reflexo em torno de um ponto fixo, z continua negativo para nao acionar o ramo "de cabeca para baixo"); calibracao e zona morta seguem simetricas. */
+     No caminho do acelerometro o jogo inverte o sinal duas vezes (a opcao nao tem efeito), entao a inversao e
+     feita trocando os destinos das duas chamadas PlayerEgo::down / PlayerEgo::up no fim do tratamento
+     do acelerometro em MGame::OnUpdate (originais 0x454f6 e 0x4551c). Com toque ligado nada e trocado. */
   {
     uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
       uint8_t inv = *(volatile uint8_t *)(uintptr_t)(op + 4), touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
-      if (inv != g_inv_prev || touch != g_touch_prev) { g_inv_prev = inv; g_touch_prev = touch; log_printf("[opt] inverter=%d toque=%d", inv, touch); }
-      if (inv) { raw[0] = 1.1 - raw[0]; raw[2] = -1.5 - raw[2]; }  /* reflexo de ponto: desvios x e z negados, z segue < 0 */
+      if (inv != g_inv_prev || touch != g_touch_prev) {
+        g_inv_prev = inv; g_touch_prev = touch;
+        patch_swap(inv && !touch);
+        log_printf("[opt] inverter=%d toque=%d (troca up/down=%d)", inv, touch, inv && !touch);
+      }
     }
   }
   /* como o drawView do iOS: se o byte apontado por *(ApplicationManager) e nao nulo, filtro passa-baixa
