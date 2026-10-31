@@ -112,22 +112,29 @@ static void feed_accel(uint32_t am) {
 }
 
 
-/* Inversao de arfagem: PlayerEgo::up (0x53e2c) e PlayerEgo::down (0x53ef0) sao irmas; com Inverted Controls ligado
-   (e acelerometro) o corpo de cada uma (apos o prologo identico) desvia para o da outra (B Thumb), o que troca "sobe" por "desce" para
-   qualquer chamador. Enderecos originais; DELTA_IMG = deslocamento do carregamento. */
+/* Inversao de arfagem: no fim do tratamento de entrada de MGame::OnUpdate ha duas chamadas Thumb BL:
+   PlayerEgo::down em 0x454f6 e PlayerEgo::up em 0x4551c (enderecos originais). Com Inverted Controls ligado
+   (e acelerometro) os alvos sao trocados. DELTA_IMG = deslocamento do carregamento. */
 #define DELTA_IMG 0x8ffff000u
 static int g_alias = -1;
+static void bl_encode(uint32_t at, uint32_t target, uint16_t out[2]) {
+  int32_t off = (int32_t)(target - (at + 4));
+  out[0] = (uint16_t)(0xF000 | ((off >> 12) & 0x7FF));
+  out[1] = (uint16_t)(0xF800 | ((off >> 1) & 0x7FF));
+}
 static void set_alias(int on) {
   if (on == g_alias) return;
   g_alias = on;
-  const uint32_t up = 0x53e38, dn = 0x53efc;   /* +0xC: depois do prologo identico (push..add r7), onde os corpos divergem */
-  uint16_t hu = on ? (uint16_t)(0xE000 | (((int)(dn - (up + 4)) >> 1) & 0x7FF)) : 0x2384;   /* movs r3,#0x84 */
-  uint16_t hd = on ? (uint16_t)(0xE000 | (((int)(up - (dn + 4)) >> 1) & 0x7FF)) : 0x2384;
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(up + DELTA_IMG), &hu, 2);
-  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(dn + DELTA_IMG), &hd, 2);
-  kuKernelFlushCaches((void *)(uintptr_t)(up + DELTA_IMG), 2);
-  kuKernelFlushCaches((void *)(uintptr_t)(dn + DELTA_IMG), 2);
-  log_printf("[alias] inversao up/down = %d (up=%04x down=%04x)", on, *(volatile uint16_t *)(uintptr_t)(up + DELTA_IMG), *(volatile uint16_t *)(uintptr_t)(dn + DELTA_IMG));
+  const uint32_t at_down = 0x454f6, at_up = 0x4551c, f_down = 0x53ef0, f_up = 0x53e2c;
+  uint16_t a[2], b[2];
+  bl_encode(at_down, on ? f_up : f_down, a);
+  bl_encode(at_up, on ? f_down : f_up, b);
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_down + DELTA_IMG), a, 4);
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(at_up + DELTA_IMG), b, 4);
+  kuKernelFlushCaches((void *)(uintptr_t)(at_down + DELTA_IMG), 4);
+  kuKernelFlushCaches((void *)(uintptr_t)(at_up + DELTA_IMG), 4);
+  uint16_t *pd = (uint16_t *)(uintptr_t)(at_down + DELTA_IMG), *pu = (uint16_t *)(uintptr_t)(at_up + DELTA_IMG);
+  log_printf("[alias] troca up/down = %d down=%04x %04x (esperado %04x %04x) up=%04x %04x (esperado %04x %04x)", on, pd[0], pd[1], a[0], a[1], pu[0], pu[1], b[0], b[1]);
 }
 
 /* Depois de cada OnUpdate: aplica a inversao conforme as opcoes e registra o estado de voo para diagnostico. */
