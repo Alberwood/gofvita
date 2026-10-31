@@ -112,26 +112,41 @@ static void feed_accel(uint32_t am) {
 }
 
 
-/* Depois de cada OnUpdate: com acelerometro (toque desligado) e Inverted Controls ligado, inverte a entrada de
-   arfagem que o jogo acabou de gravar no PlayerEgo (+0x84 direcao, +0x94 taxa, +0xa8 quantidade com sinal).
-   O jogo nao aplica a opcao nesse caminho. ApplicationManager+0x5c = modulo atual; MGame+0x14 = PlayerEgo. */
-static uint32_t pl_last_dir, pl_last_rate, pl_last_amt; static int pl_log; static unsigned pl_tick;
+/* Inversao de arfagem: PlayerEgo::up (0x53e2c) e PlayerEgo::down (0x53ef0) sao irmas; com Inverted Controls ligado
+   (e acelerometro) o ponto de entrada de cada uma desvia para a outra (B Thumb), o que troca "sobe" por "desce" para
+   qualquer chamador. Enderecos originais; DELTA_IMG = deslocamento do carregamento. */
+#define DELTA_IMG 0x8ffff000u
+static int g_alias = -1;
+static void set_alias(int on) {
+  if (on == g_alias) return;
+  g_alias = on;
+  const uint32_t up = 0x53e2c, dn = 0x53ef0;
+  uint16_t hu = on ? (uint16_t)(0xE000 | (((int)(dn - (up + 4)) >> 1) & 0x7FF)) : 0xb5f0;   /* up: push {r4-r7,lr} */
+  uint16_t hd = on ? (uint16_t)(0xE000 | (((int)(up - (dn + 4)) >> 1) & 0x7FF)) : 0xb5f0;
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(up + DELTA_IMG), &hu, 2);
+  kuKernelCpuUnrestrictedMemcpy((void *)(uintptr_t)(dn + DELTA_IMG), &hd, 2);
+  kuKernelFlushCaches((void *)(uintptr_t)(up + DELTA_IMG), 2);
+  kuKernelFlushCaches((void *)(uintptr_t)(dn + DELTA_IMG), 2);
+  log_printf("[alias] inversao up/down = %d (up=%04x down=%04x)", on, *(volatile uint16_t *)(uintptr_t)(up + DELTA_IMG), *(volatile uint16_t *)(uintptr_t)(dn + DELTA_IMG));
+}
+
+/* Depois de cada OnUpdate: aplica a inversao conforme as opcoes e registra o estado de voo para diagnostico. */
+static unsigned pl_tick; static int pl_log, mg_log;
 void input_post_update(uint32_t am) {
   if (!am) return;
+  set_alias(swap_mode && g_inv && !g_touch);
   uint32_t mod = *(volatile uint32_t *)(uintptr_t)(am + 0x5c);
-  if (mod < 0x80000000u || mod >= 0x90000000u) return;
-  uint32_t mg_vptr = *(volatile uint32_t *)(uintptr_t)(0x90000000u + 0x43e58u - 0x1000u);
-  if (*(volatile uint32_t *)(uintptr_t)mod != mg_vptr) return;          /* so no modulo de voo (MGame) */
+  if (!mod) return;
+  uint32_t vp = *(volatile uint32_t *)(uintptr_t)mod, mg_vptr = *(volatile uint32_t *)(uintptr_t)(0x90000000u + 0x43e58u - 0x1000u);
+  if ((pl_tick++ % 180) != 0) return;
+  if (vp != mg_vptr) { if (mg_log < 6) { mg_log++; log_printf("[mod] modulo=%08x vptr=%08x (MGame=%08x) nao e voo", mod, vp, mg_vptr); } return; }
   uint32_t pe = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
-  if (pe < 0x80000000u || pe >= 0x90000000u) return;
-  volatile uint32_t *dir = (volatile uint32_t *)(uintptr_t)(pe + 0x84), *rate = (volatile uint32_t *)(uintptr_t)(pe + 0x94), *amt = (volatile uint32_t *)(uintptr_t)(pe + 0xa8);
-  uint32_t d = *dir, r = *rate, a = *amt;
-  int apply = swap_mode && g_inv && !g_touch;
-  if (pl_log < 80 && ((pl_tick++ & 63) == 0) && d) { pl_log++; log_printf("[pitch] dir=%d rate=%d amt=%08x inv=%d toque=%d aplicar=%d", (int)d, (int)r, a, g_inv, g_touch, apply); }
-  if (!apply || !d) return;
-  if (d == pl_last_dir && r == pl_last_rate && a == pl_last_amt) return;   /* nada novo desde o ultimo reflexo */
-  *dir = (uint32_t)(-(int32_t)d); *rate = (uint32_t)(-(int32_t)r); *amt = a ^ 0x80000000u;
-  pl_last_dir = *dir; pl_last_rate = *rate; pl_last_amt = *amt;
+  if (!pe || pl_log >= 60) return;
+  pl_log++;
+  uint8_t *e = (uint8_t *)(uintptr_t)g_eng; double ex = 0, ez = 0; if (e) { memcpy(&ex, e + 0x44, 8); memcpy(&ez, e + 0x54, 8); }
+  log_printf("[pitch] pe=%08x dir=%d rate=%d amt=%08x | ax=%.2f az=%.2f cx=%.2f cz=%.2f | inv=%d toque=%d alias=%d",
+             pe, (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x84), (int)*(volatile uint32_t *)(uintptr_t)(pe + 0x94), *(volatile uint32_t *)(uintptr_t)(pe + 0xa8),
+             ex, ez, (double)*(volatile float *)(uintptr_t)(mod + 0x10), (double)*(volatile float *)(uintptr_t)(mod + 0x14), g_inv, g_touch, g_alias);
 }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
