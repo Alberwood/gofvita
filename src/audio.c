@@ -9,6 +9,7 @@
 #include <math.h>
 #include <psp2/audioout.h>
 #include <psp2/kernel/threadmgr.h>
+#include <psp2/kernel/processmgr.h>
 #define MINIMP3_IMPLEMENTATION
 #include "minimp3.h"
 #include "log.h"
@@ -16,7 +17,7 @@
 #include "audio.h"
 
 #define OUT_RATE 48000
-#define GRAIN 1024
+#define GRAIN 2048
 #define MAXBUF 96
 #define MAXSRC 96
 #define MAXAQ 8
@@ -31,6 +32,7 @@ void audio_trace_dump(void) {
   log_printf("[audio] ultimos eventos (do mais antigo ao mais novo):");
   for (unsigned i = g_trn > 64 ? g_trn - 64 : 0; i < g_trn; i++) log_printf("   %s", g_tr[i & 63]);
 }
+static volatile unsigned g_late, g_gapmax, g_starve, g_clip, g_grains;
 static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 
 /* ================= AudioFile ================= */
@@ -297,7 +299,7 @@ static uint32_t s_zero(void) { return 0; }
 typedef struct { uint32_t cap; uint32_t data; uint32_t size; uint32_t ud; uint32_t pdcap, pd, pdcnt; } AQBuf; /* layout ARM32 do jogo */
 typedef struct {
   int used, running; uint32_t handle, cb, ud; double rate; int ch; float vol;
-  AQBuf *pend[16]; int np; AQBuf *done[16]; int nd; AQBuf *cur; double pos;
+  AQBuf *pend[16]; int np; AQBuf *done[16]; int nd; AQBuf *cur; double pos; uint32_t curn; int16_t tail[16]; int ntail;
   AQBuf *all[16]; int nall;
 } AQ;
 static AQ g_aq[MAXAQ];
@@ -322,7 +324,7 @@ static uint32_t s_AudioQueueEnqueueBuffer(uint32_t h, uint32_t b, uint32_t nd, u
   AQ *q = aqp(h); if (!q || q->np >= 16) return -1; LOCK(g_mx_w); q->pend[q->np++] = (AQBuf *)(uintptr_t)b; UNLOCK(g_mx_w); return 0;
 }
 static uint32_t s_AudioQueueStart(uint32_t h, uint32_t t) { AT("AQStart q=%08x", h); AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 1; UNLOCK(g_mx_w); } return 0; }
-static uint32_t s_AudioQueueStop(uint32_t h, uint32_t imm) { AT("AQStop q=%08x", h); AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 0; q->np = q->nd = 0; q->cur = NULL; UNLOCK(g_mx_w); } return 0; }
+static uint32_t s_AudioQueueStop(uint32_t h, uint32_t imm) { AT("AQStop q=%08x", h); AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 0; q->np = q->nd = 0; q->cur = NULL; q->ntail = 0; q->curn = 0; q->pos = 0; UNLOCK(g_mx_w); } return 0; }
 static uint32_t s_AudioQueueDispose(uint32_t h, uint32_t imm) {
   AT("AQDispose q=%08x", h);
   AQ *q = aqp(h); if (!q) return 0; LOCK(g_mx_w); q->running = 0; q->used = 0; UNLOCK(g_mx_w);
@@ -333,6 +335,15 @@ static uint32_t s_AudioQueueDispose(uint32_t h, uint32_t imm) {
 static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { AQ *q = aqp(h); if (q && p == 1) q->vol = fbits(fb); return 0; }
 
 void audio_pump(void) {
+  static unsigned np;
+  if (++np % 600 == 0) {
+    int ns = 0; char nm[200]; nm[0] = 0;
+    LOCK(g_mx_w);
+    for (int s = 1; s < MAXSRC; s++) if (g_as[s].used && g_as[s].state == 0x1012 && g_as[s].buf < MAXBUF) { ns++; if (strlen(nm) < 150) { strcat(nm, g_ab[g_as[s].buf].name); strcat(nm, g_as[s].loop ? "(loop) " : " "); } }
+    UNLOCK(g_mx_w);
+    log_printf("[audio] 10s: graos=%u atrasados=%u maior_intervalo=%uus fila_vazia=%u clip=%u fontes_tocando=%d: %s", g_grains, g_late, g_gapmax, g_starve, g_clip, ns, nm);
+    g_late = g_gapmax = g_starve = g_clip = g_grains = 0;
+  }
   for (int guard = 0; guard < 64; guard++) {
     AQBuf *b = NULL; AQ *q = NULL; uint32_t cb = 0, ud = 0, qh = 0;
     LOCK(g_mx_w);
@@ -346,20 +357,58 @@ void audio_pump(void) {
 
 /* ================= mixer ================= */
 static float mixL[GRAIN], mixR[GRAIN];
+/* ---- reamostragem: sinc com janela de Blackman, 16 pontos, 256 fases ---- */
+#define KT 16
+#define KPH 256
+static float g_kern[KPH][KT]; static int g_kern_ok;
+static void kern_init(void) {
+  for (int p = 0; p < KPH; p++) {
+    double fr = (double)p / KPH, sum = 0, w[KT];
+    for (int t = 0; t < KT; t++) {
+      double x = (t - (KT / 2 - 1)) - fr, sx = fabs(x) < 1e-9 ? 1.0 : sin(M_PI * x) / (M_PI * x);
+      double win = fabs(x) >= KT / 2 ? 0.0 : 0.42 + 0.5 * cos(M_PI * x / (KT / 2)) + 0.08 * cos(2 * M_PI * x / (KT / 2));
+      w[t] = sx * win; sum += w[t];
+    }
+    for (int t = 0; t < KT; t++) g_kern[p][t] = (float)(w[t] / sum);
+  }
+  g_kern_ok = 1;
+}
+typedef struct { const int16_t *d; int ch; int32_t nfr; int loop, clamp; const int16_t *tail; int ntail; const int16_t *next; int32_t nnext; int nch; } RSrc;
+static inline void rget(const RSrc *s, int32_t i, float *l, float *r) {
+  const int16_t *p = NULL; int ch = s->ch;
+  if (i >= 0 && i < s->nfr) p = s->d + (size_t)i * ch;
+  else if (s->loop) { i %= s->nfr; if (i < 0) i += s->nfr; p = s->d + (size_t)i * ch; }
+  else if (i < 0) { if (s->tail && -i <= s->ntail) { p = s->tail + (size_t)(s->ntail + i) * ch; } }
+  else {
+    int32_t j = i - s->nfr;
+    if (s->next && j < s->nnext) { p = s->next + (size_t)j * s->nch; ch = s->nch; }
+    else if (s->clamp) p = s->d + (size_t)(s->nfr - 1) * ch;
+  }
+  if (!p) { *l = *r = 0; return; }
+  *l = p[0]; *r = ch == 2 ? p[1] : p[0];
+}
+static inline void rsample(const RSrc *s, double pos, float *l, float *r) {
+  int32_t i0 = (int32_t)pos; const float *k = g_kern[(int)((pos - i0) * KPH) & (KPH - 1)];
+  float al = 0, ar = 0;
+  if (i0 >= KT / 2 - 1 && i0 + KT / 2 < s->nfr) {
+    const int16_t *p = s->d + (size_t)(i0 - (KT / 2 - 1)) * s->ch;
+    if (s->ch == 2) for (int t = 0; t < KT; t++) { al += k[t] * p[2 * t]; ar += k[t] * p[2 * t + 1]; }
+    else { for (int t = 0; t < KT; t++) al += k[t] * p[t]; ar = al; }
+  } else for (int t = 0; t < KT; t++) { float a, b; rget(s, i0 - (KT / 2 - 1) + t, &a, &b); al += k[t] * a; ar += k[t] * b; }
+  *l = al; *r = ar;
+}
 static void mix_grain(void) {
+  if (!g_kern_ok) kern_init();
   memset(mixL, 0, sizeof mixL); memset(mixR, 0, sizeof mixR);
   LOCK(g_mx_w);
   for (int s = 1; s < MAXSRC; s++) {
     ALSrc *a = &g_as[s]; if (!a->used || a->state != 0x1012 || !a->buf || a->buf >= MAXBUF) continue;
     ALBuf *b = &g_ab[a->buf]; if (!b->d || !b->frames) { a->state = 0x1014; continue; }
     double step = (double)b->hz / OUT_RATE * a->pitch; float g = a->gain * g_lgain * (1.0f / 32768);
+    RSrc rs = { b->d, b->ch, (int32_t)b->frames, a->loop, 0, NULL, 0, NULL, 0, 0 };
     for (int i = 0; i < GRAIN; i++) {
-      uint32_t i0 = (uint32_t)a->pos;
-      if (i0 >= b->frames) { if (a->loop) { a->pos -= b->frames; i0 = (uint32_t)a->pos; if (i0 >= b->frames) { a->pos = 0; i0 = 0; } } else { a->state = 0x1014; a->pos = 0; break; } }
-      uint32_t i1 = i0 + 1 < b->frames ? i0 + 1 : (a->loop ? 0 : i0); float fr = (float)(a->pos - i0);
-      float l, r;
-      if (b->ch == 2) { l = b->d[2*i0] + (b->d[2*i1] - b->d[2*i0]) * fr; r = b->d[2*i0+1] + (b->d[2*i1+1] - b->d[2*i0+1]) * fr; }
-      else l = r = b->d[i0] + (b->d[i1] - b->d[i0]) * fr;
+      if (a->pos >= b->frames) { if (a->loop) a->pos -= b->frames; else { a->state = 0x1014; a->pos = 0; break; } if (a->pos >= b->frames) a->pos = 0; }
+      float l, r; rsample(&rs, a->pos, &l, &r);
       mixL[i] += l * g; mixR[i] += r * g; a->pos += step;
     }
   }
@@ -368,16 +417,20 @@ static void mix_grain(void) {
     double step = q->rate / OUT_RATE; float g = q->vol * (1.0f / 32768);
     for (int i = 0; i < GRAIN; i++) {
       for (;;) {
-        if (!q->cur) { if (!q->np) break; q->cur = q->pend[0]; memmove(q->pend, q->pend + 1, (--q->np) * sizeof(AQBuf *)); q->pos = 0; }
-        uint32_t nfr = q->cur->size / (q->ch * 2);
-        if ((uint32_t)q->pos >= nfr) { if (q->nd < 16) q->done[q->nd++] = q->cur; q->cur = NULL; continue; }
+        if (!q->cur) { if (!q->np) break; q->cur = q->pend[0]; memmove(q->pend, q->pend + 1, (--q->np) * sizeof(AQBuf *)); q->pos -= (double)q->curn; if (q->pos < 0 || q->pos > 4) q->pos = 0; }
+        q->curn = q->cur->size / (q->ch * 2);
+        if ((int32_t)q->pos >= (int32_t)q->curn) {
+          /* guarda as ultimas amostras para a interpolacao do proximo bloco */
+          const int16_t *d = (const int16_t *)(uintptr_t)q->cur->data; int nt = q->curn < 8 ? (int)q->curn : 8;
+          memcpy(q->tail, d + (size_t)(q->curn - nt) * q->ch, (size_t)nt * q->ch * 2); q->ntail = nt;
+          if (q->nd < 16) q->done[q->nd++] = q->cur; q->cur = NULL; continue;
+        }
         break;
       }
-      if (!q->cur) break;
-      const int16_t *d = (const int16_t *)(uintptr_t)q->cur->data; uint32_t nfr = q->cur->size / (q->ch * 2), i0 = (uint32_t)q->pos, i1 = i0 + 1 < nfr ? i0 + 1 : i0; float fr = (float)(q->pos - i0);
-      float l, r;
-      if (q->ch == 2) { l = d[2*i0] + (d[2*i1] - d[2*i0]) * fr; r = d[2*i0+1] + (d[2*i1+1] - d[2*i0+1]) * fr; }
-      else l = r = d[i0] + (d[i1] - d[i0]) * fr;
+      if (!q->cur) { g_starve++; break; }
+      RSrc rs = { (const int16_t *)(uintptr_t)q->cur->data, q->ch, (int32_t)q->curn, 0, 1, q->ntail ? q->tail : NULL, q->ntail, NULL, 0, 0 };
+      if (q->np) { AQBuf *nb = q->pend[0]; rs.next = (const int16_t *)(uintptr_t)nb->data; rs.nnext = nb->size / (q->ch * 2); rs.nch = q->ch; }
+      float l, r; rsample(&rs, q->pos, &l, &r);
       mixL[i] += l * g; mixR[i] += r * g; q->pos += step;
     }
   }
@@ -388,13 +441,19 @@ static int mix_thread(SceSize a, void *b) {
   log_printf("[audio] porta de saida = %d", port);
   if (port < 0) return 0;
   static int16_t out[GRAIN * 2];
+  unsigned tprev = sceKernelGetProcessTimeLow();
   for (;;) {
     mix_grain();
     for (int i = 0; i < GRAIN; i++) {
-      float l = mixL[i] * 32768.f, r = mixR[i] * 32768.f;
+      float l = mixL[i], r = mixR[i];
+      if (fabsf(l) > 1.f || fabsf(r) > 1.f) g_clip++;
+      if (fabsf(l) > 0.75f) l = copysignf(0.75f + 0.25f * tanhf((fabsf(l) - 0.75f) * 4.f), l);
+      if (fabsf(r) > 0.75f) r = copysignf(0.75f + 0.25f * tanhf((fabsf(r) - 0.75f) * 4.f), r);
+      l *= 32768.f; r *= 32768.f;
       out[2*i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l); out[2*i+1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
     }
     sceAudioOutOutput(port, out);
+    { unsigned tn = sceKernelGetProcessTimeLow(), gap = tn - tprev; tprev = tn; g_grains++; if (gap > g_gapmax) g_gapmax = gap; if (gap > (unsigned)(GRAIN * 1000000LL / OUT_RATE) + 8000) g_late++; }
   }
   return 0;
 }
@@ -406,7 +465,7 @@ void audio_init(void) {
   sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);
   sceKernelCreateLwMutex(&g_fx_w, "aud_fx", 0, 0, NULL);
   if (g_off) return;
-  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000100, 0x10000, 0, 0, NULL); int r1 = t >= 0 ? sceKernelStartThread(t, 0, NULL) : t;
+  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000060, 0x10000, 0, 0, NULL); int r1 = t >= 0 ? sceKernelStartThread(t, 0, NULL) : t;
   SceUID t2 = sceKernelCreateThread("aud_dec", dec_thread, 0x10000100, 0x20000, 0, 0, NULL); int r2 = t2 >= 0 ? sceKernelStartThread(t2, 0, NULL) : t2;
   log_printf("[audio] threads: mix t=%x r=%x ; dec t=%x r=%x", (unsigned)t, (unsigned)r1, (unsigned)t2, (unsigned)r2);
   log_printf("[audio] iniciado");
