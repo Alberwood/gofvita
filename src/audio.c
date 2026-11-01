@@ -95,24 +95,28 @@ static uint32_t id3_skip(const uint8_t *d, uint32_t n) {
 }
 static void mp3_rewind(AFile *f) { mp3dec_init(&f->dec); f->pos = id3_skip(f->data, f->size); }
 
+/* produz um quadro no buffer circular (chamar com g_fx_w travado). Retorna 1 se produziu */
+static int produce_one(AFile *f) {
+  static int16_t tmp[MINIMP3_MAX_SAMPLES_PER_FRAME];   /* sempre sob g_fx_w */
+  if (!(f->used && f->is_mp3 && !f->dead)) return 0;
+  if (f->need_reset) { mp3_rewind(f); f->ring_s = f->ring_e = f->rd_v = f->epoch = 0; f->eof_v = -1; f->need_reset = 0; }
+  if (f->ring_e - f->rd_v + 2304 >= RING_FR) return 0;
+  if (f->eof_v >= 0 && (int64_t)f->ring_e > f->eof_v + 30000) return 0;
+  int s = mp3_step(f, tmp);
+  if (s == 0) { if (f->eof_v < 0) f->eof_v = (int64_t)f->ring_e; mp3_rewind(f); s = mp3_step(f, tmp); }
+  if (s <= 0) { f->dead = 1; log_printf("[audio] MP3 sem dados, desativado"); return 0; }
+  for (int k = 0; k < s; k++) { uint64_t v = (f->ring_e + k) & (RING_FR - 1); f->ring[2 * v] = tmp[2 * k]; f->ring[2 * v + 1] = tmp[2 * k + 1]; }
+  f->ring_e += s; if (f->ring_e - f->ring_s > RING_FR) f->ring_s = f->ring_e - RING_FR;
+  return 1;
+}
 static int dec_thread(SceSize a, void *b) {
-  static int16_t tmp[MINIMP3_MAX_SAMPLES_PER_FRAME];
+  log_printf("[audio] thread de decodificacao iniciada");
+  int first = 1;
   for (;;) {
     int did = 0;
     for (int i = 0; i < 8; i++) {
-      AFile *f = &g_af[i];
       LOCK(g_fx_w);
-      if (f->used && f->is_mp3 && !f->dead) {
-        if (f->need_reset) { mp3_rewind(f); f->ring_s = f->ring_e = f->rd_v = f->epoch = 0; f->eof_v = -1; f->need_reset = 0; }
-        if (f->ring_e - f->rd_v + 2304 < RING_FR && !(f->eof_v >= 0 && (int64_t)f->ring_e > f->eof_v + 30000)) {
-          int s = mp3_step(f, tmp);
-          if (s == 0) { if (f->eof_v < 0) f->eof_v = (int64_t)f->ring_e; mp3_rewind(f); s = mp3_step(f, tmp); }
-          if (s > 0) {
-            for (int k = 0; k < s; k++) { uint64_t v = (f->ring_e + k) & (RING_FR - 1); f->ring[2 * v] = tmp[2 * k]; f->ring[2 * v + 1] = tmp[2 * k + 1]; }
-            f->ring_e += s; if (f->ring_e - f->ring_s > RING_FR) f->ring_s = f->ring_e - RING_FR; did = 1;
-          } else f->dead = 1;
-        }
-      }
+      if (produce_one(&g_af[i])) { did = 1; if (first) { first = 0; log_printf("[audio] thread decodificou o 1o quadro"); } }
       UNLOCK(g_fx_w);
     }
     if (!did) sceKernelDelayThread(4000);
@@ -142,10 +146,18 @@ static uint32_t af_read(AFile *f, uint64_t start, uint32_t want, uint8_t *dst) {
       for (uint32_t k = 0; k < n; k++) { uint64_t r = (v + k) & (RING_FR - 1); ((int16_t *)dst)[2 * (got + k)] = f->ring[2 * r]; ((int16_t *)dst)[2 * (got + k) + 1] = f->ring[2 * r + 1]; }
       got += n; f->rd_v = v + n; waited = 0; UNLOCK(g_fx_w); continue;
     }
+    if (v == f->ring_e && !f->dead) { /* faltou dado: decodifica aqui mesmo */
+      static int nsync; int ok = 0; for (int k = 0; k < 40 && produce_one(f); k++) ok = 1;
+      if (ok && nsync++ < 3) log_printf("[audio] decodificacao sincrona (thread atrasada)");
+      if (ok) { UNLOCK(g_fx_w); continue; }
+    }
     int dead = f->dead, seek = (v < f->ring_s || v > f->ring_e);
     if (seek && start + got == 0) f->need_reset = 1;          /* reinicio da faixa */
     UNLOCK(g_fx_w);
-    if (dead || (seek && start + got != 0) || ++waited > 800) break;
+    if (dead || (seek && start + got != 0) || ++waited > 800) {
+      if (got == 0 && !dead && !seek) { uint32_t n = want < 2048 ? want : 2048; memset(dst, 0, (size_t)n * 4); got = n; log_printf("[audio] timeout de leitura: silencio"); }
+      break;
+    }
     sceKernelDelayThread(3000);
   }
   return got;
