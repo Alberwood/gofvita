@@ -16,6 +16,7 @@ void log_mem(const char *);
 #include <psp2/io/stat.h>
 #include <psp2/io/fcntl.h>
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
+#include "audio.h"
 static void on_fault(KuKernelExceptionContext *c) {
   static const char *tn[] = { "DATA ABORT", "PREFETCH ABORT", "UNDEFINED" };
   log_printf("!!! CRASH: %s  pc=%08x (orig %08x)  lr=%08x (orig %08x)  sp=%08x  FAR=%08x FSR=%08x",
@@ -29,6 +30,7 @@ static void on_fault(KuKernelExceptionContext *c) {
       if (v >= 0x90000000u && v < 0x9016a000u) { log_printf("    stack[%d] = %08x (orig %08x)", i, v, (v & ~1u) - DELTA_); n++; }
     }
   }
+  audio_trace_dump();
   log_close();
   sceKernelExitProcess(0);
 }

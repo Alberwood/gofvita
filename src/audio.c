@@ -25,6 +25,12 @@
 static SceKernelLwMutexWork g_mx_w, g_fx_w;   /* g_mx: AL/AQ; g_fx: arquivos */
 #define LOCK(w) sceKernelLockLwMutex(&(w), 1, NULL)
 #define UNLOCK(w) sceKernelUnlockLwMutex(&(w), 1)
+static char g_tr[64][120]; static unsigned g_trn; static char g_lastwav[48];
+#define AT(...) do { snprintf(g_tr[g_trn++ & 63], 120, __VA_ARGS__); } while (0)
+void audio_trace_dump(void) {
+  log_printf("[audio] ultimos eventos (do mais antigo ao mais novo):");
+  for (unsigned i = g_trn > 64 ? g_trn - 64 : 0; i < g_trn; i++) log_printf("   %s", g_tr[i & 63]);
+}
 static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 
 /* ================= AudioFile ================= */
@@ -41,7 +47,7 @@ typedef struct AFile {
   int64_t eof_v;                       /* posicao virtual do fim da faixa (-1 = ainda nao decodificada) */
   int need_reset, dead;
 } AFile;
-static AFile g_af[8];
+static AFile g_af[8]; static int g_off;
 
 static int load_file(const char *path, uint8_t **out, uint32_t *sz) {
   FILE *f = fopen(path, "rb");
@@ -176,6 +182,7 @@ static uint32_t s_CFURLCreate(uint32_t alloc, const char *buf, uint32_t len, uin
   return (uint32_t)(uintptr_t)u;
 }
 static uint32_t s_CFRelease(uint32_t o) {
+  int hit = 0; for (int i = 0; i < 64; i++) if (g_urls[i] && (uint32_t)(uintptr_t)g_urls[i] == o) hit = 1; AT("CFRelease %08x %s", o, hit ? "url" : "outro");
   for (int i = 0; i < 64; i++) if (g_urls[i] && (uint32_t)(uintptr_t)g_urls[i] == o) { free(g_urls[i]); g_urls[i] = NULL; }
   return 0;
 }
@@ -199,12 +206,14 @@ static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32
     if (!f->ring) { free(d); f->used = 0; return 0x7768743f; }
     f->eof_v = -1; f->dead = 0;
   }
+  { const char *bn = strrchr(u->path, '/'); snprintf(g_lastwav, sizeof g_lastwav, "%s", bn ? bn + 1 : u->path); }
+  AT("AFOpen %s h=%p", g_lastwav, (void *)f);
   log_printf("[audio] aberto %s (%s, %d Hz)", u->path, f->is_mp3 ? "mp3" : "wav", f->hz);
   *pfile = (uint32_t)(uintptr_t)f; return 0;
 }
 static AFile *afp(uint32_t h) { for (int i = 0; i < 8; i++) if ((uint32_t)(uintptr_t)&g_af[i] == h && g_af[i].used) return &g_af[i]; return NULL; }
 static int s_AudioFileClose(uint32_t h) {
-  AFile *f = afp(h); if (!f) return 0;
+  AFile *f = afp(h); AT("AFClose h=%08x %s", h, f ? "ok" : "INVALIDO"); if (!f) return 0;
   LOCK(g_fx_w); f->used = 0; f->dead = 1; UNLOCK(g_fx_w);
   free(f->data); free(f->pcm); free(f->ring); f->data = NULL; f->pcm = NULL; f->ring = NULL; return 0;
 }
@@ -229,27 +238,31 @@ static int s_AudioFileReadBytes(uint32_t h, uint32_t cache, uint32_t lo, uint32_
 }
 static int s_AudioFileReadPackets(uint32_t h, uint32_t cache, uint32_t *pnb, void *descs, uint32_t lo, uint32_t hi, uint32_t *pnp, void *buf) {
   AFile *f = afp(h); if (!f) { *pnb = 0; *pnp = 0; return 0x7768743f; }
-  uint32_t n = af_read(f, ((uint64_t)hi << 32) | lo, *pnp, (uint8_t *)buf);
+  uint32_t want_ = *pnp; uint32_t n = af_read(f, ((uint64_t)hi << 32) | lo, *pnp, (uint8_t *)buf); (void)want_;
+  AT("AFReadPackets start=%u want=%u got=%u", lo, want_, n);
   *pnp = n; *pnb = n * f->ch * 2; return 0;
 }
 
 /* ================= OpenAL ================= */
-typedef struct { int used; int16_t *d; uint32_t frames; int ch, hz; } ALBuf;
+typedef struct { int used; int16_t *d; uint32_t frames; int ch, hz; char name[40]; } ALBuf;
 typedef struct { int used; uint32_t buf; int state, loop; double pos; float gain, pitch; } ALSrc;  /* state: 0x1011..0x1014 */
 static ALBuf g_ab[MAXBUF]; static ALSrc g_as[MAXSRC]; static float g_lgain = 1.0f;
 
-static void s_alGenBuffers(int n, uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXBUF; i++) if (!g_ab[i].used) { memset(&g_ab[i], 0, sizeof g_ab[i]); g_ab[i].used = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
-static void s_alGenSources(int n, uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXSRC; i++) if (!g_as[i].used) { memset(&g_as[i], 0, sizeof g_as[i]); g_as[i].used = 1; g_as[i].state = 0x1011; g_as[i].gain = 1; g_as[i].pitch = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
-static void s_alDeleteBuffers(int n, const uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXBUF) { for (int s = 1; s < MAXSRC; s++) if (g_as[s].used && g_as[s].buf == ids[k]) { g_as[s].buf = 0; g_as[s].state = 0x1014; } free(g_ab[ids[k]].d); memset(&g_ab[ids[k]], 0, sizeof(ALBuf)); } UNLOCK(g_mx_w); }
-static void s_alDeleteSources(int n, const uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXSRC) memset(&g_as[ids[k]], 0, sizeof(ALSrc)); UNLOCK(g_mx_w); }
+static void s_alGenBuffers(int n, uint32_t *ids) { AT("alGenBuffers n=%d", n); LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXBUF; i++) if (!g_ab[i].used) { memset(&g_ab[i], 0, sizeof g_ab[i]); g_ab[i].used = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
+static void s_alGenSources(int n, uint32_t *ids) { AT("alGenSources n=%d", n); LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXSRC; i++) if (!g_as[i].used) { memset(&g_as[i], 0, sizeof g_as[i]); g_as[i].used = 1; g_as[i].state = 0x1011; g_as[i].gain = 1; g_as[i].pitch = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
+static void s_alDeleteBuffers(int n, const uint32_t *ids) { AT("alDeleteBuffers n=%d id0=%u", n, n > 0 ? ids[0] : 0); LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXBUF) { for (int s = 1; s < MAXSRC; s++) if (g_as[s].used && g_as[s].buf == ids[k]) { g_as[s].buf = 0; g_as[s].state = 0x1014; } free(g_ab[ids[k]].d); memset(&g_ab[ids[k]], 0, sizeof(ALBuf)); } UNLOCK(g_mx_w); }
+static void s_alDeleteSources(int n, const uint32_t *ids) { AT("alDeleteSources n=%d id0=%u", n, n > 0 ? ids[0] : 0); LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXSRC) memset(&g_as[ids[k]], 0, sizeof(ALSrc)); UNLOCK(g_mx_w); }
 static void s_alBufferData(uint32_t id, uint32_t fmt, const void *data, int size, int freq) {
+  AT("alBufferData id=%u fmt=%x size=%d freq=%d %s", id, fmt, size, freq, g_lastwav);
   if (!id || id >= MAXBUF || !data || size <= 0) return;
   int ch = (fmt == 0x1102 || fmt == 0x1103) ? 2 : 1, bits = (fmt == 0x1101 || fmt == 0x1103) ? 16 : 8;
   uint32_t fr = size / (ch * bits / 8); int16_t *o = (int16_t *)malloc((size_t)fr * ch * 2 + 4); if (!o) return;
   if (bits == 16) memcpy(o, data, (size_t)fr * ch * 2); else for (uint32_t i = 0; i < fr * ch; i++) o[i] = (int16_t)(((int)((const uint8_t *)data)[i] - 128) << 8);
-  LOCK(g_mx_w); free(g_ab[id].d); g_ab[id].d = o; g_ab[id].frames = fr; g_ab[id].ch = ch; g_ab[id].hz = freq > 0 ? freq : 22050; UNLOCK(g_mx_w);
+  LOCK(g_mx_w); free(g_ab[id].d); g_ab[id].d = o; g_ab[id].frames = fr; g_ab[id].ch = ch; g_ab[id].hz = freq > 0 ? freq : 22050; snprintf(g_ab[id].name, sizeof g_ab[id].name, "%s", g_lastwav); UNLOCK(g_mx_w);
 }
 static void s_alSourcef(uint32_t s, uint32_t p, uint32_t fb) {
+  AT("alSourcef src=%u p=%x v=%g", s, p, fbits(fb));
+  if (p != 0x100A && p != 0x1003 && p != 0x1024 && p != 0x1020) log_printf("[audio] alSourcef param desconhecido %x", p);
   if (!s || s >= MAXSRC) return; float v = fbits(fb); LOCK(g_mx_w); ALSrc *a = &g_as[s];
   if (p == 0x100A) a->gain = v; else if (p == 0x1003) a->pitch = v > 0 ? v : 1;
   else if (p == 0x1024) { ALBuf *b = &g_ab[a->buf < MAXBUF ? a->buf : 0]; a->pos = b->hz ? (double)v * b->hz : 0; }
@@ -257,12 +270,13 @@ static void s_alSourcef(uint32_t s, uint32_t p, uint32_t fb) {
 }
 static void s_alSourcefv(uint32_t s, uint32_t p, const float *v) { }
 static void s_alSourcei(uint32_t s, uint32_t p, int v) {
+  AT("alSourcei src=%u p=%x v=%d", s, p, v);
   if (!s || s >= MAXSRC) return; LOCK(g_mx_w); ALSrc *a = &g_as[s];
   if (p == 0x1009) { a->buf = v; a->pos = 0; a->state = 0x1011; } else if (p == 0x1007) a->loop = v;
   UNLOCK(g_mx_w);
 }
-static void s_alSourcePlay(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); ALSrc *a = &g_as[s]; if (a->state == 0x1014) a->pos = 0; a->state = 0x1012; UNLOCK(g_mx_w); }
-static void s_alSourceStop(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); g_as[s].state = 0x1014; UNLOCK(g_mx_w); }
+static void s_alSourcePlay(uint32_t s) { AT("alSourcePlay src=%u buf=%u %s lg=%g", s, s < MAXSRC ? g_as[s].buf : 0, s < MAXSRC && g_as[s].buf < MAXBUF ? g_ab[g_as[s].buf].name : "?", g_lgain); if (!s || s >= MAXSRC) return; LOCK(g_mx_w); ALSrc *a = &g_as[s]; if (a->state == 0x1014) a->pos = 0; a->state = 0x1012; UNLOCK(g_mx_w); }
+static void s_alSourceStop(uint32_t s) { AT("alSourceStop src=%u", s); if (!s || s >= MAXSRC) return; LOCK(g_mx_w); g_as[s].state = 0x1014; UNLOCK(g_mx_w); }
 static void s_alSourceRewind(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); g_as[s].state = 0x1011; g_as[s].pos = 0; UNLOCK(g_mx_w); }
 static void s_alSourcePause(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); if (g_as[s].state == 0x1012) g_as[s].state = 0x1013; UNLOCK(g_mx_w); }
 static void s_alGetSourcei(uint32_t s, uint32_t p, int *v) {
@@ -270,7 +284,7 @@ static void s_alGetSourcei(uint32_t s, uint32_t p, int *v) {
   if (p == 0x1010) *v = g_as[s].state; else if (p == 0x1009) *v = g_as[s].buf; else if (p == 0x1007) *v = g_as[s].loop;
   UNLOCK(g_mx_w);
 }
-static void s_alListenerf(uint32_t p, uint32_t fb) { if (p == 0x100A) g_lgain = fbits(fb); }
+static void s_alListenerf(uint32_t p, uint32_t fb) { AT("alListenerf p=%x v=%g", p, fbits(fb)); if (p == 0x100A) g_lgain = fbits(fb); }
 static uint32_t s_alGetError(void) { return 0; }
 static uint32_t s_alcOpenDevice(const char *n) { return 0xA0000100; }
 static uint32_t s_alcCreateContext(uint32_t d, const int *a) { return 0xA0000200; }
@@ -293,20 +307,24 @@ static uint32_t s_AudioQueueNewOutput(const uint8_t *asbd, uint32_t cb, uint32_t
   for (int i = 0; i < MAXAQ; i++) if (!g_aq[i].used) { q = &g_aq[i]; memset(q, 0, sizeof *q); q->used = 1; break; }
   if (q) { memcpy(&q->rate, asbd, 8); q->ch = *(const uint32_t *)(asbd + 0x1c); if (q->ch < 1 || q->ch > 2) q->ch = 2; q->cb = cb; q->ud = ud; q->vol = 1.0f; if (q->rate < 1000) q->rate = 44100; }
   UNLOCK(g_mx_w);
+  AT("AQNew rate=%.0f ch=%d cb=%08x ud=%08x", q ? q->rate : 0.0, q ? q->ch : 0, cb, ud);
   if (!q) return -1; *pq = (uint32_t)(uintptr_t)q; log_printf("[audio] fila criada %.0f Hz, %d canais", q->rate, q->ch); return 0;
 }
 static AQ *aqp(uint32_t h) { for (int i = 0; i < MAXAQ; i++) if ((uint32_t)(uintptr_t)&g_aq[i] == h && g_aq[i].used) return &g_aq[i]; return NULL; }
 static uint32_t s_AudioQueueAllocateBuffer(uint32_t h, uint32_t sz, uint32_t *pb) {
+  AT("AQAlloc q=%08x size=%u", h, sz);
   AQ *q = aqp(h); if (!q || q->nall >= 16) return -1;
   AQBuf *b = (AQBuf *)calloc(1, sizeof *b); void *d = malloc(sz); if (!b || !d) { free(b); free(d); return -1; }
   b->cap = sz; b->data = (uint32_t)(uintptr_t)d; LOCK(g_mx_w); q->all[q->nall++] = b; UNLOCK(g_mx_w); *pb = (uint32_t)(uintptr_t)b; return 0;
 }
 static uint32_t s_AudioQueueEnqueueBuffer(uint32_t h, uint32_t b, uint32_t nd, uint32_t d) {
+  AT("AQEnqueue q=%08x buf=%08x", h, b);
   AQ *q = aqp(h); if (!q || q->np >= 16) return -1; LOCK(g_mx_w); q->pend[q->np++] = (AQBuf *)(uintptr_t)b; UNLOCK(g_mx_w); return 0;
 }
-static uint32_t s_AudioQueueStart(uint32_t h, uint32_t t) { AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 1; UNLOCK(g_mx_w); } return 0; }
-static uint32_t s_AudioQueueStop(uint32_t h, uint32_t imm) { AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 0; q->np = q->nd = 0; q->cur = NULL; UNLOCK(g_mx_w); } return 0; }
+static uint32_t s_AudioQueueStart(uint32_t h, uint32_t t) { AT("AQStart q=%08x", h); AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 1; UNLOCK(g_mx_w); } return 0; }
+static uint32_t s_AudioQueueStop(uint32_t h, uint32_t imm) { AT("AQStop q=%08x", h); AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 0; q->np = q->nd = 0; q->cur = NULL; UNLOCK(g_mx_w); } return 0; }
 static uint32_t s_AudioQueueDispose(uint32_t h, uint32_t imm) {
+  AT("AQDispose q=%08x", h);
   AQ *q = aqp(h); if (!q) return 0; LOCK(g_mx_w); q->running = 0; q->used = 0; UNLOCK(g_mx_w);
   sceKernelDelayThread(2000); /* deixa o mixer terminar o grao atual */
   for (int i = 0; i < q->nall; i++) { free((void *)(uintptr_t)q->all[i]->data); free(q->all[i]); }
@@ -321,6 +339,7 @@ void audio_pump(void) {
     for (int i = 0; i < MAXAQ; i++) if (g_aq[i].used && g_aq[i].nd > 0) { q = &g_aq[i]; b = q->done[0]; memmove(q->done, q->done + 1, (--q->nd) * sizeof(AQBuf *)); cb = q->cb; ud = q->ud; break; }
     UNLOCK(g_mx_w);
     if (!b) break;
+    AT("pump -> cb q=%p buf=%p", (void *)q, (void *)b);
     gcall(cb, ud, (uint32_t)(uintptr_t)q, (uint32_t)(uintptr_t)b, 0);
   }
 }
@@ -381,10 +400,15 @@ static int mix_thread(SceSize a, void *b) {
 }
 
 void audio_init(void) {
+  { FILE *nf = fopen("ux0:data/gof/noaudio.txt", "rb"); if (nf) { fclose(nf); log_printf("[audio] DESLIGADO por noaudio.txt (sem threads de saida)"); g_off = 1; } }
+  log_printf("[audio] enderecos: af_read=%p produce_one=%p mix_grain=%p pump=%p bufdata=%p dispose=%p afclose=%p cfrel=%p malloc=%p free=%p memcpy=%p",
+             (void *)af_read, (void *)produce_one, (void *)mix_grain, (void *)audio_pump, (void *)s_alBufferData, (void *)s_AudioQueueDispose, (void *)s_AudioFileClose, (void *)s_CFRelease, (void *)malloc, (void *)free, (void *)memcpy);
   sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);
   sceKernelCreateLwMutex(&g_fx_w, "aud_fx", 0, 0, NULL);
-  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL);
-  t = sceKernelCreateThread("aud_dec", dec_thread, 0x10000180, 0x20000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL);
+  if (g_off) return;
+  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000100, 0x10000, 0, 0, NULL); int r1 = t >= 0 ? sceKernelStartThread(t, 0, NULL) : t;
+  SceUID t2 = sceKernelCreateThread("aud_dec", dec_thread, 0x10000100, 0x20000, 0, 0, NULL); int r2 = t2 >= 0 ? sceKernelStartThread(t2, 0, NULL) : t2;
+  log_printf("[audio] threads: mix t=%x r=%x ; dec t=%x r=%x", (unsigned)t, (unsigned)r1, (unsigned)t2, (unsigned)r2);
   log_printf("[audio] iniciado");
 }
 
