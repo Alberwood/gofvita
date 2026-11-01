@@ -465,9 +465,12 @@ void audio_init(void) {
   sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);
   sceKernelCreateLwMutex(&g_fx_w, "aud_fx", 0, 0, NULL);
   if (g_off) return;
-  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000060, 0x10000, 0, 0, NULL); int r1 = t >= 0 ? sceKernelStartThread(t, 0, NULL) : t;
-  SceUID t2 = sceKernelCreateThread("aud_dec", dec_thread, 0x10000100, 0x20000, 0, 0, NULL); int r2 = t2 >= 0 ? sceKernelStartThread(t2, 0, NULL) : t2;
-  log_printf("[audio] threads: mix t=%x r=%x ; dec t=%x r=%x", (unsigned)t, (unsigned)r1, (unsigned)t2, (unsigned)r2);
+  static const int prios[] = { 0x10000100, 0x10000110, 0x10000140, 0 };
+  SceUID t = -1; int r1 = -1, pr_used = 0;
+  for (int i = 0; prios[i]; i++) { t = sceKernelCreateThread("aud_mix", mix_thread, prios[i], 0x10000, 0, 0, NULL); if (t >= 0) { r1 = sceKernelStartThread(t, 0, NULL); pr_used = prios[i]; break; } }
+  SceUID t2 = -1; int r2 = -1;
+  for (int i = 0; prios[i]; i++) { t2 = sceKernelCreateThread("aud_dec", dec_thread, prios[i], 0x20000, 0, 0, NULL); if (t2 >= 0) { r2 = sceKernelStartThread(t2, 0, NULL); break; } }
+  log_printf("[audio] threads: mix t=%x r=%x prio=%x ; dec t=%x r=%x", (unsigned)t, (unsigned)r1, (unsigned)pr_used, (unsigned)t2, (unsigned)r2);
   log_printf("[audio] iniciado");
 }
 
