@@ -33,6 +33,9 @@ jobs:
           make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 CC="arm-vita-eabi-gcc -std=gnu11" install
           ls $VITASDK/arm-vita-eabi/lib | grep -iE "vitagl|shark|mathneon|ShaccCgExt"
 
+      - name: 2c - minimp3
+        run: git clone --depth 1 https://github.com/lieff/minimp3 /tmp/minimp3
+
       - name: 3 - build do VPK
         run: |
           cmake -S . -B build
