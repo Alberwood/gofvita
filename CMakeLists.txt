@@ -6,9 +6,9 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "GoF Vita - Fase 6d")
+set(VITA_APP_NAME "GoF Vita - Fase 6f")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.21")
+set(VITA_VERSION "00.23")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
