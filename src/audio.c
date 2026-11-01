@@ -35,7 +35,7 @@ static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 
 /* ================= AudioFile ================= */
 typedef struct AFile {
-  int used, is_mp3;
+  int used, is_mp3; uint32_t handle;
   uint8_t *data; uint32_t size;        /* MP3 inteiro em memoria (ou WAV bruto, liberado apos conversao) */
   int16_t *pcm; uint32_t pcm_frames;   /* WAV convertido para 16 bits */
   int ch, hz;                          /* ch do PCM entregue ao jogo (1 ou 2) */
@@ -47,7 +47,7 @@ typedef struct AFile {
   int64_t eof_v;                       /* posicao virtual do fim da faixa (-1 = ainda nao decodificada) */
   int need_reset, dead;
 } AFile;
-static AFile g_af[8]; static int g_off;
+static AFile g_af[8]; static int g_off; static uint32_t g_afgen, g_aqgen;
 
 static int load_file(const char *path, uint8_t **out, uint32_t *sz) {
   FILE *f = fopen(path, "rb");
@@ -189,7 +189,7 @@ static uint32_t s_CFRelease(uint32_t o) {
 static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32_t *pfile) {
   CFU *u = NULL; for (int i = 0; i < 64; i++) if (g_urls[i] && (uint32_t)(uintptr_t)g_urls[i] == url) u = g_urls[i];
   if (!u) return 0x7768743f;
-  AFile *f = NULL; LOCK(g_fx_w); for (int i = 0; i < 8; i++) if (!g_af[i].used) { f = &g_af[i]; memset(f, 0, sizeof *f); f->used = 1; f->dead = 1; break; } UNLOCK(g_fx_w);
+  AFile *f = NULL; LOCK(g_fx_w); for (int i = 0; i < 8; i++) if (!g_af[i].used) { f = &g_af[i]; memset(f, 0, sizeof *f); f->used = 1; f->dead = 1; f->handle = ((++g_afgen & 0xffffff) << 8) | (uint32_t)(i + 1); break; } UNLOCK(g_fx_w);
   if (!f) { log_printf("[audio] sem slots de AudioFile"); return 0x7768743f; }
   uint8_t *d; uint32_t n;
   if (!load_file(u->path, &d, &n)) { log_printf("[audio] nao abriu %s", u->path); f->used = 0; return 0x7768743f; }
@@ -207,11 +207,11 @@ static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32
     f->eof_v = -1; f->dead = 0;
   }
   { const char *bn = strrchr(u->path, '/'); snprintf(g_lastwav, sizeof g_lastwav, "%s", bn ? bn + 1 : u->path); }
-  AT("AFOpen %s h=%p", g_lastwav, (void *)f);
+  AT("AFOpen %s h=%08x", g_lastwav, f->handle);
   log_printf("[audio] aberto %s (%s, %d Hz)", u->path, f->is_mp3 ? "mp3" : "wav", f->hz);
-  *pfile = (uint32_t)(uintptr_t)f; return 0;
+  *pfile = f->handle; return 0;
 }
-static AFile *afp(uint32_t h) { for (int i = 0; i < 8; i++) if ((uint32_t)(uintptr_t)&g_af[i] == h && g_af[i].used) return &g_af[i]; return NULL; }
+static AFile *afp(uint32_t h) { uint32_t i = (h & 0xff) - 1; if (i < 8 && g_af[i].used && g_af[i].handle == h) return &g_af[i]; return NULL; }
 static int s_AudioFileClose(uint32_t h) {
   AFile *f = afp(h); AT("AFClose h=%08x %s", h, f ? "ok" : "INVALIDO"); if (!f) return 0;
   LOCK(g_fx_w); f->used = 0; f->dead = 1; UNLOCK(g_fx_w);
@@ -296,7 +296,7 @@ static uint32_t s_zero(void) { return 0; }
 /* ================= AudioQueue ================= */
 typedef struct { uint32_t cap; uint32_t data; uint32_t size; uint32_t ud; uint32_t pdcap, pd, pdcnt; } AQBuf; /* layout ARM32 do jogo */
 typedef struct {
-  int used, running; uint32_t cb, ud; double rate; int ch; float vol;
+  int used, running; uint32_t handle, cb, ud; double rate; int ch; float vol;
   AQBuf *pend[16]; int np; AQBuf *done[16]; int nd; AQBuf *cur; double pos;
   AQBuf *all[16]; int nall;
 } AQ;
@@ -304,13 +304,13 @@ static AQ g_aq[MAXAQ];
 
 static uint32_t s_AudioQueueNewOutput(const uint8_t *asbd, uint32_t cb, uint32_t ud, uint32_t rl, uint32_t mode, uint32_t flags, uint32_t *pq) {
   AQ *q = NULL; LOCK(g_mx_w);
-  for (int i = 0; i < MAXAQ; i++) if (!g_aq[i].used) { q = &g_aq[i]; memset(q, 0, sizeof *q); q->used = 1; break; }
+  for (int i = 0; i < MAXAQ; i++) if (!g_aq[i].used) { q = &g_aq[i]; memset(q, 0, sizeof *q); q->used = 1; q->handle = ((++g_aqgen & 0xffffff) << 8) | (uint32_t)(i + 1); break; }
   if (q) { memcpy(&q->rate, asbd, 8); q->ch = *(const uint32_t *)(asbd + 0x1c); if (q->ch < 1 || q->ch > 2) q->ch = 2; q->cb = cb; q->ud = ud; q->vol = 1.0f; if (q->rate < 1000) q->rate = 44100; }
   UNLOCK(g_mx_w);
   AT("AQNew rate=%.0f ch=%d cb=%08x ud=%08x", q ? q->rate : 0.0, q ? q->ch : 0, cb, ud);
-  if (!q) return -1; *pq = (uint32_t)(uintptr_t)q; log_printf("[audio] fila criada %.0f Hz, %d canais", q->rate, q->ch); return 0;
+  if (!q) return -1; *pq = q->handle; log_printf("[audio] fila criada %.0f Hz, %d canais", q->rate, q->ch); return 0;
 }
-static AQ *aqp(uint32_t h) { for (int i = 0; i < MAXAQ; i++) if ((uint32_t)(uintptr_t)&g_aq[i] == h && g_aq[i].used) return &g_aq[i]; return NULL; }
+static AQ *aqp(uint32_t h) { uint32_t i = (h & 0xff) - 1; if (i < MAXAQ && g_aq[i].used && g_aq[i].handle == h) return &g_aq[i]; return NULL; }
 static uint32_t s_AudioQueueAllocateBuffer(uint32_t h, uint32_t sz, uint32_t *pb) {
   AT("AQAlloc q=%08x size=%u", h, sz);
   AQ *q = aqp(h); if (!q || q->nall >= 16) return -1;
@@ -334,13 +334,13 @@ static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { 
 
 void audio_pump(void) {
   for (int guard = 0; guard < 64; guard++) {
-    AQBuf *b = NULL; AQ *q = NULL; uint32_t cb = 0, ud = 0;
+    AQBuf *b = NULL; AQ *q = NULL; uint32_t cb = 0, ud = 0, qh = 0;
     LOCK(g_mx_w);
-    for (int i = 0; i < MAXAQ; i++) if (g_aq[i].used && g_aq[i].nd > 0) { q = &g_aq[i]; b = q->done[0]; memmove(q->done, q->done + 1, (--q->nd) * sizeof(AQBuf *)); cb = q->cb; ud = q->ud; break; }
+    for (int i = 0; i < MAXAQ; i++) if (g_aq[i].used && g_aq[i].nd > 0) { q = &g_aq[i]; b = q->done[0]; memmove(q->done, q->done + 1, (--q->nd) * sizeof(AQBuf *)); cb = q->cb; ud = q->ud; qh = q->handle; break; }
     UNLOCK(g_mx_w);
     if (!b) break;
-    AT("pump -> cb q=%p buf=%p", (void *)q, (void *)b);
-    gcall(cb, ud, (uint32_t)(uintptr_t)q, (uint32_t)(uintptr_t)b, 0);
+    AT("pump -> cb q=%08x buf=%p", qh, (void *)b);
+    gcall(cb, ud, qh, (uint32_t)(uintptr_t)b, 0);
   }
 }
 

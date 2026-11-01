@@ -30,6 +30,7 @@ static void on_fault(KuKernelExceptionContext *c) {
       if (v >= 0x90000000u && v < 0x9016a000u) { log_printf("    stack[%d] = %08x (orig %08x)", i, v, (v & ~1u) - DELTA_); n++; }
     }
   }
+  void gl_last_draw_dump(void); gl_last_draw_dump();
   audio_trace_dump();
   log_close();
   sceKernelExitProcess(0);

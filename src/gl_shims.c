@@ -244,8 +244,25 @@ static void cpu_texcoords_end(void) {
   glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
 }
 volatile unsigned g_draws;
+static int guard_n;
+static struct { GLenum m, t; GLsizei n; const void *i; const void *vp, *np, *tp, *cp; GLsizei vst; GLint vsz; GLenum vty; uint32_t maxidx; int skipped; } ld;
+static int addr_ok(uintptr_t a) { return (a >= 0x81000000u && a < 0x8f000000u) || (a >= 0x90000000u && a < 0x901b0000u); }
+void gl_last_draw_dump(void) {
+  log_printf("[gl] ultimo desenho: mode=%x n=%d type=%x idx=%p maxidx=%u skip=%d  vert=%p(sz=%d t=%x st=%d) nrm=%p tex=%p col=%p", ld.m, ld.n, ld.t, ld.i, ld.maxidx, ld.skipped, ld.vp, ld.vsz, ld.vty, ld.vst, ld.np, ld.tp, ld.cp);
+}
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
   g_draws++;
+  ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
+  if (n > 0 && i && (t == 0x1403 || t == 0x1401)) {          /* guarda: indices/ponteiros invalidos derrubavam o jogo dentro do vitaGL */
+    uint32_t mx = 0;
+    if (addr_ok((uintptr_t)i) && addr_ok((uintptr_t)i + n * (t == 0x1403 ? 2 : 1) - 1)) {
+      for (int k = 0; k < n; k++) { uint32_t v = t == 0x1403 ? ((const uint16_t *)i)[k] : ((const uint8_t *)i)[k]; if (v > mx) mx = v; }
+      ld.maxidx = mx;
+      uintptr_t vend = (uintptr_t)vp_p + (uintptr_t)mx * (vp_st ? (uintptr_t)vp_st : 12u) + 12u;
+      if (!addr_ok((uintptr_t)vp_p) || !addr_ok(vend)) ld.skipped = 1;
+    } else ld.skipped = 1;
+    if (ld.skipped) { if (guard_n++ < 30) log_printf("[guard] desenho ignorado: n=%d t=%x idx=%p maxidx=%u vert=%p st=%d", n, t, i, mx, vp_p, vp_st); return; }
+  }
   draw_diag(m, n, t, i);
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;

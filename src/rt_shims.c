@@ -93,7 +93,7 @@ static void big_log(const char *w, size_t n, void *p) {
   struct mallinfo mi = mallinfo();
   log_printf("[big] %s(%u)=%08x usado=%d  de: %08x %08x %08x %08x", w, (unsigned)n, (unsigned)(uintptr_t)p, mi.uordblks, k > 0 ? c[0] : 0, k > 1 ? c[1] : 0, k > 2 ? c[2] : 0, k > 3 ? c[3] : 0);
 }
-void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", n); else big_log("malloc", n, p); return p; }
+void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", n); else { if (p) memset(p, 0, n); big_log("malloc", n, p); } return p; } /* zera: o iOS entrega paginas zeradas e o jogo pode depender disso */
 void *g_calloc(size_t a, size_t b) { void *p = calloc(a, b); if (!p && a && b) mem_fail("calloc", a * b); else big_log("calloc", a * b, p); return p; }
 void *g_realloc(void *q, size_t n) { void *p = realloc(q, n); if (!p && n) mem_fail("realloc", n); else big_log("realloc", n, p); return p; }
 void log_mem(const char *tag) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s: arena=%d usado=%d livre=%d", tag, mi.arena, mi.uordblks, mi.fordblks); }
