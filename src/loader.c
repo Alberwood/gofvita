@@ -2,6 +2,7 @@
    NAO executa nenhum codigo do jogo. */
 #include <sys/time.h>
 #include "input.h"
+#include "audio.h"
 void log_mem(const char *);
 #include <stdint.h>
 #include "log.h"
@@ -239,6 +240,7 @@ int loader_run(const char *ipa_path) {
     struct timeval t0, t1; gettimeofday(&t0, NULL);
     uint32_t last = 0, vclock = 1000; /* OnUpdate recebe tempo ABSOLUTO em ms (acumula a diferenca) */
     { SceUID t = sceKernelCreateThread("wd", wd_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
+    audio_init();
     SceCtrlData pad; memset(&pad, 0, sizeof pad);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
     for (int fr = 0; fr < 216000; fr++) {
@@ -254,6 +256,7 @@ int loader_run(const char *ipa_path) {
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
       input_post_update(am);
+      audio_pump();
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       input_draw_cursor();

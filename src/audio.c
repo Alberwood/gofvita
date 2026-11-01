@@ -1,0 +1,399 @@
+/* Audio: emulacao de OpenAL (efeitos), AudioFile (WAV + MP3 via minimp3) e AudioQueue (musica).
+   Um mixer unico (thread) envia tudo para sceAudioOut a 48 kHz estereo.
+   Os callbacks das filas de audio rodam na thread principal (audio_pump), pois o codigo do jogo
+   nao e thread-safe. A decodificacao de MP3 roda numa thread propria com buffer circular. */
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+#include <psp2/audioout.h>
+#include <psp2/kernel/threadmgr.h>
+#define MINIMP3_IMPLEMENTATION
+#include "minimp3.h"
+#include "log.h"
+#include "input.h"
+#include "audio.h"
+
+#define OUT_RATE 48000
+#define GRAIN 1024
+#define MAXBUF 96
+#define MAXSRC 96
+#define MAXAQ 8
+#define RING_FR (1 << 17)
+
+static SceKernelLwMutexWork g_mx_w, g_fx_w;   /* g_mx: AL/AQ; g_fx: arquivos */
+#define LOCK(w) sceKernelLockLwMutex(&(w), 1, NULL)
+#define UNLOCK(w) sceKernelUnlockLwMutex(&(w), 1)
+static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
+
+/* ================= AudioFile ================= */
+typedef struct AFile {
+  int used, is_mp3;
+  uint8_t *data; uint32_t size;        /* MP3 inteiro em memoria (ou WAV bruto, liberado apos conversao) */
+  int16_t *pcm; uint32_t pcm_frames;   /* WAV convertido para 16 bits */
+  int ch, hz;                          /* ch do PCM entregue ao jogo (1 ou 2) */
+  /* MP3 */
+  mp3dec_t dec; uint32_t pos;          /* decodificador: so a thread de decodificacao mexe */
+  int16_t *ring;                       /* estereo intercalado */
+  uint64_t ring_s, ring_e;             /* posicoes virtuais [ring_s, ring_e) */
+  uint64_t rd_v, epoch;                /* leitura virtual / base da epoca */
+  int64_t eof_v;                       /* posicao virtual do fim da faixa (-1 = ainda nao decodificada) */
+  int need_reset, dead;
+} AFile;
+static AFile g_af[8];
+
+static int load_file(const char *path, uint8_t **out, uint32_t *sz) {
+  FILE *f = fopen(path, "rb");
+  if (!f && !strncmp(path, "ux0:data/gof/app/", 17)) { char p2[300]; snprintf(p2, sizeof p2, "app0:%s", path + 17); f = fopen(p2, "rb"); }
+  if (!f) return 0;
+  fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+  uint8_t *b = (uint8_t *)malloc(n > 0 ? n : 1);
+  if (!b) { fclose(f); return 0; }
+  size_t r = fread(b, 1, n, f); fclose(f);
+  if ((long)r != n) { free(b); return 0; }
+  *out = b; *sz = (uint32_t)n; return 1;
+}
+static uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
+static uint32_t le16(const uint8_t *p) { return p[0] | (p[1] << 8); }
+
+/* WAV -> PCM16 */
+static int wav_parse(const uint8_t *d, uint32_t n, int16_t **pcm, uint32_t *frames, int *ch, int *hz) {
+  if (n < 12 || memcmp(d, "RIFF", 4) || memcmp(d + 8, "WAVE", 4)) return 0;
+  uint32_t p = 12; int tag = 0, bits = 0, c = 0, rate = 0; const uint8_t *dp = NULL; uint32_t dn = 0;
+  while (p + 8 <= n) {
+    uint32_t cs = le32(d + p + 4);
+    if (!memcmp(d + p, "fmt ", 4) && p + 8 + 16 <= n) { tag = le16(d + p + 8); c = le16(d + p + 10); rate = le32(d + p + 12); bits = le16(d + p + 22); }
+    else if (!memcmp(d + p, "data", 4)) { dp = d + p + 8; dn = cs; if (p + 8 + dn > n) dn = n - p - 8; break; }
+    p += 8 + cs + (cs & 1);
+  }
+  if (!dp || (tag != 1 && tag != 0xFFFE) || c < 1 || c > 2 || (bits != 8 && bits != 16)) { log_printf("[audio] WAV nao suportado tag=%d ch=%d bits=%d", tag, c, bits); return 0; }
+  uint32_t fr = dn / (c * bits / 8);
+  int16_t *o = (int16_t *)malloc((size_t)fr * c * 2 + 4);
+  if (!o) return 0;
+  for (uint32_t i = 0; i < fr * c; i++) o[i] = bits == 16 ? (int16_t)le16(dp + 2 * i) : (int16_t)(((int)dp[i] - 128) << 8);
+  *pcm = o; *frames = fr; *ch = c; *hz = rate; return 1;
+}
+
+/* decodifica um quadro MP3 (thread de decodificacao). Retorna n de amostras por canal, 0 = fim */
+static int mp3_step(AFile *f, int16_t *out /* estereo */) {
+  mp3d_sample_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME]; mp3dec_frame_info_t info;
+  for (;;) {
+    if (f->pos >= f->size) return 0;
+    int s = mp3dec_decode_frame(&f->dec, f->data + f->pos, (int)(f->size - f->pos), pcm, &info);
+    if (info.frame_bytes <= 0) return 0;
+    f->pos += info.frame_bytes;
+    if (s <= 0) continue;
+    if (info.channels == 1) for (int i = 0; i < s; i++) out[2 * i] = out[2 * i + 1] = pcm[i];
+    else memcpy(out, pcm, (size_t)s * 4);
+    return s;
+  }
+}
+static uint32_t id3_skip(const uint8_t *d, uint32_t n) {
+  if (n > 10 && !memcmp(d, "ID3", 3)) return 10 + ((d[6] << 21) | (d[7] << 14) | (d[8] << 7) | d[9]);
+  return 0;
+}
+static void mp3_rewind(AFile *f) { mp3dec_init(&f->dec); f->pos = id3_skip(f->data, f->size); }
+
+static int dec_thread(SceSize a, void *b) {
+  static int16_t tmp[MINIMP3_MAX_SAMPLES_PER_FRAME];
+  for (;;) {
+    int did = 0;
+    for (int i = 0; i < 8; i++) {
+      AFile *f = &g_af[i];
+      LOCK(g_fx_w);
+      if (f->used && f->is_mp3 && !f->dead) {
+        if (f->need_reset) { mp3_rewind(f); f->ring_s = f->ring_e = f->rd_v = f->epoch = 0; f->eof_v = -1; f->need_reset = 0; }
+        if (f->ring_e - f->rd_v + 2304 < RING_FR && !(f->eof_v >= 0 && (int64_t)f->ring_e > f->eof_v + 30000)) {
+          int s = mp3_step(f, tmp);
+          if (s == 0) { if (f->eof_v < 0) f->eof_v = (int64_t)f->ring_e; mp3_rewind(f); s = mp3_step(f, tmp); }
+          if (s > 0) {
+            for (int k = 0; k < s; k++) { uint64_t v = (f->ring_e + k) & (RING_FR - 1); f->ring[2 * v] = tmp[2 * k]; f->ring[2 * v + 1] = tmp[2 * k + 1]; }
+            f->ring_e += s; if (f->ring_e - f->ring_s > RING_FR) f->ring_s = f->ring_e - RING_FR; did = 1;
+          } else f->dead = 1;
+        }
+      }
+      UNLOCK(g_fx_w);
+    }
+    if (!did) sceKernelDelayThread(4000);
+  }
+  return 0;
+}
+
+/* leitura de pacotes (frames) para o jogo */
+static uint32_t af_read(AFile *f, uint64_t start, uint32_t want, uint8_t *dst) {
+  if (f->ch == 0) return 0;
+  if (!f->is_mp3) {
+    if (start >= f->pcm_frames) return 0;
+    uint32_t n = f->pcm_frames - (uint32_t)start; if (n > want) n = want;
+    memcpy(dst, f->pcm + start * f->ch, (size_t)n * f->ch * 2); return n;
+  }
+  uint32_t got = 0; int waited = 0;
+  while (got < want) {
+    LOCK(g_fx_w);
+    uint64_t v = f->epoch + start + got;
+    if (f->eof_v >= 0 && v >= (uint64_t)f->eof_v) {          /* fim da faixa: devolve 0 uma vez; a proxima leitura em 0 continua no trecho ja decodificado */
+      if (got == 0) { f->epoch = (uint64_t)f->eof_v; f->eof_v = -1; }
+      UNLOCK(g_fx_w); break;
+    }
+    uint64_t lim = f->ring_e; if (f->eof_v >= 0 && (uint64_t)f->eof_v < lim) lim = (uint64_t)f->eof_v;
+    if (v >= f->ring_s && v < lim) {
+      uint32_t n = (uint32_t)(lim - v); if (n > want - got) n = want - got;
+      for (uint32_t k = 0; k < n; k++) { uint64_t r = (v + k) & (RING_FR - 1); ((int16_t *)dst)[2 * (got + k)] = f->ring[2 * r]; ((int16_t *)dst)[2 * (got + k) + 1] = f->ring[2 * r + 1]; }
+      got += n; f->rd_v = v + n; waited = 0; UNLOCK(g_fx_w); continue;
+    }
+    int dead = f->dead, seek = (v < f->ring_s || v > f->ring_e);
+    if (seek && start + got == 0) f->need_reset = 1;          /* reinicio da faixa */
+    UNLOCK(g_fx_w);
+    if (dead || (seek && start + got != 0) || ++waited > 800) break;
+    sceKernelDelayThread(3000);
+  }
+  return got;
+}
+
+/* ---- API AudioFile (assinaturas do jogo) ---- */
+static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32_t *pfile);
+typedef struct { uint32_t magic; char path[256]; } CFU;
+#define CFU_MAGIC 0x43465552
+static CFU *g_urls[64];
+
+static uint32_t s_CFURLCreate(uint32_t alloc, const char *buf, uint32_t len, uint32_t isdir) {
+  CFU *u = (CFU *)calloc(1, sizeof *u); if (!u) return 0;
+  u->magic = CFU_MAGIC; if (len > 255) len = 255; memcpy(u->path, buf, len);
+  for (int i = 0; i < 64; i++) if (!g_urls[i]) { g_urls[i] = u; break; }
+  return (uint32_t)(uintptr_t)u;
+}
+static uint32_t s_CFRelease(uint32_t o) {
+  for (int i = 0; i < 64; i++) if (g_urls[i] && (uint32_t)(uintptr_t)g_urls[i] == o) { free(g_urls[i]); g_urls[i] = NULL; }
+  return 0;
+}
+static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32_t *pfile) {
+  CFU *u = NULL; for (int i = 0; i < 64; i++) if (g_urls[i] && (uint32_t)(uintptr_t)g_urls[i] == url) u = g_urls[i];
+  if (!u) return 0x7768743f;
+  AFile *f = NULL; LOCK(g_fx_w); for (int i = 0; i < 8; i++) if (!g_af[i].used) { f = &g_af[i]; memset(f, 0, sizeof *f); f->used = 1; f->dead = 1; break; } UNLOCK(g_fx_w);
+  if (!f) { log_printf("[audio] sem slots de AudioFile"); return 0x7768743f; }
+  uint8_t *d; uint32_t n;
+  if (!load_file(u->path, &d, &n)) { log_printf("[audio] nao abriu %s", u->path); f->used = 0; return 0x7768743f; }
+  if (!memcmp(d, "RIFF", 4)) {
+    if (!wav_parse(d, n, &f->pcm, &f->pcm_frames, &f->ch, &f->hz)) { free(d); f->used = 0; return 0x7768743f; }
+    free(d); f->is_mp3 = 0; f->dead = 0;
+  } else {
+    f->data = d; f->size = n; f->is_mp3 = 1; mp3_rewind(f);
+    mp3dec_frame_info_t info; mp3d_sample_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
+    int s = mp3dec_decode_frame(&f->dec, f->data + f->pos, (int)(f->size - f->pos), pcm, &info);
+    if (s <= 0 || info.hz <= 0) { log_printf("[audio] MP3 invalido %s", u->path); free(d); f->used = 0; return 0x7768743f; }
+    f->hz = info.hz; f->ch = 2; mp3_rewind(f);
+    f->ring = (int16_t *)malloc((size_t)RING_FR * 4);
+    if (!f->ring) { free(d); f->used = 0; return 0x7768743f; }
+    f->eof_v = -1; f->dead = 0;
+  }
+  log_printf("[audio] aberto %s (%s, %d Hz)", u->path, f->is_mp3 ? "mp3" : "wav", f->hz);
+  *pfile = (uint32_t)(uintptr_t)f; return 0;
+}
+static AFile *afp(uint32_t h) { for (int i = 0; i < 8; i++) if ((uint32_t)(uintptr_t)&g_af[i] == h && g_af[i].used) return &g_af[i]; return NULL; }
+static int s_AudioFileClose(uint32_t h) {
+  AFile *f = afp(h); if (!f) return 0;
+  LOCK(g_fx_w); f->used = 0; f->dead = 1; UNLOCK(g_fx_w);
+  free(f->data); free(f->pcm); free(f->ring); f->data = NULL; f->pcm = NULL; f->ring = NULL; return 0;
+}
+static int s_AudioFileGetProperty(uint32_t h, uint32_t prop, uint32_t *psz, void *out) {
+  AFile *f = afp(h); if (!f) return 0x7768743f;
+  if (prop == 0x64666d74) { /* dfmt */
+    uint8_t *o = (uint8_t *)out; memset(o, 0, 40); double r = f->hz; memcpy(o, &r, 8);
+    uint32_t v[8] = {0x6c70636d, 0xC, (uint32_t)f->ch * 2, 1, (uint32_t)f->ch * 2, (uint32_t)f->ch, 16, 0};
+    memcpy(o + 8, v, 32); if (psz) *psz = 40; return 0;
+  }
+  if (prop == 0x62636e74) { uint64_t b = f->is_mp3 ? (uint64_t)f->size * 11 : (uint64_t)f->pcm_frames * f->ch * 2; memcpy(out, &b, 8); if (psz) *psz = 8; return 0; }
+  if (prop == 0x706b7562) { *(uint32_t *)out = f->ch * 2; if (psz) *psz = 4; return 0; }
+  return 0x7074793f;
+}
+static int s_AudioFileGetPropertyInfo(uint32_t h, uint32_t prop, uint32_t *psz, uint32_t *pw) { return 0x7074793f; }
+static int s_AudioFileReadBytes(uint32_t h, uint32_t cache, uint32_t lo, uint32_t hi, uint32_t *pnb, void *buf) {
+  AFile *f = afp(h); if (!f || f->is_mp3) return 0x7768743f;
+  uint64_t st = ((uint64_t)hi << 32) | lo, tot = (uint64_t)f->pcm_frames * f->ch * 2, n = *pnb;
+  if (st >= tot) { *pnb = 0; return 0; }
+  if (st + n > tot) n = tot - st;
+  memcpy(buf, (uint8_t *)f->pcm + st, n); *pnb = (uint32_t)n; return 0;
+}
+static int s_AudioFileReadPackets(uint32_t h, uint32_t cache, uint32_t *pnb, void *descs, uint32_t lo, uint32_t hi, uint32_t *pnp, void *buf) {
+  AFile *f = afp(h); if (!f) { *pnb = 0; *pnp = 0; return 0x7768743f; }
+  uint32_t n = af_read(f, ((uint64_t)hi << 32) | lo, *pnp, (uint8_t *)buf);
+  *pnp = n; *pnb = n * f->ch * 2; return 0;
+}
+
+/* ================= OpenAL ================= */
+typedef struct { int used; int16_t *d; uint32_t frames; int ch, hz; } ALBuf;
+typedef struct { int used; uint32_t buf; int state, loop; double pos; float gain, pitch; } ALSrc;  /* state: 0x1011..0x1014 */
+static ALBuf g_ab[MAXBUF]; static ALSrc g_as[MAXSRC]; static float g_lgain = 1.0f;
+
+static void s_alGenBuffers(int n, uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXBUF; i++) if (!g_ab[i].used) { memset(&g_ab[i], 0, sizeof g_ab[i]); g_ab[i].used = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
+static void s_alGenSources(int n, uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) { ids[k] = 0; for (int i = 1; i < MAXSRC; i++) if (!g_as[i].used) { memset(&g_as[i], 0, sizeof g_as[i]); g_as[i].used = 1; g_as[i].state = 0x1011; g_as[i].gain = 1; g_as[i].pitch = 1; ids[k] = i; break; } } UNLOCK(g_mx_w); }
+static void s_alDeleteBuffers(int n, const uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXBUF) { for (int s = 1; s < MAXSRC; s++) if (g_as[s].used && g_as[s].buf == ids[k]) { g_as[s].buf = 0; g_as[s].state = 0x1014; } free(g_ab[ids[k]].d); memset(&g_ab[ids[k]], 0, sizeof(ALBuf)); } UNLOCK(g_mx_w); }
+static void s_alDeleteSources(int n, const uint32_t *ids) { LOCK(g_mx_w); for (int k = 0; k < n; k++) if (ids[k] && ids[k] < MAXSRC) memset(&g_as[ids[k]], 0, sizeof(ALSrc)); UNLOCK(g_mx_w); }
+static void s_alBufferData(uint32_t id, uint32_t fmt, const void *data, int size, int freq) {
+  if (!id || id >= MAXBUF || !data || size <= 0) return;
+  int ch = (fmt == 0x1102 || fmt == 0x1103) ? 2 : 1, bits = (fmt == 0x1101 || fmt == 0x1103) ? 16 : 8;
+  uint32_t fr = size / (ch * bits / 8); int16_t *o = (int16_t *)malloc((size_t)fr * ch * 2 + 4); if (!o) return;
+  if (bits == 16) memcpy(o, data, (size_t)fr * ch * 2); else for (uint32_t i = 0; i < fr * ch; i++) o[i] = (int16_t)(((int)((const uint8_t *)data)[i] - 128) << 8);
+  LOCK(g_mx_w); free(g_ab[id].d); g_ab[id].d = o; g_ab[id].frames = fr; g_ab[id].ch = ch; g_ab[id].hz = freq > 0 ? freq : 22050; UNLOCK(g_mx_w);
+}
+static void s_alSourcef(uint32_t s, uint32_t p, uint32_t fb) {
+  if (!s || s >= MAXSRC) return; float v = fbits(fb); LOCK(g_mx_w); ALSrc *a = &g_as[s];
+  if (p == 0x100A) a->gain = v; else if (p == 0x1003) a->pitch = v > 0 ? v : 1;
+  else if (p == 0x1024) { ALBuf *b = &g_ab[a->buf < MAXBUF ? a->buf : 0]; a->pos = b->hz ? (double)v * b->hz : 0; }
+  UNLOCK(g_mx_w);
+}
+static void s_alSourcefv(uint32_t s, uint32_t p, const float *v) { }
+static void s_alSourcei(uint32_t s, uint32_t p, int v) {
+  if (!s || s >= MAXSRC) return; LOCK(g_mx_w); ALSrc *a = &g_as[s];
+  if (p == 0x1009) { a->buf = v; a->pos = 0; a->state = 0x1011; } else if (p == 0x1007) a->loop = v;
+  UNLOCK(g_mx_w);
+}
+static void s_alSourcePlay(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); ALSrc *a = &g_as[s]; if (a->state == 0x1014) a->pos = 0; a->state = 0x1012; UNLOCK(g_mx_w); }
+static void s_alSourceStop(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); g_as[s].state = 0x1014; UNLOCK(g_mx_w); }
+static void s_alSourceRewind(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); g_as[s].state = 0x1011; g_as[s].pos = 0; UNLOCK(g_mx_w); }
+static void s_alSourcePause(uint32_t s) { if (!s || s >= MAXSRC) return; LOCK(g_mx_w); if (g_as[s].state == 0x1012) g_as[s].state = 0x1013; UNLOCK(g_mx_w); }
+static void s_alGetSourcei(uint32_t s, uint32_t p, int *v) {
+  *v = 0; if (!s || s >= MAXSRC) return; LOCK(g_mx_w);
+  if (p == 0x1010) *v = g_as[s].state; else if (p == 0x1009) *v = g_as[s].buf; else if (p == 0x1007) *v = g_as[s].loop;
+  UNLOCK(g_mx_w);
+}
+static void s_alListenerf(uint32_t p, uint32_t fb) { if (p == 0x100A) g_lgain = fbits(fb); }
+static uint32_t s_alGetError(void) { return 0; }
+static uint32_t s_alcOpenDevice(const char *n) { return 0xA0000100; }
+static uint32_t s_alcCreateContext(uint32_t d, const int *a) { return 0xA0000200; }
+static uint32_t s_alcMakeContextCurrent(uint32_t c) { return 1; }
+static uint32_t s_alcGetCurrentContext(void) { return 0xA0000200; }
+static uint32_t s_alcGetContextsDevice(uint32_t c) { return 0xA0000100; }
+static uint32_t s_zero(void) { return 0; }
+
+/* ================= AudioQueue ================= */
+typedef struct { uint32_t cap; uint32_t data; uint32_t size; uint32_t ud; uint32_t pdcap, pd, pdcnt; } AQBuf; /* layout ARM32 do jogo */
+typedef struct {
+  int used, running; uint32_t cb, ud; double rate; int ch; float vol;
+  AQBuf *pend[16]; int np; AQBuf *done[16]; int nd; AQBuf *cur; double pos;
+  AQBuf *all[16]; int nall;
+} AQ;
+static AQ g_aq[MAXAQ];
+
+static uint32_t s_AudioQueueNewOutput(const uint8_t *asbd, uint32_t cb, uint32_t ud, uint32_t rl, uint32_t mode, uint32_t flags, uint32_t *pq) {
+  AQ *q = NULL; LOCK(g_mx_w);
+  for (int i = 0; i < MAXAQ; i++) if (!g_aq[i].used) { q = &g_aq[i]; memset(q, 0, sizeof *q); q->used = 1; break; }
+  if (q) { memcpy(&q->rate, asbd, 8); q->ch = *(const uint32_t *)(asbd + 0x1c); if (q->ch < 1 || q->ch > 2) q->ch = 2; q->cb = cb; q->ud = ud; q->vol = 1.0f; if (q->rate < 1000) q->rate = 44100; }
+  UNLOCK(g_mx_w);
+  if (!q) return -1; *pq = (uint32_t)(uintptr_t)q; log_printf("[audio] fila criada %.0f Hz, %d canais", q->rate, q->ch); return 0;
+}
+static AQ *aqp(uint32_t h) { for (int i = 0; i < MAXAQ; i++) if ((uint32_t)(uintptr_t)&g_aq[i] == h && g_aq[i].used) return &g_aq[i]; return NULL; }
+static uint32_t s_AudioQueueAllocateBuffer(uint32_t h, uint32_t sz, uint32_t *pb) {
+  AQ *q = aqp(h); if (!q || q->nall >= 16) return -1;
+  AQBuf *b = (AQBuf *)calloc(1, sizeof *b); void *d = malloc(sz); if (!b || !d) { free(b); free(d); return -1; }
+  b->cap = sz; b->data = (uint32_t)(uintptr_t)d; LOCK(g_mx_w); q->all[q->nall++] = b; UNLOCK(g_mx_w); *pb = (uint32_t)(uintptr_t)b; return 0;
+}
+static uint32_t s_AudioQueueEnqueueBuffer(uint32_t h, uint32_t b, uint32_t nd, uint32_t d) {
+  AQ *q = aqp(h); if (!q || q->np >= 16) return -1; LOCK(g_mx_w); q->pend[q->np++] = (AQBuf *)(uintptr_t)b; UNLOCK(g_mx_w); return 0;
+}
+static uint32_t s_AudioQueueStart(uint32_t h, uint32_t t) { AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 1; UNLOCK(g_mx_w); } return 0; }
+static uint32_t s_AudioQueueStop(uint32_t h, uint32_t imm) { AQ *q = aqp(h); if (q) { LOCK(g_mx_w); q->running = 0; q->np = q->nd = 0; q->cur = NULL; UNLOCK(g_mx_w); } return 0; }
+static uint32_t s_AudioQueueDispose(uint32_t h, uint32_t imm) {
+  AQ *q = aqp(h); if (!q) return 0; LOCK(g_mx_w); q->running = 0; q->used = 0; UNLOCK(g_mx_w);
+  sceKernelDelayThread(2000); /* deixa o mixer terminar o grao atual */
+  for (int i = 0; i < q->nall; i++) { free((void *)(uintptr_t)q->all[i]->data); free(q->all[i]); }
+  q->nall = 0; return 0;
+}
+static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { AQ *q = aqp(h); if (q && p == 1) q->vol = fbits(fb); return 0; }
+
+void audio_pump(void) {
+  for (int guard = 0; guard < 64; guard++) {
+    AQBuf *b = NULL; AQ *q = NULL; uint32_t cb = 0, ud = 0;
+    LOCK(g_mx_w);
+    for (int i = 0; i < MAXAQ; i++) if (g_aq[i].used && g_aq[i].nd > 0) { q = &g_aq[i]; b = q->done[0]; memmove(q->done, q->done + 1, (--q->nd) * sizeof(AQBuf *)); cb = q->cb; ud = q->ud; break; }
+    UNLOCK(g_mx_w);
+    if (!b) break;
+    gcall(cb, ud, (uint32_t)(uintptr_t)q, (uint32_t)(uintptr_t)b, 0);
+  }
+}
+
+/* ================= mixer ================= */
+static float mixL[GRAIN], mixR[GRAIN];
+static void mix_grain(void) {
+  memset(mixL, 0, sizeof mixL); memset(mixR, 0, sizeof mixR);
+  LOCK(g_mx_w);
+  for (int s = 1; s < MAXSRC; s++) {
+    ALSrc *a = &g_as[s]; if (!a->used || a->state != 0x1012 || !a->buf || a->buf >= MAXBUF) continue;
+    ALBuf *b = &g_ab[a->buf]; if (!b->d || !b->frames) { a->state = 0x1014; continue; }
+    double step = (double)b->hz / OUT_RATE * a->pitch; float g = a->gain * g_lgain * (1.0f / 32768);
+    for (int i = 0; i < GRAIN; i++) {
+      uint32_t i0 = (uint32_t)a->pos;
+      if (i0 >= b->frames) { if (a->loop) { a->pos -= b->frames; i0 = (uint32_t)a->pos; if (i0 >= b->frames) { a->pos = 0; i0 = 0; } } else { a->state = 0x1014; a->pos = 0; break; } }
+      uint32_t i1 = i0 + 1 < b->frames ? i0 + 1 : (a->loop ? 0 : i0); float fr = (float)(a->pos - i0);
+      float l, r;
+      if (b->ch == 2) { l = b->d[2*i0] + (b->d[2*i1] - b->d[2*i0]) * fr; r = b->d[2*i0+1] + (b->d[2*i1+1] - b->d[2*i0+1]) * fr; }
+      else l = r = b->d[i0] + (b->d[i1] - b->d[i0]) * fr;
+      mixL[i] += l * g; mixR[i] += r * g; a->pos += step;
+    }
+  }
+  for (int k = 0; k < MAXAQ; k++) {
+    AQ *q = &g_aq[k]; if (!q->used || !q->running) continue;
+    double step = q->rate / OUT_RATE; float g = q->vol * (1.0f / 32768);
+    for (int i = 0; i < GRAIN; i++) {
+      for (;;) {
+        if (!q->cur) { if (!q->np) break; q->cur = q->pend[0]; memmove(q->pend, q->pend + 1, (--q->np) * sizeof(AQBuf *)); q->pos = 0; }
+        uint32_t nfr = q->cur->size / (q->ch * 2);
+        if ((uint32_t)q->pos >= nfr) { if (q->nd < 16) q->done[q->nd++] = q->cur; q->cur = NULL; continue; }
+        break;
+      }
+      if (!q->cur) break;
+      const int16_t *d = (const int16_t *)(uintptr_t)q->cur->data; uint32_t nfr = q->cur->size / (q->ch * 2), i0 = (uint32_t)q->pos, i1 = i0 + 1 < nfr ? i0 + 1 : i0; float fr = (float)(q->pos - i0);
+      float l, r;
+      if (q->ch == 2) { l = d[2*i0] + (d[2*i1] - d[2*i0]) * fr; r = d[2*i0+1] + (d[2*i1+1] - d[2*i0+1]) * fr; }
+      else l = r = d[i0] + (d[i1] - d[i0]) * fr;
+      mixL[i] += l * g; mixR[i] += r * g; q->pos += step;
+    }
+  }
+  UNLOCK(g_mx_w);
+}
+static int mix_thread(SceSize a, void *b) {
+  int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, GRAIN, OUT_RATE, SCE_AUDIO_OUT_MODE_STEREO);
+  log_printf("[audio] porta de saida = %d", port);
+  if (port < 0) return 0;
+  static int16_t out[GRAIN * 2];
+  for (;;) {
+    mix_grain();
+    for (int i = 0; i < GRAIN; i++) {
+      float l = mixL[i] * 32768.f, r = mixR[i] * 32768.f;
+      out[2*i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l); out[2*i+1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+    }
+    sceAudioOutOutput(port, out);
+  }
+  return 0;
+}
+
+void audio_init(void) {
+  sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);
+  sceKernelCreateLwMutex(&g_fx_w, "aud_fx", 0, 0, NULL);
+  SceUID t = sceKernelCreateThread("aud_mix", mix_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL);
+  t = sceKernelCreateThread("aud_dec", dec_thread, 0x10000180, 0x20000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL);
+  log_printf("[audio] iniciado");
+}
+
+typedef struct { const char *n; void *f; } ashim_t;
+static const ashim_t atab[] = {
+  {"_alGenBuffers", s_alGenBuffers}, {"_alGenSources", s_alGenSources}, {"_alDeleteBuffers", s_alDeleteBuffers}, {"_alDeleteSources", s_alDeleteSources},
+  {"_alBufferData", s_alBufferData}, {"_alSourcef", s_alSourcef}, {"_alSourcefv", s_alSourcefv}, {"_alSourcei", s_alSourcei},
+  {"_alSourcePlay", s_alSourcePlay}, {"_alSourceStop", s_alSourceStop}, {"_alSourceRewind", s_alSourceRewind}, {"_alSourcePause", s_alSourcePause},
+  {"_alGetSourcei", s_alGetSourcei}, {"_alListenerf", s_alListenerf}, {"_alGetError", s_alGetError},
+  {"_alcOpenDevice", s_alcOpenDevice}, {"_alcCreateContext", s_alcCreateContext}, {"_alcMakeContextCurrent", s_alcMakeContextCurrent},
+  {"_alcGetCurrentContext", s_alcGetCurrentContext}, {"_alcGetContextsDevice", s_alcGetContextsDevice},
+  {"_alcDestroyContext", s_zero}, {"_alcCloseDevice", s_zero},
+  {"_AudioSessionInitialize", s_zero}, {"_AudioSessionSetActive", s_zero}, {"_AudioSessionSetProperty", s_zero}, {"_AudioQueueSetProperty", s_zero},
+  {"_CFURLCreateFromFileSystemRepresentation", s_CFURLCreate}, {"_CFRelease", s_CFRelease},
+  {"_AudioFileOpenURL", s_AudioFileOpenURL}, {"_AudioFileClose", s_AudioFileClose}, {"_AudioFileGetProperty", s_AudioFileGetProperty},
+  {"_AudioFileGetPropertyInfo", s_AudioFileGetPropertyInfo}, {"_AudioFileReadBytes", s_AudioFileReadBytes}, {"_AudioFileReadPackets", s_AudioFileReadPackets},
+  {"_AudioQueueNewOutput", s_AudioQueueNewOutput}, {"_AudioQueueAllocateBuffer", s_AudioQueueAllocateBuffer}, {"_AudioQueueEnqueueBuffer", s_AudioQueueEnqueueBuffer},
+  {"_AudioQueueStart", s_AudioQueueStart}, {"_AudioQueueStop", s_AudioQueueStop}, {"_AudioQueueDispose", s_AudioQueueDispose}, {"_AudioQueueSetParameter", s_AudioQueueSetParameter},
+  {NULL, NULL}
+};
+uintptr_t audio_shim_lookup(const char *name) {
+  for (const ashim_t *s = atab; s->n; s++) if (!strcmp(s->n, name)) return (uintptr_t)s->f;
+  return 0;
+}

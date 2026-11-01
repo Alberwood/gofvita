@@ -82,6 +82,7 @@ extern char s_sjlj_register;
 extern char s_sjlj_unregister;
 extern char s_sjlj_resume;
 void *g_malloc(size_t); void *g_calloc(size_t, size_t); void *g_realloc(void *, size_t);
+#include "audio.h"
 typedef struct { const char *n; void *f; } shim_t;
 static const shim_t tab[] = {
   {"_malloc", g_malloc}, {"_free", free}, {"_realloc", g_realloc}, {"_calloc", g_calloc},
@@ -168,6 +169,7 @@ static const shim_t tab[] = {
 };
 uintptr_t shim_lookup(const char *name) {
   { uintptr_t g = gl_shim_lookup(name); if (g) return g; }
+  { uintptr_t g = audio_shim_lookup(name); if (g) return g; }
   for (const shim_t *s = tab; s->n; s++) if (s->f && !strcmp(s->n, name)) return (uintptr_t)s->f;
   return 0;
 }
