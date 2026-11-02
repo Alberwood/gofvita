@@ -11,7 +11,7 @@ void log_mem(const char *);
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
 static volatile int g_frame = -1; static unsigned g_draws_prev;
 #include "prof.h"
-volatile uint32_t g_prof_us[P_N];
+volatile uint32_t g_prof_us[P_N]; volatile uint32_t g_prof_bytes;
 static volatile uint32_t g_fstart_us;
 #define NSAMP 24
 static struct { const char *n; uint32_t c, chg; } g_samp[NSAMP];
@@ -268,7 +268,7 @@ int loader_run(const char *ipa_path) {
       last = now; vclock += dt;
       if (fr < 3) log_mem("antes do quadro");
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
-      g_frame = fr; g_fstart_us = sceKernelGetProcessTimeLow(); memset((void *)g_prof_us, 0, sizeof g_prof_us);
+      g_frame = fr; g_fstart_us = sceKernelGetProcessTimeLow(); memset((void *)g_prof_us, 0, sizeof g_prof_us); g_prof_bytes = 0;
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
@@ -288,7 +288,7 @@ int loader_run(const char *ipa_path) {
       { uint32_t tot = sceKernelGetProcessTimeLow() - g_fstart_us; g_fstart_us = 0;
         if (tot > 800000u) {
           char tb[300]; tb[0] = 0; for (int k = 0; k < NSAMP && g_samp[k].n; k++) if (g_samp[k].c >= 3) { char e[60]; snprintf(e, sizeof e, " %s=%u(%u)", g_samp[k].n, g_samp[k].c, g_samp[k].chg); if (strlen(tb) + strlen(e) < sizeof tb) strcat(tb, e); }
-          log_printf("[prof] quadro %d: total=%ums tex=%u leitura=%u zerar=%u desenho=%u swap=%u audio=%u | amostras(4ms):%s", fr, tot / 1000, g_prof_us[P_TEX] / 1000, g_prof_us[P_READ] / 1000, g_prof_us[P_ZERO] / 1000, g_prof_us[P_DRAW] / 1000, g_prof_us[P_SWAP] / 1000, g_prof_us[P_PUMP] / 1000, tb);
+          log_printf("[prof] quadro %d: total=%ums tex=%u leitura=%u(%uKB) zerar=%u desenho=%u swap=%u audio=%u | amostras(4ms):%s", fr, tot / 1000, g_prof_us[P_TEX] / 1000, g_prof_us[P_READ] / 1000, g_prof_bytes / 1024, g_prof_us[P_ZERO] / 1000, g_prof_us[P_DRAW] / 1000, g_prof_us[P_SWAP] / 1000, g_prof_us[P_PUMP] / 1000, tb);
         }
         memset(g_samp, 0, sizeof g_samp); }
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }

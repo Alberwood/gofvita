@@ -32,7 +32,7 @@ void audio_trace_dump(void) {
   log_printf("[audio] ultimos eventos (do mais antigo ao mais novo):");
   for (unsigned i = g_trn > 64 ? g_trn - 64 : 0; i < g_trn; i++) log_printf("   %s", g_tr[i & 63]);
 }
-static volatile unsigned g_pump_us; static float g_aqfade = 1.f;
+static volatile int g_hold; static volatile unsigned g_pump_us; static float g_aqfade = 1.f;
 static volatile unsigned g_late, g_gapmax, g_starve, g_clip, g_grains;
 static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 
@@ -344,7 +344,7 @@ static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { 
 
 static void dump_write(void);
 void audio_pump(void) {
-  static unsigned np; dump_write(); g_pump_us = sceKernelGetProcessTimeLow(); if (!g_pump_us) g_pump_us = 1;
+  static unsigned np; dump_write(); { static unsigned lastp, good; unsigned nw = sceKernelGetProcessTimeLow(); if (lastp) { unsigned dt = nw - lastp; if (dt > 500000u) { g_hold = 1; good = 0; } else if (g_hold) { if (dt < 100000u) { if (++good >= 25) g_hold = 0; } else good = 0; } } lastp = nw; g_pump_us = nw ? nw : 1; }
   if (++np % 600 == 0) {
     int ns = 0; char nm[200]; nm[0] = 0;
     LOCK(g_mx_w);
@@ -423,7 +423,7 @@ static void mix_grain(void) {
   }
   /* o jogo travou (carregamento): a musica silencia e fica em pausa ate o jogo voltar a rodar (como no original) */
   unsigned now_us = sceKernelGetProcessTimeLow();
-  int stalled = g_pump_us && (unsigned)(now_us - g_pump_us) > 250000u;
+  int stalled = g_hold || (g_pump_us && (unsigned)(now_us - g_pump_us) > 500000u);
   float ftarget = stalled ? 0.f : 1.f, fstep = 1.f / (0.12f * OUT_RATE);
   for (int k = 0; k < MAXAQ; k++) {
     AQ *q = &g_aq[k]; if (!q->used || !q->running) continue;

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <dirent.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include "objc_rt.h"
 #include "log.h"
@@ -173,9 +174,12 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     if (IS("closeFile")) { fclose(o->fp); o->fp = NULL; return 0; }
     if (IS("readDataOfLength:")) {
       /* aloca so o que existe no arquivo (o jogo pede blocos de 4 MB mesmo para arquivos pequenos) */
-      long cur = ftell(o->fp); fseek(o->fp, 0, SEEK_END); long endp = ftell(o->fp); fseek(o->fp, cur, SEEK_SET);
+      /* leitura direta (um unico sceIoRead grande): o fread do newlib lia em pedacos de 1 KB e era a metade do tempo de carregamento */
+      int fd = fileno(o->fp); long cur = ftell(o->fp); long endp = (long)lseek(fd, 0, SEEK_END);
       uint32_t rem = endp > cur ? (uint32_t)(endp - cur) : 0, n = a2 < rem ? a2 : rem;
-      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); { PROF_BEGIN; d->dlen = fread(d->data, 1, n, o->fp); PROF_END(P_READ); }
+      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); d->dlen = 0;
+      { PROF_BEGIN; lseek(fd, cur, SEEK_SET); uint32_t got = 0; while (got < n) { int r = (int)read(fd, d->data + got, n - got); if (r <= 0) break; got += (uint32_t)r; } d->dlen = got; g_prof_bytes += got; PROF_END(P_READ); }
+      fseek(o->fp, cur + (long)d->dlen, SEEK_SET);
       /* autorelease aproximado: guarda os ultimos 6 e libera o mais antigo */
       static Obj *ring[6]; static int rp;
       if (ring[rp]) { free(ring[rp]->data); free(ring[rp]); }
