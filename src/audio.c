@@ -32,6 +32,7 @@ void audio_trace_dump(void) {
   log_printf("[audio] ultimos eventos (do mais antigo ao mais novo):");
   for (unsigned i = g_trn > 64 ? g_trn - 64 : 0; i < g_trn; i++) log_printf("   %s", g_tr[i & 63]);
 }
+static volatile unsigned g_pump_us; static float g_aqfade = 1.f;
 static volatile unsigned g_late, g_gapmax, g_starve, g_clip, g_grains;
 static float fbits(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 
@@ -48,8 +49,9 @@ typedef struct AFile {
   uint64_t rd_v, epoch;                /* leitura virtual / base da epoca */
   int64_t eof_v;                       /* posicao virtual do fim da faixa (-1 = ainda nao decodificada) */
   int need_reset, dead;
+  uint64_t skew; int logged; unsigned open_us;   /* silencio inserido na partida (nao bloqueia o jogo) */
 } AFile;
-static AFile g_af[8]; static int g_off; static uint32_t g_afgen, g_aqgen;
+static AFile g_af[8]; static int g_off; static volatile int g_dec_ok; static uint32_t g_afgen, g_aqgen;
 
 static int load_file(const char *path, uint8_t **out, uint32_t *sz) {
   FILE *f = fopen(path, "rb");
@@ -107,7 +109,7 @@ static void mp3_rewind(AFile *f) { mp3dec_init(&f->dec); f->pos = id3_skip(f->da
 static int produce_one(AFile *f) {
   static int16_t tmp[MINIMP3_MAX_SAMPLES_PER_FRAME];   /* sempre sob g_fx_w */
   if (!(f->used && f->is_mp3 && !f->dead)) return 0;
-  if (f->need_reset) { mp3_rewind(f); f->ring_s = f->ring_e = f->rd_v = f->epoch = 0; f->eof_v = -1; f->need_reset = 0; }
+  if (f->need_reset) { mp3_rewind(f); f->ring_s = f->ring_e = f->rd_v = f->epoch = 0; f->skew = 0; f->eof_v = -1; f->need_reset = 0; }
   if (f->ring_e - f->rd_v + 2304 >= RING_FR) return 0;
   if (f->eof_v >= 0 && (int64_t)f->ring_e > f->eof_v + 30000) return 0;
   int s = mp3_step(f, tmp);
@@ -118,7 +120,7 @@ static int produce_one(AFile *f) {
   return 1;
 }
 static int dec_thread(SceSize a, void *b) {
-  log_printf("[audio] thread de decodificacao iniciada");
+  log_printf("[audio] thread de decodificacao iniciada"); g_dec_ok = 1;
   int first = 1;
   for (;;) {
     int did = 0;
@@ -143,18 +145,24 @@ static uint32_t af_read(AFile *f, uint64_t start, uint32_t want, uint8_t *dst) {
   uint32_t got = 0; int waited = 0;
   while (got < want) {
     LOCK(g_fx_w);
-    uint64_t v = f->epoch + start + got;
+    uint64_t v = f->epoch + start + got - f->skew;
     if (f->eof_v >= 0 && v >= (uint64_t)f->eof_v) {          /* fim da faixa: devolve 0 uma vez; a proxima leitura em 0 continua no trecho ja decodificado */
-      if (got == 0) { f->epoch = (uint64_t)f->eof_v; f->eof_v = -1; }
+      if (got == 0) { f->epoch = (uint64_t)f->eof_v; f->eof_v = -1; f->skew = 0; }
       UNLOCK(g_fx_w); break;
     }
     uint64_t lim = f->ring_e; if (f->eof_v >= 0 && (uint64_t)f->eof_v < lim) lim = (uint64_t)f->eof_v;
     if (v >= f->ring_s && v < lim) {
       uint32_t n = (uint32_t)(lim - v); if (n > want - got) n = want - got;
       for (uint32_t k = 0; k < n; k++) { uint64_t r = (v + k) & (RING_FR - 1); ((int16_t *)dst)[2 * (got + k)] = f->ring[2 * r]; ((int16_t *)dst)[2 * (got + k) + 1] = f->ring[2 * r + 1]; }
-      got += n; f->rd_v = v + n; waited = 0; UNLOCK(g_fx_w); continue;
+      got += n; f->rd_v = v + n; waited = 0;
+      if (!f->logged) { f->logged = 1; log_printf("[audio] musica pronta apos %u ms (silencio inserido: %u quadros)", (sceKernelGetProcessTimeLow() - f->open_us) / 1000, (unsigned)f->skew); }
+      UNLOCK(g_fx_w); continue;
     }
-    if (v == f->ring_e && !f->dead) { /* faltou dado: decodifica aqui mesmo */
+    if (v == f->ring_e && !f->dead && g_dec_ok && f->eof_v < 0) {   /* a thread ainda esta decodificando: nao bloqueia o jogo, entrega silencio */
+      if (got > 0) { UNLOCK(g_fx_w); break; }
+      uint32_t n = want < 2205 ? want : 2205; memset(dst, 0, (size_t)n * 4); f->skew += n; UNLOCK(g_fx_w); return n;
+    }
+    if (v == f->ring_e && !f->dead) { /* sem thread: decodifica aqui mesmo */
       static int nsync; int ok = 0; for (int k = 0; k < 40 && produce_one(f); k++) ok = 1;
       if (ok && nsync++ < 3) log_printf("[audio] decodificacao sincrona (thread atrasada)");
       if (ok) { UNLOCK(g_fx_w); continue; }
@@ -206,7 +214,7 @@ static int s_AudioFileOpenURL(uint32_t url, uint32_t perm, uint32_t hint, uint32
     f->hz = info.hz; f->ch = 2; mp3_rewind(f);
     f->ring = (int16_t *)malloc((size_t)RING_FR * 4);
     if (!f->ring) { free(d); f->used = 0; return 0x7768743f; }
-    f->eof_v = -1; f->dead = 0;
+    f->eof_v = -1; f->open_us = sceKernelGetProcessTimeLow(); f->dead = 0;
   }
   { const char *bn = strrchr(u->path, '/'); snprintf(g_lastwav, sizeof g_lastwav, "%s", bn ? bn + 1 : u->path); }
   AT("AFOpen %s h=%08x", g_lastwav, f->handle);
@@ -336,7 +344,7 @@ static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { 
 
 static void dump_write(void);
 void audio_pump(void) {
-  static unsigned np; dump_write();
+  static unsigned np; dump_write(); g_pump_us = sceKernelGetProcessTimeLow(); if (!g_pump_us) g_pump_us = 1;
   if (++np % 600 == 0) {
     int ns = 0; char nm[200]; nm[0] = 0;
     LOCK(g_mx_w);
@@ -413,8 +421,13 @@ static void mix_grain(void) {
       mixL[i] += l * g; mixR[i] += r * g; a->pos += step;
     }
   }
+  /* o jogo travou (carregamento): a musica silencia e fica em pausa ate o jogo voltar a rodar (como no original) */
+  unsigned now_us = sceKernelGetProcessTimeLow();
+  int stalled = g_pump_us && (unsigned)(now_us - g_pump_us) > 250000u;
+  float ftarget = stalled ? 0.f : 1.f, fstep = 1.f / (0.12f * OUT_RATE);
   for (int k = 0; k < MAXAQ; k++) {
     AQ *q = &g_aq[k]; if (!q->used || !q->running) continue;
+    if (stalled && g_aqfade <= 0.f) continue;
     double step = q->rate / OUT_RATE; float g = q->vol * (1.0f / 32768);
     for (int i = 0; i < GRAIN; i++) {
       for (;;) {
@@ -432,7 +445,8 @@ static void mix_grain(void) {
       RSrc rs = { (const int16_t *)(uintptr_t)q->cur->data, q->ch, (int32_t)q->curn, 0, 1, q->ntail ? q->tail : NULL, q->ntail, NULL, 0, 0 };
       if (q->np) { AQBuf *nb = q->pend[0]; rs.next = (const int16_t *)(uintptr_t)nb->data; rs.nnext = nb->size / (q->ch * 2); rs.nch = q->ch; }
       float l, r; rsample(&rs, q->pos, &l, &r);
-      mixL[i] += l * g; mixR[i] += r * g; q->pos += step;
+      if (g_aqfade < ftarget) { g_aqfade += fstep; if (g_aqfade > ftarget) g_aqfade = ftarget; } else if (g_aqfade > ftarget) { g_aqfade -= fstep; if (g_aqfade < ftarget) g_aqfade = ftarget; }
+      mixL[i] += l * g * g_aqfade; mixR[i] += r * g * g_aqfade; q->pos += step;
     }
   }
   UNLOCK(g_mx_w);

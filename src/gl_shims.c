@@ -9,6 +9,7 @@
 #include <vitaGL.h>
 #include "gl_shims.h"
 #include "log.h"
+#include "prof.h"
 
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
 #define SCR_W 960
@@ -55,7 +56,7 @@ static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h,
   }
   size_t m0[5] = {0}, m1[5] = {0};
   if (tex_n <= 40) for (int k = 0; k < 5; k++) m0[k] = vglMemFree((vglMemType)k);
-  glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px);
+  { PROF_BEGIN; glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px); PROF_END(P_TEX); }
   if (tex_n <= 40) {
     for (int k = 0; k < 5; k++) m1[k] = vglMemFree((vglMemType)k);
     log_printf("[vmem] id=%u livre antes/depois KB: vram %u/%u ram %u/%u phy %u/%u budget %u/%u ext %u/%u", cur_tex,
@@ -267,7 +268,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
-  glDrawElements(m, n, t, i);
+  { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }

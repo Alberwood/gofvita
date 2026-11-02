@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include "objc_rt.h"
 #include "log.h"
+#include "prof.h"
 
 #define APP_ROOT  "ux0:data/gof/app"
 #define SAVE_ROOT "ux0:data/gof/save"
@@ -174,7 +175,7 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
       /* aloca so o que existe no arquivo (o jogo pede blocos de 4 MB mesmo para arquivos pequenos) */
       long cur = ftell(o->fp); fseek(o->fp, 0, SEEK_END); long endp = ftell(o->fp); fseek(o->fp, cur, SEEK_SET);
       uint32_t rem = endp > cur ? (uint32_t)(endp - cur) : 0, n = a2 < rem ? a2 : rem;
-      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); d->dlen = fread(d->data, 1, n, o->fp);
+      Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); { PROF_BEGIN; d->dlen = fread(d->data, 1, n, o->fp); PROF_END(P_READ); }
       /* autorelease aproximado: guarda os ultimos 6 e libera o mais antigo */
       static Obj *ring[6]; static int rp;
       if (ring[rp]) { free(ring[rp]->data); free(ring[rp]); }

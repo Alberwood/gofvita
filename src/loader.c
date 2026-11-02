@@ -10,6 +10,23 @@ void log_mem(const char *);
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
 static volatile int g_frame = -1; static unsigned g_draws_prev;
+#include "prof.h"
+volatile uint32_t g_prof_us[P_N];
+static volatile uint32_t g_fstart_us;
+#define NSAMP 24
+static struct { const char *n; uint32_t c, chg; } g_samp[NSAMP];
+/* amostrador: durante quadros longos registra a ultima funcao do jogo->loader chamada (onde o tempo esta sendo gasto) */
+static int prof_thread(SceSize a, void *b) {
+  uint32_t lastc = 0;
+  for (;;) {
+    sceKernelDelayThread(4000);
+    uint32_t st = g_fstart_us; if (!st || (uint32_t)(sceKernelGetProcessTimeLow() - st) < 300000u) { lastc = g_shim_count; continue; }
+    const char *n = g_last_shim ? (const char *)g_last_shim : "?"; uint32_t c = g_shim_count; int chg = c != lastc; lastc = c;
+    int k; for (k = 0; k < NSAMP && g_samp[k].n; k++) if (g_samp[k].n == n) break;
+    if (k < NSAMP) { g_samp[k].n = n; g_samp[k].c++; g_samp[k].chg += chg; }
+  }
+  return 0;
+}
 static int wd_thread(SceSize a, void *b) {
   int last = -2, n = 0; uint32_t lc = 0;
   for (;;) {
@@ -241,6 +258,7 @@ int loader_run(const char *ipa_path) {
     uint32_t last = 0, vclock = 1000; /* OnUpdate recebe tempo ABSOLUTO em ms (acumula a diferenca) */
     { SceUID t = sceKernelCreateThread("wd", wd_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
     audio_init();
+    { SceUID t = sceKernelCreateThread("prof", prof_thread, 0x10000100, 0x4000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
     SceCtrlData pad; memset(&pad, 0, sizeof pad);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
     for (int fr = 0; fr < 216000; fr++) {
@@ -250,13 +268,13 @@ int loader_run(const char *ipa_path) {
       last = now; vclock += dt;
       if (fr < 3) log_mem("antes do quadro");
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d dt=%u t=%u", fr, dt, now);
-      g_frame = fr;
+      g_frame = fr; g_fstart_us = sceKernelGetProcessTimeLow(); memset((void *)g_prof_us, 0, sizeof g_prof_us);
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
       input_post_update(am);
-      audio_pump();
+      { PROF_BEGIN; audio_pump(); PROF_END(P_PUMP); }
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
       if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       input_draw_cursor();
@@ -266,7 +284,13 @@ int loader_run(const char *ipa_path) {
         { struct mallinfo mi = mallinfo(); log_printf("[hb] fr=%d desenhos=%u usado=%d vram=%uKB", fr, g_draws - g_draws_prev, mi.uordblks, (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 10)); g_draws_prev = g_draws; }
         if (g_after_touch % 20 == 0) gl_film_add();
       }
-      vglSwapBuffers(GL_FALSE);
+      { PROF_BEGIN; vglSwapBuffers(GL_FALSE); PROF_END(P_SWAP); }
+      { uint32_t tot = sceKernelGetProcessTimeLow() - g_fstart_us; g_fstart_us = 0;
+        if (tot > 800000u) {
+          char tb[300]; tb[0] = 0; for (int k = 0; k < NSAMP && g_samp[k].n; k++) if (g_samp[k].c >= 3) { char e[60]; snprintf(e, sizeof e, " %s=%u(%u)", g_samp[k].n, g_samp[k].c, g_samp[k].chg); if (strlen(tb) + strlen(e) < sizeof tb) strcat(tb, e); }
+          log_printf("[prof] quadro %d: total=%ums tex=%u leitura=%u zerar=%u desenho=%u swap=%u audio=%u | amostras(4ms):%s", fr, tot / 1000, g_prof_us[P_TEX] / 1000, g_prof_us[P_READ] / 1000, g_prof_us[P_ZERO] / 1000, g_prof_us[P_DRAW] / 1000, g_prof_us[P_SWAP] / 1000, g_prof_us[P_PUMP] / 1000, tb);
+        }
+        memset(g_samp, 0, sizeof g_samp); }
       if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
     }
     log_printf("== laco de quadros terminou ==");
