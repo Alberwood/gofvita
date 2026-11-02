@@ -334,8 +334,9 @@ static uint32_t s_AudioQueueDispose(uint32_t h, uint32_t imm) {
 }
 static uint32_t s_AudioQueueSetParameter(uint32_t h, uint32_t p, uint32_t fb) { AQ *q = aqp(h); if (q && p == 1) q->vol = fbits(fb); return 0; }
 
+static void dump_write(void);
 void audio_pump(void) {
-  static unsigned np;
+  static unsigned np; dump_write();
   if (++np % 600 == 0) {
     int ns = 0; char nm[200]; nm[0] = 0;
     LOCK(g_mx_w);
@@ -436,14 +437,28 @@ static void mix_grain(void) {
   }
   UNLOCK(g_mx_w);
 }
+/* gravacao opcional da mixagem (ux0:data/gof/dumpaudio.txt) para diagnostico */
+static int16_t *g_dump; static size_t g_dumpn, g_dumpmax; static volatile int g_dump_ready, g_dump_done;
+static void dump_write(void) {
+  if (!g_dump_ready || g_dump_done) return;
+  g_dump_done = 1;
+  FILE *f = fopen("ux0:data/gof/mix.wav", "wb"); if (!f) return;
+  uint32_t db = (uint32_t)(g_dumpn * 4), sr = OUT_RATE, br = OUT_RATE * 4, ck = 36 + db; uint16_t pcm = 1, ch = 2, ba = 4, bits = 16; uint32_t fl = 16;
+  fwrite("RIFF", 1, 4, f); fwrite(&ck, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fl, 4, 1, f); fwrite(&pcm, 2, 1, f); fwrite(&ch, 2, 1, f);
+  fwrite(&sr, 4, 1, f); fwrite(&br, 4, 1, f); fwrite(&ba, 2, 1, f); fwrite(&bits, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&db, 4, 1, f);
+  fwrite(g_dump, 4, g_dumpn, f); fclose(f);
+  log_printf("[audio] mixagem gravada em ux0:data/gof/mix.wav (%u amostras)", (unsigned)g_dumpn);
+}
 static int mix_thread(SceSize a, void *b) {
   int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, GRAIN, OUT_RATE, SCE_AUDIO_OUT_MODE_STEREO);
   log_printf("[audio] porta de saida = %d", port);
   if (port < 0) return 0;
-  static int16_t out[GRAIN * 2];
+  static int16_t outb[3][GRAIN * 2];      /* varios buffers: o hardware pode ainda estar lendo o anterior */
+  int ob = 0;
   unsigned tprev = sceKernelGetProcessTimeLow();
   for (;;) {
     mix_grain();
+    int16_t *out = outb[ob]; ob = (ob + 1) % 3;
     for (int i = 0; i < GRAIN; i++) {
       float l = mixL[i], r = mixR[i];
       if (fabsf(l) > 1.f || fabsf(r) > 1.f) g_clip++;
@@ -451,6 +466,10 @@ static int mix_thread(SceSize a, void *b) {
       if (fabsf(r) > 0.75f) r = copysignf(0.75f + 0.25f * tanhf((fabsf(r) - 0.75f) * 4.f), r);
       l *= 32768.f; r *= 32768.f;
       out[2*i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l); out[2*i+1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r);
+    }
+    if (g_dump && g_dumpn < g_dumpmax) {
+      int any = 0; if (g_dumpn == 0) { for (int i = 0; i < GRAIN * 2; i += 8) if (out[i]) { any = 1; break; } }
+      if (g_dumpn > 0 || any) { memcpy(g_dump + g_dumpn * 2, out, GRAIN * 4); g_dumpn += GRAIN; if (g_dumpn >= g_dumpmax) g_dump_ready = 1; }
     }
     sceAudioOutOutput(port, out);
     { unsigned tn = sceKernelGetProcessTimeLow(), gap = tn - tprev; tprev = tn; g_grains++; if (gap > g_gapmax) g_gapmax = gap; if (gap > (unsigned)(GRAIN * 1000000LL / OUT_RATE) + 8000) g_late++; }
@@ -465,6 +484,7 @@ void audio_init(void) {
   sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);
   sceKernelCreateLwMutex(&g_fx_w, "aud_fx", 0, 0, NULL);
   if (g_off) return;
+  { FILE *df = fopen("ux0:data/gof/dumpaudio.txt", "rb"); if (df) { fclose(df); g_dumpmax = (size_t)OUT_RATE * 15; g_dump = (int16_t *)malloc(g_dumpmax * 4 + GRAIN * 4); log_printf("[audio] gravando a mixagem (15 s) em mix.wav: %s", g_dump ? "ok" : "sem memoria"); } }
   static const int prios[] = { 0x10000100, 0x10000110, 0x10000140, 0 };
   SceUID t = -1; int r1 = -1, pr_used = 0;
   for (int i = 0; prios[i]; i++) { t = sceKernelCreateThread("aud_mix", mix_thread, prios[i], 0x10000, 0, 0, NULL); if (t >= 0) { r1 = sceKernelStartThread(t, 0, NULL); pr_used = prios[i]; break; } }
