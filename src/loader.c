@@ -3,6 +3,7 @@
 #include <sys/time.h>
 #include "input.h"
 #include "audio.h"
+#include "splash.h"
 void log_mem(const char *);
 #include <stdint.h>
 #include "log.h"
@@ -285,6 +286,7 @@ int loader_run(const char *ipa_path) {
         if (g_after_touch % 20 == 0) gl_film_add();
       }
       { PROF_BEGIN; vglSwapBuffers(GL_FALSE); PROF_END(P_SWAP); }
+      if (fr == 1) splash_hide();
       { uint32_t tot = sceKernelGetProcessTimeLow() - g_fstart_us; g_fstart_us = 0;
         if (tot > 800000u) {
           char tb[300]; tb[0] = 0; for (int k = 0; k < NSAMP && g_samp[k].n; k++) if (g_samp[k].c >= 3) { char e[60]; snprintf(e, sizeof e, " %s=%u(%u)", g_samp[k].n, g_samp[k].c, g_samp[k].chg); if (strlen(tb) + strlen(e) < sizeof tb) strcat(tb, e); }

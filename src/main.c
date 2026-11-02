@@ -17,6 +17,7 @@ void log_mem(const char *);
 #include <psp2/io/fcntl.h>
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
 #include "audio.h"
+#include "splash.h"
 static void on_fault(KuKernelExceptionContext *c) {
   static const char *tn[] = { "DATA ABORT", "PREFETCH ABORT", "UNDEFINED" };
   log_printf("!!! CRASH: %s  pc=%08x (orig %08x)  lr=%08x (orig %08x)  sp=%08x  FAR=%08x FSR=%08x",
@@ -44,6 +45,8 @@ unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
 int main(void) {
+  power_boost();
+  splash_show();
   log_open("ux0:data/gof/log.txt");
   log_printf("GoF Vita fase 0 (build " __DATE__ " " __TIME__ ")");
 
