@@ -1,5 +1,11 @@
 name: build-vpk
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:   # so roda quando voce clicar em "Run workflow" (aba Actions)
+  push:
+    tags: ['build*'] # ou ao criar uma tag que comece com "build"
+concurrency:
+  group: build-vpk
+  cancel-in-progress: true  # uma build nova cancela a anterior
 jobs:
   build:
     runs-on: ubuntu-latest
