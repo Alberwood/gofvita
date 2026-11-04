@@ -37,7 +37,16 @@ static const int btn_pos[VT_N][2] = {
 static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;
 static int cross_down, prev_btn;
-static int tlog;
+static int tlog, flog;
+/* diagnostico do rodape (botoes Voltar etc.): le o Layout do jogo (global em 0x16b0e0 -> ponteiro -> ponteiro) e mostra o retangulo */
+static void footer_dump(int gx, int gy) {
+  if (flog >= 120) return;
+  uint32_t a = 0x16b0e0u + 0x8FFFF000u; if (a < 0x90000000u || a > 0x90300000u) return;
+  uint32_t p1 = *(volatile uint32_t *)(uintptr_t)a; if (p1 < 0x81000000u || p1 > 0xa0000000u) return;
+  uint32_t p2 = *(volatile uint32_t *)(uintptr_t)p1; if (p2 < 0x81000000u || p2 > 0xa0000000u) return;
+  volatile int32_t *L = (volatile int32_t *)(uintptr_t)p2; flog++;
+  log_printf("[rodape] toque=(%d,%d) topo=%d altura=%d larg=%d x0=%d x1=%d xc=%d estado=%d", gx, gy, L[0x7c / 4], L[0x6c / 4], L[0x68 / 4], L[0x70 / 4], L[0x74 / 4], L[0x78 / 4], L[0x64 / 4]);
+}
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
 static const int zsign = 1; static int swap_mode = 1, g_inv, g_touch;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
@@ -186,6 +195,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
       if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
+        if (gy >= 270) footer_dump(gx, gy);
         if (tlog++ < 400) log_printf("[in] toque inicio q=%d id=%d jogo=(%d,%d) voo=%d", g_frame, id, gx, gy, flight); }
       else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; act[k].moves++; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
     }
