@@ -10,6 +10,7 @@
 #include "objc_rt.h"
 #include "log.h"
 #include "prof.h"
+#include "config.h"
 
 #define APP_ROOT  "ux0:data/gof/app"
 #define SAVE_ROOT "ux0:data/gof/save"
@@ -92,7 +93,7 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     if (IS("defaultManager")) { static Obj *m; if (!m) m = mk(cls_internal(C_MANAGER)); return (uint32_t)(uintptr_t)m; }
     if (IS("mainBundle"))     { static Obj *b; if (!b) b = mk(cls_internal(C_BUNDLE)); return (uint32_t)(uintptr_t)b; }
     if (IS("fileHandleForReadingAtPath:") || IS("fileHandleForWritingAtPath:")) {
-      char *p = expand(S(a2)); FILE *f = fopen(p, IS("fileHandleForReadingAtPath:") ? "rb" : "r+b");
+      char *p = expand(S(a2)); p = (char *)config_lang_path(p); FILE *f = fopen(p, IS("fileHandleForReadingAtPath:") ? "rb" : "r+b");
       { static int fo; if (fo++ < 400) log_printf("[fs] %s %s -> %s", sel, p, f ? "ok" : "FALHOU"); }
       if (!f) { log_printf("[fs] abrir falhou: %s", p); return 0; }
       Obj *h = mk(cls_internal(C_HANDLE)); h->fp = f; return (uint32_t)(uintptr_t)h;

@@ -1,0 +1,79 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <psp2/appmgr.h>
+#include <psp2/io/stat.h>
+#include "config.h"
+#include "log.h"
+
+#define CFG_FILE "ux0:data/gof/config.txt"
+#define LANG_DIR "ux0:data/gof/lang"
+gof_cfg_t g_cfg = { "en", 0 };
+
+static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
+
+static void copy_file(const char *src, const char *dst) {
+  FILE *a = fopen(src, "rb"); if (!a) return;
+  FILE *b = fopen(dst, "wb"); if (!b) { fclose(a); return; }
+  char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, n, b);
+  fclose(a); fclose(b);
+}
+
+/* procura "chave=valor" (valor termina em & espaco ; ou fim) */
+static int find_kv(const char *s, const char *key, char *out, size_t cap) {
+  size_t kl = strlen(key);
+  for (const char *p = s; (p = strstr(p, key)); p++) {
+    if (p[kl] != '=' || (p != s && p[-1] != '&' && p[-1] != '=' && p[-1] != '?' && p[-1] != ' ' && p[-1] != '\n' && p[-1] != ';')) continue;
+    p += kl + 1; size_t i = 0;
+    while (*p && !strchr("&; \r\n", *p) && i + 1 < cap) out[i++] = *p++;
+    out[i] = 0; return i > 0;
+  }
+  return 0;
+}
+
+static void apply(const char *s, int *changed) {
+  char v[32];
+  if (find_kv(s, "lang", v, sizeof v)) {
+    for (char *c = v; *c; c++) if (*c >= 'A' && *c <= 'Z') *c += 32;
+    int ok = 1; for (char *c = v; *c; c++) if (!((*c >= 'a' && *c <= 'z') || *c == '-' || *c == '_')) ok = 0;
+    if (ok && strlen(v) < sizeof g_cfg.lang && strcmp(v, g_cfg.lang)) { strcpy(g_cfg.lang, v); *changed = 1; }
+  }
+  if (find_kv(s, "ctrl", v, sizeof v)) {
+    int c = (!strncmp(v, "phys", 4) || !strcmp(v, "1") || !strncmp(v, "fis", 3)) ? 1 : 0;
+    if (c != g_cfg.ctrl) { g_cfg.ctrl = c; *changed = 1; }
+  }
+}
+
+static void save(void) {
+  FILE *f = fopen(CFG_FILE, "wb"); if (!f) return;
+  fprintf(f, "lang=%s\nctrl=%s\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch"); fclose(f);
+}
+
+void config_init(void) {
+  sceIoMkdir(LANG_DIR, 0777);
+  /* idiomas originais do jogo ficam na pasta de idiomas (gb.lang = ingles); o usuario pode adicionar outros .lang */
+  static const struct { const char *src, *name; } orig[] = { {"gb", "en"}, {"de", "de"}, {"es", "es"}, {"fr", "fr"}, {"it", "it"} };
+  for (int i = 0; i < 5; i++) {
+    char s[96], d[96]; snprintf(s, sizeof s, "ux0:data/gof/app/%s.lang", orig[i].src); snprintf(d, sizeof d, LANG_DIR "/%s.lang", orig[i].name);
+    if (!exists(d)) copy_file(s, d);
+  }
+  FILE *f = fopen(CFG_FILE, "rb");
+  if (f) { char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); int ch = 0; apply(buf, &ch); }
+  char param[1100]; memset(param, 0, sizeof param);
+  int r = sceAppMgrGetAppParam(param);
+  log_printf("[cfg] parametro de lancamento (ret=%d): '%s'", r, param);
+  int changed = 0; apply(param, &changed);
+  if (changed || !f) save();
+  if (!exists(CFG_FILE)) save();
+  char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
+  log_printf("[cfg] idioma=%s (%s) controles=%s", g_cfg.lang, exists(p) ? "arquivo ok" : "arquivo NAO encontrado, usando ingles", g_cfg.ctrl ? "fisico" : "touch");
+}
+
+const char *config_lang_path(const char *orig) {
+  size_t L = strlen(orig);
+  if (L < 8 || strcmp(orig + L - 8, "/gb.lang")) return orig;
+  static char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
+  if (exists(p)) { log_printf("[cfg] %s -> %s", orig, p); return p; }
+  return orig;
+}

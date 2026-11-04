@@ -18,6 +18,7 @@ void log_mem(const char *);
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
 #include "audio.h"
 #include "splash.h"
+#include "config.h"
 static void on_fault(KuKernelExceptionContext *c) {
   static const char *tn[] = { "DATA ABORT", "PREFETCH ABORT", "UNDEFINED" };
   log_printf("!!! CRASH: %s  pc=%08x (orig %08x)  lr=%08x (orig %08x)  sp=%08x  FAR=%08x FSR=%08x",
@@ -68,6 +69,7 @@ int main(void) {
       if (ipa_extract(IPA_PATH, "ux0:data/gof/app") == 0) { FILE *d = fopen("ux0:data/gof/app/.done", "wb"); if (d) fclose(d); }
     }
   }
+  config_init();
   log_mem("antes do vitaGL");
   log_printf("== vitaGL ==");
   vglInitExtended(0, 960, 544, 0x1000000, SCE_GXM_MULTISAMPLE_NONE);
