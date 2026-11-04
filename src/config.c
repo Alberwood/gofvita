@@ -77,6 +77,6 @@ const char *config_lang_path(const char *orig) {
   size_t L = strlen(orig);
   if (L < 8 || strcmp(orig + L - 8, "/gb.lang")) return orig;
   static char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
-  if (exists(p)) { log_printf("[cfg] %s -> %s", orig, p); return p; }
+  static int logged; if (exists(p)) { if (!logged) { logged = 1; log_printf("[cfg] %s -> %s", orig, p); } return p; }
   return orig;
 }

@@ -49,6 +49,7 @@ static int kind(uint32_t p) { if (!valid(p)) return -1; uint32_t isa = *(uint32_
 static char *expand(const char *p) {              /* '~' -> SAVE_ROOT */
   static char b[512];
   if (p[0] == '~') snprintf(b, sizeof b, SAVE_ROOT "%s", p + 1); else snprintf(b, sizeof b, "%s", p);
+  { const char *r = config_lang_path(b); if (r != b) snprintf(b, sizeof b, "%s", r); }  /* idioma: abrir, tamanho e existencia apontam para o mesmo .lang */
   return b;
 }
 static void mkdirs(const char *path) {
@@ -75,6 +76,20 @@ static void fmt(char *out, size_t cap, const char *f, uint32_t *args, int nargs)
   out[o] = 0;
 }
 
+/* NSString guarda UTF-8; length/getCharacters trabalham em unidades UTF-16 (o jogo converte seus textos .lang por aqui) */
+static uint32_t u8_to_u16(const char *s, uint32_t n, uint16_t *out) {
+  uint32_t o = 0;
+  for (uint32_t i = 0; i < n;) {
+    uint32_t c = (uint8_t)s[i], k = 1;
+    if (c >= 0xF0 && i + 3 < n) { c = ((c & 7) << 18) | (((uint8_t)s[i+1] & 63) << 12) | (((uint8_t)s[i+2] & 63) << 6) | ((uint8_t)s[i+3] & 63); k = 4; }
+    else if (c >= 0xE0 && i + 2 < n) { c = ((c & 15) << 12) | (((uint8_t)s[i+1] & 63) << 6) | ((uint8_t)s[i+2] & 63); k = 3; }
+    else if (c >= 0xC0 && i + 1 < n) { c = ((c & 31) << 6) | ((uint8_t)s[i+1] & 63); k = 2; }
+    i += k;
+    if (c >= 0x10000) { c -= 0x10000; if (out) { out[o] = 0xD800 + (c >> 10); out[o + 1] = 0xDC00 + (c & 1023); } o += 2; }
+    else { if (out) out[o] = (uint16_t)c; o++; }
+  }
+  return o;
+}
 #define IS(x) (!strcmp(sel, x))
 static char seen[64][40]; static int nseen;
 
@@ -113,8 +128,16 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     }
     if (IS("initWithCharacters:length:")) {
       uint16_t *u = (uint16_t *)(uintptr_t)a2; char *b = malloc(a3 + 1);
-      for (uint32_t i = 0; i < a3; i++) b[i] = u[i] < 128 ? (char)u[i] : '?';
-      b[a3] = 0; o->s = b; o->len = a3; return self;
+      free(b); b = malloc(a3 * 3 + 1); uint32_t bl = 0;
+      for (uint32_t i = 0; i < a3; i++) {
+        uint32_t c = u[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < a3 && u[i + 1] >= 0xDC00 && u[i + 1] < 0xE000) { c = 0x10000 + ((c - 0xD800) << 10) + (u[i + 1] - 0xDC00); i++; }
+        if (c < 0x80) b[bl++] = (char)c;
+        else if (c < 0x800) { b[bl++] = (char)(0xC0 | (c >> 6)); b[bl++] = (char)(0x80 | (c & 63)); }
+        else if (c < 0x10000) { b[bl++] = (char)(0xE0 | (c >> 12)); b[bl++] = (char)(0x80 | ((c >> 6) & 63)); b[bl++] = (char)(0x80 | (c & 63)); }
+        else { b = realloc(b, a3 * 4 + 1); b[bl++] = (char)(0xF0 | (c >> 18)); b[bl++] = (char)(0x80 | ((c >> 12) & 63)); b[bl++] = (char)(0x80 | ((c >> 6) & 63)); b[bl++] = (char)(0x80 | (c & 63)); }
+      }
+      b[bl] = 0; o->s = b; o->len = bl; return self;
     }
     if (IS("initWithUTF8String:")) { const char *c = (const char *)(uintptr_t)a2; o->s = strdup(c); o->len = strlen(c); return self; }
     if (IS("stringByExpandingTildeInPath")) { char *e = expand(o->s); return (uint32_t)(uintptr_t)mkstr(e, strlen(e)); }
@@ -122,12 +145,14 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
       const char *b = S(a2); int n = o->len + strlen(b); char *t = malloc(n + 1);
       memcpy(t, o->s, o->len); strcpy(t + o->len, b); Obj *r = mkstr(t, n); free(t); return (uint32_t)(uintptr_t)r;
     }
-    if (IS("length")) return o->len;
+    if (IS("length")) return u8_to_u16(o->s, o->len, NULL);
     if (strstr(sel, "getCharacters:")) {
-      uint16_t *dst = (uint16_t *)(uintptr_t)a2; uint32_t loc = 0, len = o->len;
+      uint16_t *dst = (uint16_t *)(uintptr_t)a2; uint32_t nu = u8_to_u16(o->s, o->len, NULL);
+      uint16_t *tmp = malloc((nu + 1) * 2); u8_to_u16(o->s, o->len, tmp);
+      uint32_t loc = 0, len = nu;
       if (strstr(sel, "range")) { loc = a3; len = a4; }
-      for (uint32_t i = 0; i < len && loc + i < (uint32_t)o->len; i++) dst[i] = (uint8_t)o->s[loc + i];
-      return 0;
+      for (uint32_t i = 0; i < len && loc + i < nu; i++) dst[i] = tmp[loc + i];
+      free(tmp); return 0;
     }
     goto unknown;
   }
