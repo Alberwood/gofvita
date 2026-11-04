@@ -47,7 +47,8 @@ static struct { int id, x, y; unsigned t0; int moves; } act[8]; static int nact;
 
 static void to_game(int tx, int ty, int *gx, int *gy) {
   float px = tx * 960.0f / 1920.0f, py = ty * 544.0f / 1088.0f;
-  float x = (px - PX_OFF) * GW / PX_W, y = py * GH / 544.0f;
+  float x = gl_is_stretched() ? px * GW / 960.0f : (px - PX_OFF) * GW / PX_W, y = py * GH / 544.0f;
+  if (y > 308) y = 308;   /* a borda inferior do toque nao acerta os botoes do canto (Voltar); aproxima da area util */
   if (x < 0) x = 0; if (x > GW - 1) x = GW - 1; if (y < 0) y = 0; if (y > GH - 1) y = GH - 1;
   *gx = (int)x; *gy = (int)y;
 }

@@ -6,6 +6,7 @@
 #include <psp2/io/stat.h>
 #include "config.h"
 #include "log.h"
+#include "gl_shims.h"
 
 #define CFG_FILE "ux0:data/gof/config.txt"
 #define LANG_DIR "ux0:data/gof/lang"
@@ -40,6 +41,7 @@ static void apply(const char *s, int *changed) {
     int ok = 1; for (char *c = v; *c; c++) if (!((*c >= 'a' && *c <= 'z') || *c == '-' || *c == '_')) ok = 0;
     if (ok && strlen(v) < sizeof g_cfg.lang && strcmp(v, g_cfg.lang)) { strcpy(g_cfg.lang, v); *changed = 1; }
   }
+  if (find_kv(s, "full", v, sizeof v)) g_full_enable = (v[0] != '0');
   if (find_kv(s, "ctrl", v, sizeof v)) {
     int c = (!strncmp(v, "phys", 4) || !strcmp(v, "1") || !strncmp(v, "fis", 3)) ? 1 : 0;
     if (c != g_cfg.ctrl) { g_cfg.ctrl = c; *changed = 1; }
@@ -48,7 +50,7 @@ static void apply(const char *s, int *changed) {
 
 void config_save(void) {
   FILE *f = fopen(CFG_FILE, "wb"); if (!f) return;
-  fprintf(f, "lang=%s\nctrl=%s\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch"); fclose(f);
+  fprintf(f, "lang=%s\nctrl=%s\nfull=%d\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch", g_full_enable); fclose(f);
 }
 
 void config_init(void) {

@@ -20,6 +20,12 @@ static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
 #define SC_NUM 17
 #define SC_DEN 10
 #define OFF_X ((SCR_W - GAME_W * SC_NUM / SC_DEN) / 2)
+/* telas 2D (introducao, carregamento): esticadas para a largura toda (480 -> 960); o jogo 3D mantem a proporcao */
+static int g_stretch, f_3d, f_draws;
+int g_full_enable = 1;
+int gl_is_stretched(void) { return g_stretch; }
+#define VX(x) (g_stretch ? (x) * 2 : OFF_X + (x) * SC_NUM / SC_DEN)
+#define VW(w) (g_stretch ? (w) * 2 : (w) * SC_NUM / SC_DEN)
 
 /* diagnostico: erros GL e parametros das primeiras texturas */
 static int gerr_n, tex_n, gen_n, tpar_n;
@@ -85,7 +91,7 @@ static void s_glLoadMatrixx(const GLfixed *m) { if (mtr) log_printf("[m] LoadMat
 static void restore_game_state(void);
 static GLint g_vp[4] = {0, 0, GAME_W, GAME_H};
 void gl_draw_cursor(float gx, float gy) {
-  float sx = OFF_X + gx * SC_NUM / SC_DEN, sy = gy * SC_NUM / SC_DEN;
+  float sx = g_stretch ? gx * 2 : OFF_X + gx * SC_NUM / SC_DEN, sy = gy * SC_NUM / SC_DEN;
   GLfloat v[8 * 2] = { sx - 7, sy - 1, sx + 7, sy - 1, sx + 7, sy + 1, sx - 7, sy + 1,
                        sx - 1, sy - 7, sx + 1, sy - 7, sx + 1, sy + 7, sx - 1, sy + 7 };
   glViewport(0, 0, SCR_W, SCR_H);
@@ -122,6 +128,11 @@ static void dq_flush(int force) {
 }
 void gl_begin_frame(void) {
   cur_frame_n++; dq_flush(0);
+  if (f_draws > 0) {
+    int want = g_full_enable && !f_3d;
+    if (want != g_stretch) { g_stretch = want; log_printf("[tela] q=%d %s", cur_frame_n, want ? "2D: esticada na largura" : "3D: proporcao original"); }
+  }
+  f_draws = 0; f_3d = 0;
   glViewport(0, 0, SCR_W, SCR_H);
   glClearColor(0.f, 0.f, 0.f, 1.f);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -130,7 +141,7 @@ void gl_begin_frame(void) {
 }
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
   g_vp[0]=x; g_vp[1]=y; g_vp[2]=w; g_vp[3]=h;
-  glViewport(OFF_X + x * SC_NUM / SC_DEN, y * SC_NUM / SC_DEN, w * SC_NUM / SC_DEN, h * SC_NUM / SC_DEN);
+  glViewport(VX(x), y * SC_NUM / SC_DEN, VW(w), h * SC_NUM / SC_DEN);
 }
 /* FBO "OES": o jogo so os usa dentro do AppView (ObjC), que nao executamos; basta responder "completo". */
 static void s_genobj(GLsizei n, GLuint *p) { for (GLsizei i = 0; i < n; i++) p[i] = 1 + i; }
@@ -251,7 +262,7 @@ static int addr_ok(uintptr_t a) { return (a >= 0x81000000u && a < 0x8f000000u) |
 void gl_last_draw_dump(void) {
   log_printf("[gl] ultimo desenho: mode=%x n=%d type=%x idx=%p maxidx=%u skip=%d  vert=%p(sz=%d t=%x st=%d) nrm=%p tex=%p col=%p", ld.m, ld.n, ld.t, ld.i, ld.maxidx, ld.skipped, ld.vp, ld.vsz, ld.vty, ld.vst, ld.np, ld.tp, ld.cp);
 }
-static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
+static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++;
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
   if (n > 0 && i && (t == 0x1403 || t == 0x1401)) {          /* guarda: indices/ponteiros invalidos derrubavam o jogo dentro do vitaGL */
@@ -273,7 +284,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) {
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
