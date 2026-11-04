@@ -70,6 +70,7 @@ int main(void) {
     }
   }
   config_init();
+  if (g_cfg_mode) config_ui_run();
   log_mem("antes do vitaGL");
   log_printf("== vitaGL ==");
   vglInitExtended(0, 960, 544, 0x1000000, SCE_GXM_MULTISAMPLE_NONE);

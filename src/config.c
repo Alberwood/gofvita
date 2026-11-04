@@ -10,6 +10,7 @@
 #define CFG_FILE "ux0:data/gof/config.txt"
 #define LANG_DIR "ux0:data/gof/lang"
 gof_cfg_t g_cfg = { "en", 0 };
+int g_cfg_mode;
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 
@@ -45,7 +46,7 @@ static void apply(const char *s, int *changed) {
   }
 }
 
-static void save(void) {
+void config_save(void) {
   FILE *f = fopen(CFG_FILE, "wb"); if (!f) return;
   fprintf(f, "lang=%s\nctrl=%s\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch"); fclose(f);
 }
@@ -58,14 +59,16 @@ void config_init(void) {
     char s[96], d[96]; snprintf(s, sizeof s, "ux0:data/gof/app/%s.lang", orig[i].src); snprintf(d, sizeof d, LANG_DIR "/%s.lang", orig[i].name);
     if (!exists(d)) copy_file(s, d);
   }
+  { char d[96]; snprintf(d, sizeof d, LANG_DIR "/pt.lang"); if (!exists(d)) copy_file("app0:data/pt.lang", d); }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
   FILE *f = fopen(CFG_FILE, "rb");
   if (f) { char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); int ch = 0; apply(buf, &ch); }
   char param[1100]; memset(param, 0, sizeof param);
   int r = sceAppMgrGetAppParam(param);
   log_printf("[cfg] parametro de lancamento (ret=%d): '%s'", r, param);
   int changed = 0; apply(param, &changed);
-  if (changed || !f) save();
-  if (!exists(CFG_FILE)) save();
+  if (changed || !f) config_save();
+  if (!exists(CFG_FILE)) config_save();
+  g_cfg_mode = strstr(param, "-config") != NULL;
   char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
   log_printf("[cfg] idioma=%s (%s) controles=%s", g_cfg.lang, exists(p) ? "arquivo ok" : "arquivo NAO encontrado, usando ingles", g_cfg.ctrl ? "fisico" : "touch");
 }
