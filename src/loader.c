@@ -10,7 +10,7 @@ void log_mem(const char *);
 #include "gl_shims.h"
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
-static volatile int g_frame = -1; static unsigned g_draws_prev;
+volatile int g_frame = -1; static unsigned g_draws_prev;
 #include "prof.h"
 volatile uint32_t g_prof_us[P_N]; volatile uint32_t g_prof_bytes;
 static volatile uint32_t g_fstart_us;

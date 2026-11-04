@@ -17,6 +17,8 @@
 #include "gl_shims.h"
 #include "log.h"
 #include <kubridge.h>
+#include <psp2/kernel/processmgr.h>
+extern volatile int g_frame;
 
 #define GW 480
 #define GH 320
@@ -41,7 +43,7 @@ static int start_entered;     /* Start que entrou no voo nao pausa */
 static const int zsign = 1; static int swap_mode = 1, g_inv, g_touch;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
 static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static int g_inv_prev = -1, g_touch_prev = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
-static struct { int id, x, y; } act[8]; static int nact;
+static struct { int id, x, y; unsigned t0; int moves; } act[8]; static int nact;
 
 static void to_game(int tx, int ty, int *gx, int *gy) {
   float px = tx * 960.0f / 1920.0f, py = ty * 544.0f / 1088.0f;
@@ -182,13 +184,14 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
-      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
-        if (tlog++ < 10) log_printf("[in] toque %d jogo=(%d,%d)", id, gx, gy); }
-      else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
+      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
+        if (tlog++ < 400) log_printf("[in] toque inicio q=%d id=%d jogo=(%d,%d) voo=%d", g_frame, id, gx, gy, flight); }
+      else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; act[k].moves++; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
     }
     for (int k = nact - 1; k >= 0; k--) {
       int f = 0; for (int j = 0; j < nseen; j++) if (seen[j] == act[k].id) f = 1;
-      if (!f) { gcall((uint32_t)(uintptr_t)end, am, act[k].x, act[k].y, 200 + act[k].id); act[k] = act[nact - 1]; nact--; }
+      if (!f) { gcall((uint32_t)(uintptr_t)end, am, act[k].x, act[k].y, 200 + act[k].id);
+        if (tlog < 800) { tlog++; log_printf("[in] toque fim q=%d id=%d jogo=(%d,%d) dur=%ums moves=%d", g_frame, act[k].id, act[k].x, act[k].y, (sceKernelGetProcessTimeLow() - act[k].t0) / 1000, act[k].moves); } act[k] = act[nact - 1]; nact--; }
     }
   }
   return 0;
