@@ -14,6 +14,7 @@ volatile int g_frame = -1; static unsigned g_draws_prev;
 #include "prof.h"
 volatile uint32_t g_prof_us[P_N]; volatile uint32_t g_prof_bytes;
 static volatile uint32_t g_fstart_us;
+volatile uint32_t g_heavy_until_us;   /* quadros pesados recentes = tela de carregamento */
 #define NSAMP 24
 static struct { const char *n; uint32_t c, chg; } g_samp[NSAMP];
 /* amostrador: durante quadros longos registra a ultima funcao do jogo->loader chamada (onde o tempo esta sendo gasto) */
@@ -287,7 +288,7 @@ int loader_run(const char *ipa_path) {
       }
       { PROF_BEGIN; vglSwapBuffers(GL_FALSE); PROF_END(P_SWAP); }
       if (fr == 1) splash_hide();
-      { uint32_t tot = sceKernelGetProcessTimeLow() - g_fstart_us; g_fstart_us = 0;
+      { uint32_t tot = sceKernelGetProcessTimeLow() - g_fstart_us; g_fstart_us = 0; if (tot > 250000u) g_heavy_until_us = sceKernelGetProcessTimeLow() + 2500000u;
         if (tot > 800000u) {
           char tb[300]; tb[0] = 0; for (int k = 0; k < NSAMP && g_samp[k].n; k++) if (g_samp[k].c >= 3) { char e[60]; snprintf(e, sizeof e, " %s=%u(%u)", g_samp[k].n, g_samp[k].c, g_samp[k].chg); if (strlen(tb) + strlen(e) < sizeof tb) strcat(tb, e); }
           log_printf("[prof] quadro %d: total=%ums tex=%u leitura=%u(%uKB) zerar=%u desenho=%u swap=%u audio=%u | amostras(4ms):%s", fr, tot / 1000, g_prof_us[P_TEX] / 1000, g_prof_us[P_READ] / 1000, g_prof_bytes / 1024, g_prof_us[P_ZERO] / 1000, g_prof_us[P_DRAW] / 1000, g_prof_us[P_SWAP] / 1000, g_prof_us[P_PUMP] / 1000, tb);

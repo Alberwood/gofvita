@@ -37,7 +37,7 @@ static const int btn_pos[VT_N][2] = {
 static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;
 static int cross_down, prev_btn;
-static int tlog, flog;
+static int tlog, flog; static uint32_t g_am_cur;
 /* diagnostico do rodape (botoes Voltar etc.): le o Layout do jogo (global em 0x16b0e0 -> ponteiro -> ponteiro) e mostra o retangulo */
 static void footer_dump(int gx, int gy) {
   if (flog >= 120) return;
@@ -130,6 +130,7 @@ static void feed_accel(uint32_t am) {
 void input_post_update(uint32_t am) { (void)am; }
 
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
+  g_am_cur = am;
   if (!inited) {
     inited = 1;
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
@@ -208,4 +209,24 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   return 0;
 }
 
-void input_draw_cursor(void) { if (!flight) gl_draw_cursor(cx, cy); }
+extern volatile uint32_t g_heavy_until_us;
+/* o cursor so aparece em telas de menu, hangar e pausa: nunca no carregamento nem no voo */
+static int ui_screen(void) {
+  static int last = -1; int show = 0; const char *why = "?";
+  uint32_t now = sceKernelGetProcessTimeLow();
+  if ((int32_t)(g_heavy_until_us - now) > 0 && g_heavy_until_us) { why = "carregando"; goto out; }
+  if (!g_am_cur) goto out;
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c);
+  if (mod < 0x81000000u || mod > 0xa0000000u) { why = "sem modulo"; goto out; }
+  uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
+  if (vt < 0x81000000u || vt > 0x90300000u) { why = "sem vtable"; goto out; }
+  int isgame = 0; const uint32_t upd = 0x44f11u + 0x8FFFF000u;               /* MGame::OnUpdate */
+  for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == upd) { isgame = 1; break; }
+  if (!isgame) { show = 1; why = "menu/hangar"; goto out; }
+  if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { show = 1; why = "pausa"; goto out; }
+  why = "voo";
+out:
+  if (show != last) { last = show; log_printf("[cursor] %s (%s)", show ? "visivel" : "oculto", why); }
+  return show;
+}
+void input_draw_cursor(void) { if (!flight && ui_screen()) gl_draw_cursor(cx, cy); }
