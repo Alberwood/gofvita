@@ -1,14 +1,44 @@
 #include <stdio.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
 #include <psp2/io/stat.h>
 #include <psp2/io/fcntl.h>
+#include <psp2/io/dirent.h>
+#include <psp2/rtc.h>
 #include "log.h"
+#define LOG_DIR  "ux0:data/gof/logs"
+#define LOG_KEEP 12   /* quantos logs de cada tipo ficam guardados */
 static FILE *lf;
 volatile int g_ctrace, g_after_touch;
-void log_open(const char *path) {
-  sceIoMkdir("ux0:data/gof", 0777);
-  { char old[256]; snprintf(old, sizeof old, "%s", path); char *dot = strrchr(old, '.'); if (dot) strcpy(dot, "_anterior.txt"); sceIoRemove(old); sceIoRename(path, old); }
+
+static int cmp_name(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+
+/* apaga os logs mais antigos do mesmo prefixo (o nome tem data/hora, entao ordem alfabetica = ordem cronologica) */
+static void prune(const char *prefix) {
+  static char names[256][64]; int n = 0;
+  SceUID d = sceIoDopen(LOG_DIR); if (d < 0) return;
+  SceIoDirent e; size_t pl = strlen(prefix);
+  memset(&e, 0, sizeof e);
+  while (sceIoDread(d, &e) > 0 && n < 256) {
+    /* "<prefixo>_AAAAMMDD_HHMMSS.txt": evita confundir "log" com "log_config" */
+    if (!strncmp(e.d_name, prefix, pl) && e.d_name[pl] == '_' && e.d_name[pl + 1] >= '0' && e.d_name[pl + 1] <= '9' && strlen(e.d_name) < 63)
+      strcpy(names[n++], e.d_name);
+    memset(&e, 0, sizeof e);
+  }
+  sceIoDclose(d);
+  if (n <= LOG_KEEP) return;
+  qsort(names, n, sizeof names[0], cmp_name);
+  for (int i = 0; i < n - LOG_KEEP; i++) { char p[160]; snprintf(p, sizeof p, LOG_DIR "/%s", names[i]); sceIoRemove(p); }
+}
+
+/* prefixo: "log" (jogo) ou "log_config" (tela de configuracoes). Arquivo: ux0:data/gof/logs/<prefixo>_AAAAMMDD_HHMMSS.txt */
+void log_open(const char *prefix) {
+  char path[200]; SceDateTime t; memset(&t, 0, sizeof t);
+  sceIoMkdir("ux0:data/gof", 0777); sceIoMkdir(LOG_DIR, 0777);
+  sceRtcGetCurrentClockLocalTime(&t);
+  snprintf(path, sizeof path, LOG_DIR "/%s_%04d%02d%02d_%02d%02d%02d.txt", prefix, t.year, t.month, t.day, t.hour, t.minute, t.second);
+  prune(prefix);
   lf = fopen(path, "w");
 }
 void log_printf(const char *fmt, ...) {

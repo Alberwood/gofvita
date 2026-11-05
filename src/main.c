@@ -1,5 +1,5 @@
 /* GoF Vita - Fase 0: diagnostico. Nao roda o jogo ainda.
-   Escreve ux0:data/gof/log.txt */
+   Escreve ux0:data/gof/logs/log_AAAAMMDD_HHMMSS.txt */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +18,7 @@ void log_mem(const char *);
 #define DELTA_ ((uint32_t)(LOAD_BASE - IMG_LO))
 #include "audio.h"
 #include "splash.h"
+#include <psp2/appmgr.h>
 #include "config.h"
 static void on_fault(KuKernelExceptionContext *c) {
   static const char *tn[] = { "DATA ABORT", "PREFETCH ABORT", "UNDEFINED" };
@@ -48,7 +49,9 @@ static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
 int main(void) {
   power_boost();
   splash_show();
-  log_open("ux0:data/gof/log.txt");
+  { char prm[1100]; memset(prm, 0, sizeof prm); sceAppMgrGetAppParam(prm);
+    /* a tela de configuracoes tem log proprio: nao apaga o log da ultima partida */
+    log_open(strstr(prm, "-config") ? "log_config" : "log"); }
   log_printf("GoF Vita fase 0 (build " __DATE__ " " __TIME__ ")");
 
 

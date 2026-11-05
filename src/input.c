@@ -54,6 +54,9 @@ static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
 static struct { int id, x, y; unsigned t0; int moves; } act[8]; static int nact;
 
+/* toque mais tolerante nos botoes do rodape (Voltar etc.): o retangulo do jogo e pequeno e fica no canto da tela;
+   perto dele (ate 22 px) o toque e levado para dentro do botao. So em telas de menu/hangar. */
+static void footer_snap(int *gx, int *gy);
 static void to_game(int tx, int ty, int *gx, int *gy) {
   float px = tx * 960.0f / 1920.0f, py = ty * 544.0f / 1088.0f;
   float x = gl_is_stretched() ? px * GW / 960.0f : (px - PX_OFF) * GW / PX_W, y = py * GH / 544.0f;
@@ -129,6 +132,41 @@ static void feed_accel(uint32_t am) {
    binario e no emulador iOS), entao nada e alterado aqui. */
 void input_post_update(uint32_t am) { (void)am; }
 
+
+/* rodape (Voltar etc.): os botoes respondem so dentro do retangulo exato; aproxima toques que caem a poucos pixels fora dele */
+static int footer_rect(int *top, int *h, int lo[3], int hi[3]) {
+  uint32_t a = 0x16b0e0u + 0x8FFFF000u;
+  uint32_t p1 = *(volatile uint32_t *)(uintptr_t)a; if (p1 < 0x81000000u || p1 > 0xa0000000u) return 0;
+  uint32_t p2 = *(volatile uint32_t *)(uintptr_t)p1; if (p2 < 0x81000000u || p2 > 0xa0000000u) return 0;
+  volatile int32_t *L = (volatile int32_t *)(uintptr_t)p2;
+  int t = L[0x7c / 4], hh = L[0x6c / 4], w = L[0x68 / 4]; if (t < 200 || t > 400 || hh <= 0 || hh > 80 || w <= 0 || w > 300) return 0;
+  *top = t; *h = hh; int n = 0;
+  int xs[3] = { L[0x70 / 4], L[0x74 / 4], L[0x78 / 4] };
+  for (int i = 0; i < 3; i++) {
+    int x0 = xs[i], a0, a1;
+    if (x0 < 0 || x0 > 480) continue;                    /* 0xffff = botao ausente */
+    if (i < 2) { a0 = x0; a1 = x0 + w; } else { a0 = x0 - w / 2; a1 = x0 + w / 2; }
+    lo[n] = 480 - a1; hi[n] = 480 - a0; n++;
+  }
+  return n;
+}
+static int game_screen(const char **why);
+static int ui_module(const char **why) { const char *w; int r = game_screen(&w); if (why) *why = w; return r == 1; }
+static void footer_snap(int *gx, int *gy) {
+  if (!ui_module(NULL)) return;
+  int top, h, lo[3], hi[3]; int n = footer_rect(&top, &h, lo, hi); if (!n) return;
+  if (*gy < top - 14 || *gy > top + h + 6) return;
+  const int M = 32; int best = -1, bd = 1000;
+  for (int i = 0; i < n; i++) {
+    int d = *gx < lo[i] ? lo[i] - *gx : (*gx > hi[i] ? *gx - hi[i] : 0);
+    if (d <= M && d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return;
+  int ox = *gx, oy = *gy;
+  if (*gx < lo[best] + 3) *gx = lo[best] + 3; if (*gx > hi[best] - 3) *gx = hi[best] - 3;
+  if (*gy < top + 3) *gy = top + 3; if (*gy > top + h - 3) *gy = top + h - 3;
+  if (ox != *gx || oy != *gy) { static int sl; if (sl++ < 60) log_printf("[rodape] ajuste (%d,%d) -> (%d,%d)", ox, oy, *gx, *gy); }
+}
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   g_am_cur = am;
   if (!inited) {
@@ -157,6 +195,11 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   else if (dpad) newflight = 0;
   else if ((pressed & SCE_CTRL_START) && !flight) { newflight = 1; start_entered = 1; }
   if (!(b & SCE_CTRL_START)) start_entered = 0;
+  { /* ao entrar no gameplay, botoes fisicos passam a valer (turbo etc.) */
+    static int prev_scr = -1; const char *w0; int scr = game_screen(&w0);
+    if (scr == 2 && prev_scr != 2 && !dpad) newflight = 1;
+    prev_scr = scr;
+  }
   if (newflight != flight) {
     if (flight && !newflight) vt_release_all(am, begin, move, end);
     if (cross_down) { gcall((uint32_t)(uintptr_t)end, am, (int)cx, (int)cy, 100); cross_down = 0; }
@@ -192,7 +235,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1) > 0) {
     int seen[8]; int nseen = 0;
     for (int i = 0; i < td.reportNum && i < 6; i++) {
-      int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy);
+      int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy); footer_snap(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
       if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
@@ -209,23 +252,25 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   return 0;
 }
 
-extern volatile uint32_t g_heavy_until_us;
-/* o cursor so aparece em telas de menu, hangar e pausa: nunca no carregamento nem no voo */
-static int ui_screen(void) {
-  static int last = -1; int show = 0; const char *why = "?";
-  uint32_t now = sceKernelGetProcessTimeLow();
-  if ((int32_t)(g_heavy_until_us - now) > 0 && g_heavy_until_us) { why = "carregando"; goto out; }
-  if (!g_am_cur) goto out;
+/* tela atual do jogo: 0 = carregando/sem modulo, 1 = menu/hangar/pausa, 2 = voo */
+static int game_screen(const char **why) {
+  *why = "?";
+  if (!g_am_cur) return 0;
+  uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
+  if (st != 6) { *why = "carregando"; return 0; }
   uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c);
-  if (mod < 0x81000000u || mod > 0xa0000000u) { why = "sem modulo"; goto out; }
+  if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
-  if (vt < 0x81000000u || vt > 0x90300000u) { why = "sem vtable"; goto out; }
+  if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
   int isgame = 0; const uint32_t upd = 0x44f11u + 0x8FFFF000u;               /* MGame::OnUpdate */
   for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == upd) { isgame = 1; break; }
-  if (!isgame) { show = 1; why = "menu/hangar"; goto out; }
-  if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { show = 1; why = "pausa"; goto out; }
-  why = "voo";
-out:
+  if (!isgame) { *why = "menu/hangar"; return 1; }
+  if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
+  *why = "voo"; return 2;
+}
+/* o cursor so aparece em telas de menu, hangar e pausa: nunca no carregamento nem no voo */
+static int ui_screen(void) {
+  static int last = -1; const char *why; int show = game_screen(&why) == 1;
   if (show != last) { last = show; log_printf("[cursor] %s (%s)", show ? "visivel" : "oculto", why); }
   return show;
 }
