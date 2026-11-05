@@ -1,6 +1,4 @@
-==============================================================
- Galaxy on Fire 3D  -  PS Vita
- Carregador (loader) do binario iOS, versao do jogo: 1.1.5
+ Galaxy on Fire 3D  -  PS Vita Loader
 ==============================================================
 
 Este VPK NAO contem o jogo. Ele executa o proprio binario do
