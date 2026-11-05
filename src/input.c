@@ -274,6 +274,9 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
 /* tela atual do jogo: 0 = carregando/sem modulo, 1 = menu/hangar/pausa, 2 = voo */
 static int game_screen(const char **why) {
+  /* Modulos reconhecidos pela identidade da vtable (endereco do __ZTV+8 no binario original). A versao anterior varria 48 palavras
+     da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
+  const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D;
   *why = "?";
   if (!g_am_cur) return 0;
   uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
@@ -282,20 +285,25 @@ static int game_screen(const char **why) {
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
-  int isgame = 0; const uint32_t upd = 0x44f11u + 0x8FFFF000u;               /* MGame::OnUpdate */
-  for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == upd) { isgame = 1; break; }
-  if (!isgame) {
-    const uint32_t ttl = 0x5054fu + 0x8FFFF000u;                              /* MTitle::OnUpdate: telas de logos (Fishlabs/Abyss) */
-    for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == ttl) { *why = "logos"; return 0; }
-    *why = "menu/hangar"; return 1;
+  if (vt == VT_GAME) {
+    if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
+    *why = "voo"; return 2;
   }
-  if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
-  *why = "voo"; return 2;
+  if (vt == VT_TITLE) {
+    /* MTitle: +0x2c = etapa (0 = escolha "audio ligado/desligado"; depois as telas de logos Fishlabs/Abyss); +0x14 = janela de escolha ativa */
+    uint32_t etapa = *(volatile uint32_t *)(uintptr_t)(mod + 0x2c); uint32_t jan = *(volatile uint8_t *)(uintptr_t)(mod + 0x14);
+    static uint32_t le = 0xFFFFFFFFu, lj = 0xFFFFFFFFu;
+    if (etapa != le || jan != lj) { le = etapa; lj = jan; log_printf("[titulo] etapa=%u janela=%u", etapa, jan); }
+    if (etapa == 0 || jan) { *why = "titulo: escolha"; return 1; }
+    *why = "logos"; return 0;
+  }
+  *why = "menu/hangar"; return 1;
 }
 /* o cursor so aparece em telas de menu, hangar e pausa: nunca no carregamento nem no voo */
 static int ui_screen(void) {
   static int last = -1; const char *why; int show = game_screen(&why) == 1;
-  if (show != last) { last = show; log_printf("[cursor] %s (%s)", show ? "visivel" : "oculto", why); }
+  static const char *lw = 0;
+  if (show != last || (why != lw && strcmp(why, lw ? lw : ""))) { last = show; lw = why; log_printf("[cursor] %s (%s)", show ? "visivel" : "oculto", why); }
   return show;
 }
 void input_draw_cursor(void) { if (!flight && ui_screen()) gl_draw_cursor(cx, cy); }
