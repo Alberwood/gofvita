@@ -1,4 +1,6 @@
- Galaxy on Fire 3D  -  PS Vita Loader
+==============================================================
+ Galaxy on Fire 3D  -  PS Vita
+ Carregador (loader) do binario iOS, versao do jogo: 1.1.5
 ==============================================================
 
 Este VPK NAO contem o jogo. Ele executa o proprio binario do
@@ -139,8 +141,8 @@ e descreva o que estava fazendo (ex.: "missao 12, no inicio").
  - Modo de controle "Fisico" ainda nao esconde os botoes na tela.
  - Icones do OpenFeint e o aviso "Galaxy on Fire 2 Out Now!"
    ainda aparecem no menu inicial.
- - Missao 12: as minas nao aparecem (em investigacao; o log ja
-   registra [missao] e [minas] ao entrar em voo).
+ - Missao 12: corrigida na 6y (constante inteira rebaseada por
+   engano); aguardando confirmacao em teste.
  - Em casos raros o botao "Voltar" do Hangar (tela Info) pode
    precisar de um segundo toque.
  - Versao 1.1.6 do jogo nao testada.
