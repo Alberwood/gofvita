@@ -1,3 +1,4 @@
+==============================================================
  Galaxy on Fire 3D  -  PS Vita
  Carregador (loader) do binario iOS, versao do jogo: 1.1.5
 ==============================================================
@@ -90,7 +91,7 @@ Em voo:
    Mexer o analogico ou entrar em voo volta ao modo de voo.
 
 Atalhos:
-   R + Triangulo ...... captura de tela (ux0:data/gof/)
+   R + Triangulo ...... captura de tela (ux0:data/gof/logs/shot_NN.bmp)
    L + R + START ...... sair do jogo
 
 A opcao "Inverted Controls" do jogo so afeta o modo toque, igual
@@ -105,7 +106,8 @@ original).
    save/             saves e opcoes do jogo
    lang/             arquivos de idioma (.lang)
    config.txt        idioma e controles escolhidos
-   logs/             logs de execucao (ver abaixo)
+   logs/             logs de execucao e arquivos de diagnostico
+                     (capturas de tela .bmp, tex_NN.bmp; ver abaixo)
    noaudio.txt       (opcional) se existir, desliga o audio
                      (somente para diagnostico)
 
@@ -128,7 +130,8 @@ Cada execucao grava um log novo, com data e hora no nome:
    ux0:data/gof/logs/log_config_AAAAMMDD_HHMMSS.txt  (configuracoes)
 
 Os 12 mais recentes de cada tipo sao mantidos; os mais antigos
-sao apagados automaticamente. Ao relatar um problema, envie o
+sao apagados automaticamente. Os arquivos .bmp de diagnostico
+(capturas de tela, texturas) ficam na mesma pasta logs/. Ao relatar um problema, envie o
 log da execucao em que ele ocorreu (veja a data/hora no nome)
 e descreva o que estava fazendo (ex.: "missao 12, no inicio").
 
@@ -138,7 +141,8 @@ e descreva o que estava fazendo (ex.: "missao 12, no inicio").
  - Modo de controle "Fisico" ainda nao esconde os botoes na tela.
  - Icones do OpenFeint e o aviso "Galaxy on Fire 2 Out Now!"
    ainda aparecem no menu inicial.
- - Missao 12: as minas nao aparecem (em investigacao).
+ - Missao 12: as minas nao aparecem (em investigacao; o log ja
+   registra [missao] e [minas] ao entrar em voo).
  - Em casos raros o botao "Voltar" do Hangar (tela Info) pode
    precisar de um segundo toque.
  - Versao 1.1.6 do jogo nao testada.
