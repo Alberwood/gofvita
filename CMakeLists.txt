@@ -6,10 +6,10 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "6t")
+set(GOF_PHASE "6w")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.37")
+set(VITA_VERSION "00.40")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
@@ -20,7 +20,7 @@ target_link_libraries(gofvita
   m
   vitaGL vitashark SceShaccCgExt taihen_stub mathneon
   SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCommonDialog_stub SceSysmodule_stub
-  SceAppMgr_stub SceCtrl_stub SceAudio_stub ScePower_stub SceTouch_stub SceMotion_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub
+  SceAppMgr_stub SceCtrl_stub SceAudio_stub ScePower_stub SceRtc_stub SceTouch_stub SceMotion_stub SceLibKernel_stub SceSysmem_stub SceIofilemgr_stub SceKernelModulemgr_stub
   stdc++ m)
 
 vita_create_self(eboot.bin gofvita UNSAFE)
