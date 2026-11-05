@@ -40,7 +40,7 @@ static void tex_dump(int n, int w, int h, const uint8_t *px) {
   log_printf("[texstat] #%d %dx%d media rgba=(%lu %lu %lu %lu) branco=%lu%%", n, w, h, sr / cnt, sg / cnt, sb / cnt, sa / cnt, white * 100 / cnt);
   int sc = w / 256; if (sc < 1) sc = 1;
   int ow = w / sc, oh = h / sc;
-  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/tex_%02d.bmp", n);
+  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/logs/tex_%02d.bmp", n);
   FILE *f = fopen(path, "wb"); if (!f) return;
   uint32_t sz = 54 + ow * oh * 3; uint8_t hd[54] = {0};
   hd[0] = 'B'; hd[1] = 'M'; memcpy(hd + 2, &sz, 4); hd[10] = 54; hd[14] = 40; memcpy(hd + 18, &ow, 4); memcpy(hd + 22, &oh, 4); hd[26] = 1; hd[28] = 24;
@@ -282,7 +282,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
-  if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
+  if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
 static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
@@ -392,7 +392,7 @@ void gl_film_add(void) {
     d[0] = q[2]; d[1] = q[1]; d[2] = q[0];
   }
   free(px); film_n++;
-  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/filme_%02d.bmp", film_id % 100);
+  char path[64]; snprintf(path, sizeof path, "ux0:data/gof/logs/filme_%02d.bmp", film_id % 100);
   FILE *f = fopen(path, "wb"); if (!f) return;
   const int fw = 960, fh = 544; uint32_t sz = 54 + fw * fh * 3; uint8_t h[54] = {0};
   h[0] = 'B'; h[1] = 'M'; memcpy(h + 2, &sz, 4); h[10] = 54; h[14] = 40; memcpy(h + 18, &fw, 4); memcpy(h + 22, &fh, 4); h[26] = 1; h[28] = 24;

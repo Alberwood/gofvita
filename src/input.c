@@ -167,6 +167,24 @@ static void footer_snap(int *gx, int *gy) {
   if (*gy < top + 3) *gy = top + 3; if (*gy > top + h - 3) *gy = top + h - 3;
   if (ox != *gx || oy != *gy) { static int sl; if (sl++ < 60) log_printf("[rodape] ajuste (%d,%d) -> (%d,%d)", ox, oy, *gx, *gy); }
 }
+extern volatile int g_frame;
+extern int rt_mine_scan(uint32_t vtable, uint32_t *out, int max);
+static int diag_t0;
+/* diagnostico da missao: nivel (indice do switch de createCampaignMission) e minas (PlayerMine) existentes */
+static void diag_mission(void) {
+  const uint32_t D = 0x8FFFF000u;
+  uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D);
+  uint32_t lvl = 0xFFFFFFFFu, st = 0, ms = 0;
+  if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
+  if (st >= 0x81000000u && st < 0xa0000000u) { ms = gcall(0x5df8fu + D, st, 0, 0, 0); if (ms >= 0x81000000u && ms < 0xa0000000u) lvl = gcall(0x47fe3u + D, ms, 0, 0, 0); }
+  log_printf("[missao] quadro=%d status=%08x missao=%08x nivel=%d", g_frame, st, ms, (int)lvl);
+  uint32_t o[64]; int n = rt_mine_scan(0x16c3b8u + D, o, 64);
+  log_printf("[minas] encontradas=%d", n);
+  for (int i = 0; i < n && i < 6; i++) {
+    volatile uint32_t *w = (volatile uint32_t *)(uintptr_t)o[i];
+    log_printf("[minas] #%d obj=%08x +18=%08x pos(+70)=%d,%d,%d +5c=%08x +88=%08x", i, o[i], w[6], (int)w[0x1c], (int)w[0x1d], (int)w[0x1e], w[0x17], w[0x22]);
+  }
+}
 int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   g_am_cur = am;
   if (!inited) {
@@ -198,7 +216,9 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   { /* ao entrar no gameplay, botoes fisicos passam a valer (turbo etc.) */
     static int prev_scr = -1; const char *w0; int scr = game_screen(&w0);
     if (scr == 2 && prev_scr != 2 && !dpad) newflight = 1;
+    if (scr == 2 && prev_scr != 2) diag_t0 = g_frame;
     prev_scr = scr;
+    if (scr == 2 && diag_t0 && (g_frame - diag_t0 == 30 || g_frame - diag_t0 == 600 || g_frame - diag_t0 == 1800)) diag_mission();
   }
   if (newflight != flight) {
     if (flight && !newflight) vt_release_all(am, begin, move, end);
@@ -264,7 +284,11 @@ static int game_screen(const char **why) {
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
   int isgame = 0; const uint32_t upd = 0x44f11u + 0x8FFFF000u;               /* MGame::OnUpdate */
   for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == upd) { isgame = 1; break; }
-  if (!isgame) { *why = "menu/hangar"; return 1; }
+  if (!isgame) {
+    const uint32_t ttl = 0x5054fu + 0x8FFFF000u;                              /* MTitle::OnUpdate: telas de logos (Fishlabs/Abyss) */
+    for (int i = 0; i < 48; i++) if (*(volatile uint32_t *)(uintptr_t)(vt + 4 * i) == ttl) { *why = "logos"; return 0; }
+    *why = "menu/hangar"; return 1;
+  }
   if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
   *why = "voo"; return 2;
 }

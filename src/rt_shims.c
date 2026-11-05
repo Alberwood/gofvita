@@ -98,7 +98,14 @@ void *g_malloc(size_t n) { void *p = malloc(n); if (!p && n) mem_fail("malloc", 
 void *g_calloc(size_t a, size_t b) { void *p = calloc(a, b); if (!p && a && b) mem_fail("calloc", a * b); else big_log("calloc", a * b, p); return p; }
 void *g_realloc(void *q, size_t n) { void *p = realloc(q, n); if (!p && n) mem_fail("realloc", n); else big_log("realloc", n, p); return p; }
 void log_mem(const char *tag) { struct mallinfo mi = mallinfo(); log_printf("[mem] %s: arena=%d usado=%d livre=%d", tag, mi.arena, mi.uordblks, mi.fordblks); }
-void *s_new(size_t n) { return g_malloc(n ? n : 1); }
+/* diagnostico: rastreia alocacoes de 0x8c bytes (tamanho de PlayerMine) para contar minas existentes */
+static uint32_t mine_allocs[512]; static int mine_n;
+void *s_new(size_t n) { void *p = g_malloc(n ? n : 1); if (n == 0x8c && p) mine_allocs[mine_n++ & 511] = (uint32_t)(uintptr_t)p; return p; }
+int rt_mine_scan(uint32_t vtable, uint32_t *out, int max) {
+  int k = 0, tot = mine_n < 512 ? mine_n : 512;
+  for (int i = 0; i < tot && k < max; i++) if (*(volatile uint32_t *)(uintptr_t)mine_allocs[i] == vtable) out[k++] = mine_allocs[i];
+  return k;
+}
 void  s_delete(void *p) { free(p); }
 int   s_cxa_atexit(void (*f)(void *), void *a, void *d) { return 0; }
 int   s_guard_acquire(volatile uint8_t *g) { return *g ? 0 : 1; }

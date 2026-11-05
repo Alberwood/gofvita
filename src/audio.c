@@ -473,12 +473,12 @@ static int16_t *g_dump; static size_t g_dumpn, g_dumpmax; static volatile int g_
 static void dump_write(void) {
   if (!g_dump_ready || g_dump_done) return;
   g_dump_done = 1;
-  FILE *f = fopen("ux0:data/gof/mix.wav", "wb"); if (!f) return;
+  FILE *f = fopen("ux0:data/gof/logs/mix.wav", "wb"); if (!f) return;
   uint32_t db = (uint32_t)(g_dumpn * 4), sr = OUT_RATE, br = OUT_RATE * 4, ck = 36 + db; uint16_t pcm = 1, ch = 2, ba = 4, bits = 16; uint32_t fl = 16;
   fwrite("RIFF", 1, 4, f); fwrite(&ck, 4, 1, f); fwrite("WAVEfmt ", 1, 8, f); fwrite(&fl, 4, 1, f); fwrite(&pcm, 2, 1, f); fwrite(&ch, 2, 1, f);
   fwrite(&sr, 4, 1, f); fwrite(&br, 4, 1, f); fwrite(&ba, 2, 1, f); fwrite(&bits, 2, 1, f); fwrite("data", 1, 4, f); fwrite(&db, 4, 1, f);
   fwrite(g_dump, 4, g_dumpn, f); fclose(f);
-  log_printf("[audio] mixagem gravada em ux0:data/gof/mix.wav (%u amostras)", (unsigned)g_dumpn);
+  log_printf("[audio] mixagem gravada em ux0:data/gof/logs/mix.wav (%u amostras)", (unsigned)g_dumpn);
 }
 static int mix_thread(SceSize a, void *b) {
   int port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, GRAIN, OUT_RATE, SCE_AUDIO_OUT_MODE_STEREO);

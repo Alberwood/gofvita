@@ -278,7 +278,7 @@ int loader_run(const char *ipa_path) {
       input_post_update(am);
       { PROF_BEGIN; audio_pump(); PROF_END(P_PUMP); }
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
-      if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
+      if (g_want_shot) { static int shotn; char pth[64]; g_want_shot = 0; snprintf(pth, sizeof pth, "ux0:data/gof/logs/shot_%02d.bmp", shotn++); gl_screenshot(pth); }
       input_draw_cursor();
       if (g_after_touch > 0) {
         if (g_after_touch == 320) gl_film_start();
