@@ -1,4 +1,6 @@
- Galaxy on Fire 3D  -  PS Vita Loader
+==============================================================
+ Galaxy on Fire 3D  -  PS Vita
+ Carregador (loader) do binario iOS, versao do jogo: 1.1.5
 ==============================================================
 
 Este VPK NAO contem o jogo. Ele executa o proprio binario do
@@ -143,6 +145,9 @@ e descreva o que estava fazendo (ex.: "missao 12, no inicio").
    engano); aguardando confirmacao em teste.
  - Em casos raros o botao "Voltar" do Hangar (tela Info) pode
    precisar de um segundo toque.
+ - Mapa galactico: texto ilegivel (blocos) apos abrir a tela de
+   quadrantes/estacoes e paradas de alguns segundos ao abrir o
+   mapa; a 6z traz correcao e diagnostico ([texmat], [tex+]).
  - Versao 1.1.6 do jogo nao testada.
 
 --------------------------------------------------------------
