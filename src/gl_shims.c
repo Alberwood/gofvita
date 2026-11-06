@@ -55,7 +55,14 @@ static void tex_dump(int n, int w, int h, const uint8_t *px) {
   }
   free(row); fclose(f);
 }
+/* dimensoes de cada textura (por id) para validar a matriz de textura: o jogo usa texcoords GL_SHORT em texels e conta com
+   matriz = 1/largura, 1/altura da textura ligada */
+static int cur_frame_n;
+#define TDIM_N 4096
+static struct { uint16_t w, h; } tdim[TDIM_N];
 static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h, GLint b, GLenum f, GLenum ty, const void *px) {
+  { GLuint id = cur_tex; if (lv == 0 && id < TDIM_N) { tdim[id].w = (uint16_t)w; tdim[id].h = (uint16_t)h; } }
+  if (tex_n >= 40 && tex_n < 600 && lv == 0) log_printf("[tex+] q=%d id=%u #%d %dx%d fmt=%x type=%x", cur_frame_n, cur_tex, tex_n + 1, w, h, f, ty);
   if (tex_n++ < 40) {
     log_printf("[tex] id=%u #%d target=%x lv=%d ifmt=%x %dx%d fmt=%x type=%x px=%08x", cur_tex, tex_n, t, lv, ifmt, w, h, f, ty, (unsigned)(uintptr_t)px);
     if (px && f == 0x1908 && ty == 0x1401 && lv == 0) tex_dump(tex_n, w, h, (const uint8_t *)px);
@@ -262,6 +269,22 @@ static int addr_ok(uintptr_t a) { return (a >= 0x81000000u && a < 0x8f000000u) |
 void gl_last_draw_dump(void) {
   log_printf("[gl] ultimo desenho: mode=%x n=%d type=%x idx=%p maxidx=%u skip=%d  vert=%p(sz=%d t=%x st=%d) nrm=%p tex=%p col=%p", ld.m, ld.n, ld.t, ld.i, ld.maxidx, ld.skipped, ld.vp, ld.vsz, ld.vty, ld.vst, ld.np, ld.tp, ld.cp);
 }
+/* validacao da matriz de textura contra a textura ligada (diagnostico [texmat]; corrige quando destoa >= 2x) */
+static int tm_fix_n, tm_log_n; static unsigned tm_total;
+static int texmat_fix_begin(void) {
+  if (!cap_de1 || !arr_tc || tp_t != 0x1402 || cur_tex >= TDIM_N || !tdim[cur_tex].w || !tdim[cur_tex].h) return 0;
+  float tm[16] = {0}; glGetFloatv(0x0BA8, tm);
+  float ex = 1.0f / tdim[cur_tex].w, ey = 1.0f / tdim[cur_tex].h;
+  float rx = tm[0] / ex, ry = tm[5] / ey;
+  int bad = (rx >= 1.9f || rx <= 0.53f || ry >= 1.9f || ry <= 0.53f);
+  if (!bad) return 0;
+  tm_total++;
+  if (tm_log_n < 120 || (tm_total % 2000) == 0) { tm_log_n++; log_printf("[texmat] q=%d id=%u tex=%ux%u matriz=(%.6f %.6f tr=%.3f %.3f) esperado=(%.6f %.6f) -> corrigida (total %u)", cur_frame_n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, tm[0], tm[5], tm[12], tm[13], ex, ey, tm_total); }
+  tm[0] = ex; tm[5] = ey;
+  glMatrixMode(GL_TEXTURE); glPushMatrix(); glLoadMatrixf(tm);
+  return 1;
+}
+static void texmat_fix_end(int f) { if (!f) return; glMatrixMode(GL_TEXTURE); glPopMatrix(); glMatrixMode(cur_mode); }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++;
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
@@ -279,7 +302,9 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
+  int tmf = texmat_fix_begin();
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
+  texmat_fix_end(tmf);
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }

@@ -197,7 +197,28 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
     break;
   case C_HANDLE:
     if (IS("seekToFileOffset:")) { fseek(o->fp, a2, SEEK_SET); return 0; }
-    if (IS("closeFile")) { fclose(o->fp); o->fp = NULL; return 0; }
+    if (IS("closeFile")) { fclose(o->fp); o->fp = NULL; free(o->data); o->data = NULL; o->nitems = 0; return 0; }
+    if (IS("readDataOfLength:") && a2 <= 16384 && o->fp) {
+      /* leituras pequenas (o jogo le alguns arquivos de poucos bytes por chamada, dezenas de milhares de vezes; cada sceIoRead no cartao custa ~0,25 ms):
+         atende a partir de uma janela de 64 KB lida de uma vez */
+      long cur = ftell(o->fp); int fd = fileno(o->fp);
+      if (!o->data) o->data = malloc(65536);
+      if (o->data && !(o->nitems && (uint64_t)cur >= o->fsize && (uint64_t)cur + a2 <= o->fsize + o->nitems)) {
+        PROF_BEGIN; lseek(fd, cur, SEEK_SET); uint32_t got = 0;
+        while (got < 65536) { int r = (int)read(fd, o->data + got, 65536 - got); if (r <= 0) break; got += (uint32_t)r; }
+        o->fsize = (uint64_t)cur; o->nitems = got; g_prof_bytes += got; PROF_END(P_READ);
+      }
+      if (o->data) {
+        uint32_t off = (uint64_t)cur >= o->fsize ? (uint32_t)((uint64_t)cur - o->fsize) : 0;
+        uint32_t avail = o->nitems > off ? o->nitems - off : 0, n = a2 < avail ? a2 : avail;
+        Obj *d = mk(cls_internal(C_DATA)); d->data = malloc(n ? n : 1); memcpy(d->data, o->data + off, n); d->dlen = n;
+        fseek(o->fp, cur + (long)n, SEEK_SET);
+        static Obj *ring2[6]; static int rp2;
+        if (ring2[rp2]) { free(ring2[rp2]->data); free(ring2[rp2]); }
+        ring2[rp2] = d; rp2 = (rp2 + 1) % 6;
+        return (uint32_t)(uintptr_t)d;
+      }
+    }
     if (IS("readDataOfLength:")) {
       /* aloca so o que existe no arquivo (o jogo pede blocos de 4 MB mesmo para arquivos pequenos) */
       /* leitura direta (um unico sceIoRead grande): o fread do newlib lia em pedacos de 1 KB e era a metade do tempo de carregamento */
@@ -212,7 +233,7 @@ uint64_t s_objc_msgSend(uint32_t self, const char *sel, uint32_t a2, uint32_t a3
       ring[rp] = d; rp = (rp + 1) % 6;
       return (uint32_t)(uintptr_t)d;
     }
-    if (IS("writeData:")) { if (kind(a2) == C_DATA) { Obj *d = (Obj *)(uintptr_t)a2; fwrite(d->data, 1, d->dlen, o->fp); fflush(o->fp); } return 0; }
+    if (IS("writeData:")) { if (kind(a2) == C_DATA) { Obj *d = (Obj *)(uintptr_t)a2; fwrite(d->data, 1, d->dlen, o->fp); fflush(o->fp); o->nitems = 0; } return 0; }
     break;
   case C_DATA:
     if (IS("initWithBytes:length:")) { o->data = malloc(a3 ? a3 : 1); memcpy(o->data, (void *)(uintptr_t)a2, a3); o->dlen = a3; return self; }
