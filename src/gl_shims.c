@@ -269,22 +269,19 @@ static int addr_ok(uintptr_t a) { return (a >= 0x81000000u && a < 0x8f000000u) |
 void gl_last_draw_dump(void) {
   log_printf("[gl] ultimo desenho: mode=%x n=%d type=%x idx=%p maxidx=%u skip=%d  vert=%p(sz=%d t=%x st=%d) nrm=%p tex=%p col=%p", ld.m, ld.n, ld.t, ld.i, ld.maxidx, ld.skipped, ld.vp, ld.vsz, ld.vty, ld.vst, ld.np, ld.tp, ld.cp);
 }
-/* validacao da matriz de textura contra a textura ligada (diagnostico [texmat]; corrige quando destoa >= 2x) */
-static int tm_fix_n, tm_log_n; static unsigned tm_total;
+/* a matriz de textura NAO e corrigida: o jogo usa 1/1024 tambem em texturas de 512 (a 6z "corrigiu" e quebrou tudo).
+   Diagnostico: confere se a textura realmente ligada no vitaGL e a que o jogo pediu (glBindTexture) e religa se diferir */
+static int bind_log_n; static unsigned bind_fix_total;
 static int texmat_fix_begin(void) {
-  if (!cap_de1 || !arr_tc || tp_t != 0x1402 || cur_tex >= TDIM_N || !tdim[cur_tex].w || !tdim[cur_tex].h) return 0;
-  float tm[16] = {0}; glGetFloatv(0x0BA8, tm);
-  float ex = 1.0f / tdim[cur_tex].w, ey = 1.0f / tdim[cur_tex].h;
-  float rx = tm[0] / ex, ry = tm[5] / ey;
-  int bad = (rx >= 1.9f || rx <= 0.53f || ry >= 1.9f || ry <= 0.53f);
-  if (!bad) return 0;
-  tm_total++;
-  if (tm_log_n < 120 || (tm_total % 2000) == 0) { tm_log_n++; log_printf("[texmat] q=%d id=%u tex=%ux%u matriz=(%.6f %.6f tr=%.3f %.3f) esperado=(%.6f %.6f) -> corrigida (total %u)", cur_frame_n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, tm[0], tm[5], tm[12], tm[13], ex, ey, tm_total); }
-  tm[0] = ex; tm[5] = ey;
-  glMatrixMode(GL_TEXTURE); glPushMatrix(); glLoadMatrixf(tm);
-  return 1;
+  if (!cap_de1 || !cur_tex) return 0;
+  GLint b = (GLint)cur_tex; glGetIntegerv(0x8069, &b);
+  if ((GLuint)b == cur_tex) return 0;
+  bind_fix_total++;
+  if (bind_log_n < 100 || (bind_fix_total % 2000) == 0) { bind_log_n++; log_printf("[bind] q=%d real=%d jogo=%u (%ux%u) -> religada (total %u)", cur_frame_n, b, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, bind_fix_total); }
+  glBindTexture(GL_TEXTURE_2D, cur_tex);
+  return 0;
 }
-static void texmat_fix_end(int f) { if (!f) return; glMatrixMode(GL_TEXTURE); glPopMatrix(); glMatrixMode(cur_mode); }
+static void texmat_fix_end(int f) { (void)f; }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++;
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
