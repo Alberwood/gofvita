@@ -41,7 +41,7 @@ static void apply(const char *s, int *changed) {
     int ok = 1; for (char *c = v; *c; c++) if (!((*c >= 'a' && *c <= 'z') || *c == '-' || *c == '_')) ok = 0;
     if (ok && strlen(v) < sizeof g_cfg.lang && strcmp(v, g_cfg.lang)) { strcpy(g_cfg.lang, v); *changed = 1; }
   }
-  if (find_kv(s, "full", v, sizeof v)) g_full_enable = (v[0] != '0');
+  /* "full" (esticar 2D) removido na 6A: telas 2D mantem proporcao */
   if (find_kv(s, "ctrl", v, sizeof v)) {
     int c = (!strncmp(v, "phys", 4) || !strcmp(v, "1") || !strncmp(v, "fis", 3)) ? 1 : 0;
     if (c != g_cfg.ctrl) { g_cfg.ctrl = c; *changed = 1; }

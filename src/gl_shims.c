@@ -22,7 +22,7 @@ static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
 #define OFF_X ((SCR_W - GAME_W * SC_NUM / SC_DEN) / 2)
 /* telas 2D (introducao, carregamento): esticadas para a largura toda (480 -> 960); o jogo 3D mantem a proporcao */
 static int g_stretch, f_3d, f_draws;
-int g_full_enable = 1;
+int g_full_enable = 0;
 int gl_is_stretched(void) { return g_stretch; }
 #define VX(x) (g_stretch ? (x) * 2 : OFF_X + (x) * SC_NUM / SC_DEN)
 #define VW(w) (g_stretch ? (w) * 2 : (w) * SC_NUM / SC_DEN)
@@ -287,6 +287,32 @@ static int texmat_fix_begin(void) {
   return 0;
 }
 static void texmat_fix_end(int f) { (void)f; }
+
+/* modo de controles fisicos: esconde os controles de tela (direcional, tiro, trocar arma, extra) e leva turbo e missil para o
+   canto inferior direito como indicadores. Atua sobre os quadros 2D do HUD (matriz com escala 1/256, translacao = pixel). */
+volatile int g_hud_phys;
+static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
+  { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 0, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
+  { 124, 290, 36, 1, 440, 296, "turbo" }, { 380, 255, 34, 1, 440, 250, "missil" } };
+static int hud_log_n;
+/* retorna 1 = nao desenhar; 2 = desenhar deslocado (preenche dx,dy em pixels); 0 = normal */
+static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, float *dy) {
+  if (!g_hud_phys || cap_b71 || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2) return 0;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  if (fabsf(mv[0] * 65536.f - 256.f) > 2.f || fabsf(mv[5] * 65536.f - 256.f) > 2.f) return 0;
+  const uint16_t *ix = (const uint16_t *)i; int st = vp_st ? vp_st : vp_sz * 4;
+  float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+  for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vx = v[0] / 65536.f, vy = v[1] / 65536.f;
+    if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
+  float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f;
+  int best = -1; float bq = 1e9f;
+  for (int b = 0; b < 6; b++) { float ddx = cx2 - hz[b].x, ddy = cy2 - hz[b].y, q = sqrtf(ddx * ddx + ddy * ddy) / hz[b].r; if (q < 1.f && q < bq) { bq = q; best = b; } }
+  if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, (x1 - x0) * 256.f, (y1 - y0) * 256.f, cur_tex, best < 0 ? "mantido" : (hz[best].mode ? "indicador" : "oculto")); }
+  if (best < 0) return 0;
+  if (!hz[best].mode) return 1;
+  *dx = (float)(hz[best].nx - hz[best].x); *dy = (float)(hz[best].ny - hz[best].y);
+  return 2;
+}
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++;
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
@@ -300,6 +326,9 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
     } else ld.skipped = 1;
     if (ld.skipped) { if (guard_n++ < 30) log_printf("[guard] desenho ignorado: n=%d t=%x idx=%p maxidx=%u vert=%p st=%d", n, t, i, mx, vp_p, vp_st); return; }
   }
+  float hdx = 0, hdy = 0; int hf = hud_filter(m, n, t, i, &hdx, &hdy);
+  if (hf == 1) return;
+  if (hf == 2) { float mv[16]; glGetFloatv(0x0BA6, mv); mv[12] += hdx / 65536.f; mv[13] += hdy / 65536.f; glPushMatrix(); glLoadMatrixf(mv); }
   draw_diag(m, n, t, i);
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
@@ -307,6 +336,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int tmf = texmat_fix_begin();
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   texmat_fix_end(tmf);
+  if (hf == 2) glPopMatrix();
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }

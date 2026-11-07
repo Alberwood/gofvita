@@ -14,3 +14,4 @@ void gl_film_start(void);
 void gl_film_add(void);
 extern volatile unsigned g_draws;
 extern volatile int g_want_shot, g_want_trace, g_want_steps;
+extern volatile int g_hud_phys;

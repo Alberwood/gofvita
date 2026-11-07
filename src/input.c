@@ -15,6 +15,7 @@
 #include <psp2/motion.h>
 #include "input.h"
 #include "gl_shims.h"
+#include "config.h"
 #include "log.h"
 #include <kubridge.h>
 #include <psp2/kernel/processmgr.h>
@@ -218,6 +219,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     if (scr == 2 && prev_scr != 2 && !dpad) newflight = 1;
     if (scr == 2 && prev_scr != 2) diag_t0 = g_frame;
     prev_scr = scr;
+    g_hud_phys = (g_cfg.ctrl && scr == 2) ? 1 : 0;
     if (scr == 2 && diag_t0 && (g_frame - diag_t0 == 30 || g_frame - diag_t0 == 600 || g_frame - diag_t0 == 1800)) diag_mission();
   }
   if (newflight != flight) {
