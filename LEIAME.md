@@ -106,7 +106,7 @@ O botão de configurações da LiveArea (exibido no idioma do console: portuguê
     Turbo e míssil ficam na tela como indicadores de disponibilidade (os botões
     físicos funcionam nos dois modos).
 - **Depuração:** Desligada ou Ligada. Ligada, cada execução grava um log (e
-  imagens de diagnóstico) em `ux0:data/gof/logs/`. Deixe desligada para jogar normalmente.
+  imagens de diagnóstico) em `ux0:data/gof/logs/`. Com a Depuração ligada, **L + R + SELECT** também soma 50.000 créditos (ajuda para testes). Deixe desligada para jogar normalmente.
 
 Use cima/baixo para escolher a opção, esquerda/direita ou ✕ para mudar o valor,
 START para salvar e sair, ○ para sair sem salvar. As escolhas ficam em

@@ -106,7 +106,7 @@ The LiveArea "Settings" button (shown in the console's language: Portuguese, Eng
     buttons. Turbo and missile stay on screen as availability indicators
     (the physical buttons work in both modes).
 - **Debug:** Off or On. When On, each run writes a log (and diagnostic images)
-  to `ux0:data/gof/logs/`. Leave it Off for normal play.
+  to `ux0:data/gof/logs/`. With Debug On, **L + R + SELECT** also adds 50,000 credits (a testing aid). Leave it Off for normal play.
 
 Use up/down to pick an option, left/right or ✕ to change it, START to save and
 exit, ○ to exit without saving. Choices are stored in `ux0:data/gof/config.txt`.
