@@ -65,18 +65,18 @@ static void draw(int sel, int li) {
   for (int y = 0; y < H; y++) { int v = 14 + y * 30 / H; for (int x = 0; x < W; x++) fb[y * W + x] = RGB(4, v, v + 24); }
   text(60, 40, 3, RGB(255, 255, 255), "Galaxy on Fire - Configurações");
   rect(60, 100, 840, 3, RGB(70, 160, 220));
-  const char *lab[2] = { "Idioma", "Controles" };
-  char val[2][64]; snprintf(val[0], 64, "< %s >", lang_name(langs[li]));
+  const char *lab[3] = { "Idioma", "Controles", "Depuração" };
+  char val[3][64]; snprintf(val[0], 64, "< %s >", lang_name(langs[li]));
   snprintf(val[1], 64, "< %s >", g_cfg.ctrl ? "Físico (botões do Vita)" : "Touch (tela)");
-  for (int i = 0; i < 2; i++) {
-    int y = 150 + i * 90; int on = (i == sel);
+  snprintf(val[2], 64, "< %s >", g_cfg.debug ? "Ligada (grava logs)" : "Desligada");
+  for (int i = 0; i < 3; i++) {
+    int y = 140 + i * 80; int on = (i == sel);
     rect(60, y - 10, 840, 64, on ? RGB(30, 90, 150) : RGB(10, 30, 50));
     text(90, y + 4, 2, RGB(255, 255, 255), lab[i]);
     text(420, y + 4, 2, on ? RGB(255, 230, 120) : RGB(190, 200, 210), val[i]);
   }
-  text(60, 330, 2, RGB(170, 190, 210), "Idiomas (.lang): ux0:data/gof/lang");
-  text(60, 366, 2, RGB(170, 190, 210), "Controles: ainda sem efeito no jogo");
-  text(60, 398, 2, RGB(170, 190, 210), "(o modo físico vem na próxima fase)");
+  text(60, 392, 2, RGB(170, 190, 210), "Idiomas (.lang): ux0:data/gof/lang");
+  text(60, 416, 2, RGB(170, 190, 210), "Depuração: logs e imagens em ux0:data/gof/logs");
   rect(60, 440, 840, 2, RGB(70, 160, 220));
   text(60, 456, 2, RGB(255, 255, 255), "Cima/Baixo: escolher  Esq/Dir ou X: mudar");
   text(60, 490, 2, RGB(255, 255, 255), "START: salvar e sair   O: sair sem salvar");
@@ -96,12 +96,12 @@ void config_ui_run(void) {
     SceCtrlData pad; memset(&pad, 0, sizeof pad); sceCtrlPeekBufferPositive(0, &pad, 1);
     unsigned dn = pad.buttons & ~prev; prev = pad.buttons;
     int d = 0;
-    if (dn & SCE_CTRL_UP) { sel = 0; dirty = 1; }
-    if (dn & SCE_CTRL_DOWN) { sel = 1; dirty = 1; }
+    if (dn & SCE_CTRL_UP) { sel = (sel + 2) % 3; dirty = 1; }
+    if (dn & SCE_CTRL_DOWN) { sel = (sel + 1) % 3; dirty = 1; }
     if (dn & (SCE_CTRL_RIGHT | SCE_CTRL_CROSS)) d = 1;
     if (dn & SCE_CTRL_LEFT) d = -1;
     if (d) {
-      if (sel == 0) li = (li + d + nl) % nl; else g_cfg.ctrl = !g_cfg.ctrl;
+      if (sel == 0) li = (li + d + nl) % nl; else if (sel == 1) g_cfg.ctrl = !g_cfg.ctrl; else g_cfg.debug = !g_cfg.debug;
       dirty = 1;
     }
     if (dn & SCE_CTRL_START) { save = 1; break; }
@@ -109,6 +109,6 @@ void config_ui_run(void) {
     if (dirty) { draw(sel, li); sceDisplaySetFrameBuf(&f, SCE_DISPLAY_SETBUF_NEXTFRAME); dirty = 0; }
     sceDisplayWaitVblankStart();
   }
-  if (save) { strcpy(g_cfg.lang, langs[li]); config_save(); log_printf("[cfg] salvo pela tela: idioma=%s controles=%s", g_cfg.lang, g_cfg.ctrl ? "fisico" : "touch"); }
+  if (save) { strcpy(g_cfg.lang, langs[li]); config_save(); log_printf("[cfg] salvo pela tela: idioma=%s controles=%s debug=%d", g_cfg.lang, g_cfg.ctrl ? "fisico" : "touch", g_cfg.debug); }
   sceKernelExitProcess(0);
 }

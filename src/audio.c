@@ -509,7 +509,6 @@ static int mix_thread(SceSize a, void *b) {
 }
 
 void audio_init(void) {
-  { FILE *nf = fopen("ux0:data/gof/noaudio.txt", "rb"); if (nf) { fclose(nf); log_printf("[audio] DESLIGADO por noaudio.txt (sem threads de saida)"); g_off = 1; } }
   log_printf("[audio] enderecos: af_read=%p produce_one=%p mix_grain=%p pump=%p bufdata=%p dispose=%p afclose=%p cfrel=%p malloc=%p free=%p memcpy=%p",
              (void *)af_read, (void *)produce_one, (void *)mix_grain, (void *)audio_pump, (void *)s_alBufferData, (void *)s_AudioQueueDispose, (void *)s_AudioFileClose, (void *)s_CFRelease, (void *)malloc, (void *)free, (void *)memcpy);
   sceKernelCreateLwMutex(&g_mx_w, "aud_mx", 0, 0, NULL);

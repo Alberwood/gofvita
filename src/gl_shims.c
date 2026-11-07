@@ -9,6 +9,7 @@
 #include <vitaGL.h>
 #include "gl_shims.h"
 #include "log.h"
+#include "config.h"
 #include "prof.h"
 
 static void s_glViewport(GLint x, GLint y, GLsizei w, GLsizei h);
@@ -32,6 +33,7 @@ static int gerr_n, tex_n, gen_n, tpar_n;
 static GLuint cur_tex;
 static GLenum s_glGetError(void) { GLenum e = glGetError(); if (e && gerr_n++ < 30) log_printf("[glerr] 0x%04x", e); return e; }
 static void tex_dump(int n, int w, int h, const uint8_t *px) {
+  if (!g_cfg.debug) return;
   /* estatistica + miniatura BMP (ate 256 px) para ver se o conteudo da textura chegou certo */
   unsigned long sr = 0, sg = 0, sb = 0, sa = 0, cnt = 0, white = 0;
   int step = (w * h > 65536) ? 7 : 1;
@@ -174,11 +176,11 @@ void gl_trace_frame(int on) { mtr = on; gl_trace = on; gtn = 0; dtn = 0; step_ac
 #define TR(...) do { if (gl_trace && gtn < 120) { gtn++; log_printf(__VA_ARGS__); } } while (0)
 static void d_glClear(GLbitfield m) { TR("[s] Clear %x cor=%.2f,%.2f,%.2f,%.2f", m, g_cc[0]/65536.f, g_cc[1]/65536.f, g_cc[2]/65536.f, g_cc[3]/65536.f); glClear(m);
   if ((m & 0x4000) && !g_stretch && OFF_X > 0) {   /* a cor de limpeza do jogo (ex.: branco nos logos) nao pode vazar nas faixas laterais */
-    GLint sb[4]; GLboolean was = glIsEnabled(GL_SCISSOR_TEST); glGetIntegerv(GL_SCISSOR_BOX, sb);
-    glEnable(GL_SCISSOR_TEST); glClearColor(0.f, 0.f, 0.f, 1.f);
+    GLint sb[4]; GLboolean was = glIsEnabled(0x0C11); glGetIntegerv(0x0C10, sb);
+    glEnable(0x0C11); glClearColor(0.f, 0.f, 0.f, 1.f);
     glScissor(0, 0, OFF_X, SCR_H); glClear(GL_COLOR_BUFFER_BIT);
     glScissor(SCR_W - OFF_X, 0, OFF_X, SCR_H); glClear(GL_COLOR_BUFFER_BIT);
-    glScissor(sb[0], sb[1], sb[2], sb[3]); if (!was) glDisable(GL_SCISSOR_TEST);
+    glScissor(sb[0], sb[1], sb[2], sb[3]); if (!was) glDisable(0x0C11);
     glClearColorx(g_cc[0], g_cc[1], g_cc[2], g_cc[3]);
   } }
 static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void *tp_p;
@@ -299,6 +301,14 @@ static void texmat_fix_end(int f) { (void)f; }
 /* modo de controles fisicos: esconde os controles de tela (direcional, tiro, trocar arma, extra) e leva turbo e missil para o
    canto inferior direito como indicadores. Atua sobre os quadros 2D do HUD (matriz com escala 1/256, translacao = pixel). */
 volatile int g_hud_phys;
+volatile int g_main_menu;
+/* menu inicial: icone/rotulo do OpenFeint (canto inferior esquerdo) e o selo "Galaxy on Fire 2 Out Now!" (canto superior direito); coords do jogo 480x320 */
+static const struct { int x0, y0, x1, y1; } mb[] = { { 8, 232, 108, 312 }, { 340, 12, 476, 92 } };
+int gl_menu_blocked(int gx, int gy) {
+  if (!g_main_menu) return 0;
+  for (unsigned i = 0; i < sizeof mb / sizeof *mb; i++) if (gx >= mb[i].x0 && gx <= mb[i].x1 && gy >= mb[i].y0 && gy <= mb[i].y1) return 1;
+  return 0;
+}
 static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
   { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 2, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
   { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 36, 240, "missil" } };
@@ -334,7 +344,7 @@ static void hud_draw_panel(void) {
 }
 /* retorna 1 = nao desenhar; 2 = desenhar deslocado (preenche dx,dy em pixels); 0 = normal */
 static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, float *dy) {
-  if (!g_hud_phys || cap_b71 || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2) return 0;
+  if ((!g_hud_phys && !g_main_menu) || cap_b71 || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2) return 0;
   float mv[16]; glGetFloatv(0x0BA6, mv);
   if (fabsf(mv[0] * 65536.f - 256.f) > 2.f || fabsf(mv[5] * 65536.f - 256.f) > 2.f) return 0;
   const uint16_t *ix = (const uint16_t *)i; int st = vp_st ? vp_st : vp_sz * 4;
@@ -343,6 +353,11 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
     if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
   float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f;
   float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
+  if (g_main_menu) {
+    int hide = gl_menu_blocked((int)cx2, (int)cy2);
+    if (hud_log_n < 160) { hud_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, hide ? "oculto" : "mantido"); }
+    return hide ? 1 : 0;
+  }
   /* painel da arma + botao de tiro e um unico desenho (172x81): corta a parte do botao de tiro (x > 402) */
   if (qw > 150.f && qw < 200.f && qh > 65.f && qh < 100.f && cx2 > 340.f && cx2 < 440.f && cy2 > 250.f) {
     if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] painel da arma substituido centro=(%.0f,%.0f)", cx2, cy2); }
@@ -503,7 +518,7 @@ void gl_film_start(void) {
   memset(film, 0, 960 * 544 * 3); film_n = 0; film_id++;
 }
 void gl_film_add(void) {
-  if (!film || film_n >= 16) return;
+  if (!g_cfg.debug || !film || film_n >= 16) return;
   const int W = SCR_W, H = SCR_H;
   uint8_t *px = (uint8_t *)malloc(W * H * 4); if (!px) return;
   glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px);

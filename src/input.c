@@ -244,7 +244,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     float dx = 0, dy = 0;
     if (b & SCE_CTRL_LEFT) dx -= 3; if (b & SCE_CTRL_RIGHT) dx += 3; if (b & SCE_CTRL_UP) dy -= 3; if (b & SCE_CTRL_DOWN) dy += 3;
     cx += dx; cy += dy; if (cx < 0) cx = 0; if (cx > GW - 1) cx = GW - 1; if (cy < 0) cy = 0; if (cy > GH - 1) cy = GH - 1;
-    int down = (b & SCE_CTRL_CROSS) != 0;
+    int down = (b & SCE_CTRL_CROSS) != 0 && !gl_menu_blocked((int)cx, (int)cy);
     int ix = (int)cx, iy = (int)cy; flipc(&ix, &iy);
     if (down && !cross_down) gcall((uint32_t)(uintptr_t)begin, am, ix, iy, 100);
     else if (down && (dx != 0 || dy != 0)) gcall((uint32_t)(uintptr_t)move, am, ix, iy, 100);
@@ -257,7 +257,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &td, 1) > 0) {
     int seen[8]; int nseen = 0;
     for (int i = 0; i < td.reportNum && i < 6; i++) {
-      int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); flipc(&gx, &gy); footer_snap(&gx, &gy);
+      int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); if (gl_menu_blocked(gx, gy)) continue; flipc(&gx, &gy); footer_snap(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
       if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
@@ -278,8 +278,8 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 static int game_screen(const char **why) {
   /* Modulos reconhecidos pela identidade da vtable (endereco do __ZTV+8 no binario original). A versao anterior varria 48 palavras
      da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
-  const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D;
-  *why = "?";
+  const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D, VT_MENU = 0x16c020u + D;   /* MMainMenu */
+  *why = "?"; g_main_menu = 0;
   if (!g_am_cur) return 0;
   uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
   if (st != 6) { *why = "carregando"; return 0; }
@@ -287,6 +287,7 @@ static int game_screen(const char **why) {
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
+  g_main_menu = (vt == VT_MENU);
   if (vt == VT_GAME) {
     if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
     *why = "voo"; return 2;

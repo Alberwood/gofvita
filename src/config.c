@@ -10,7 +10,7 @@
 
 #define CFG_FILE "ux0:data/gof/config.txt"
 #define LANG_DIR "ux0:data/gof/lang"
-gof_cfg_t g_cfg = { "en", 0 };
+gof_cfg_t g_cfg = { "en", 0, 0 };
 int g_cfg_mode;
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
@@ -41,7 +41,10 @@ static void apply(const char *s, int *changed) {
     int ok = 1; for (char *c = v; *c; c++) if (!((*c >= 'a' && *c <= 'z') || *c == '-' || *c == '_')) ok = 0;
     if (ok && strlen(v) < sizeof g_cfg.lang && strcmp(v, g_cfg.lang)) { strcpy(g_cfg.lang, v); *changed = 1; }
   }
-  /* "full" (esticar 2D) removido na 6A: telas 2D mantem proporcao */
+  if (find_kv(s, "debug", v, sizeof v)) {
+    int d = (!strcmp(v, "1") || !strcmp(v, "on") || !strcmp(v, "true")) ? 1 : 0;
+    if (d != g_cfg.debug) { g_cfg.debug = d; *changed = 1; }
+  }
   if (find_kv(s, "ctrl", v, sizeof v)) {
     int c = (!strncmp(v, "phys", 4) || !strcmp(v, "1") || !strncmp(v, "fis", 3)) ? 1 : 0;
     if (c != g_cfg.ctrl) { g_cfg.ctrl = c; *changed = 1; }
@@ -50,7 +53,13 @@ static void apply(const char *s, int *changed) {
 
 void config_save(void) {
   FILE *f = fopen(CFG_FILE, "wb"); if (!f) return;
-  fprintf(f, "lang=%s\nctrl=%s\nfull=%d\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch", g_full_enable); fclose(f);
+  fprintf(f, "lang=%s\nctrl=%s\ndebug=%d\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch", g_cfg.debug ? 1 : 0); fclose(f);
+}
+
+int config_peek_debug(void) {
+  FILE *f = fopen(CFG_FILE, "rb"); if (!f) return 0;
+  char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f);
+  char v[8]; return find_kv(buf, "debug", v, sizeof v) && !strcmp(v, "1");
 }
 
 void config_init(void) {
@@ -72,7 +81,7 @@ void config_init(void) {
   if (!exists(CFG_FILE)) config_save();
   g_cfg_mode = strstr(param, "-config") != NULL;
   char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
-  log_printf("[cfg] idioma=%s (%s) controles=%s", g_cfg.lang, exists(p) ? "arquivo ok" : "arquivo NAO encontrado, usando ingles", g_cfg.ctrl ? "fisico" : "touch");
+  log_printf("[cfg] idioma=%s (%s) controles=%s debug=%d", g_cfg.lang, exists(p) ? "arquivo ok" : "arquivo NAO encontrado, usando ingles", g_cfg.ctrl ? "fisico" : "touch", g_cfg.debug);
 }
 
 const char *config_lang_path(const char *orig) {

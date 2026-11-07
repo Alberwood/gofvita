@@ -7,6 +7,7 @@
 #include <psp2/io/dirent.h>
 #include <psp2/rtc.h>
 #include "log.h"
+#include "config.h"
 #define LOG_DIR  "ux0:data/gof/logs"
 #define LOG_KEEP 12   /* quantos logs de cada tipo ficam guardados */
 static FILE *lf;
@@ -35,13 +36,16 @@ static void prune(const char *prefix) {
 /* prefixo: "log" (jogo) ou "log_config" (tela de configuracoes). Arquivo: ux0:data/gof/logs/<prefixo>_AAAAMMDD_HHMMSS.txt */
 void log_open(const char *prefix) {
   char path[200]; SceDateTime t; memset(&t, 0, sizeof t);
-  sceIoMkdir("ux0:data/gof", 0777); sceIoMkdir(LOG_DIR, 0777);
+  sceIoMkdir("ux0:data/gof", 0777);
+  sceIoMkdir(LOG_DIR, 0777);                          /* as capturas de tela (R+triangulo) tambem usam esta pasta */
+  if (!config_peek_debug()) return;                    /* depuracao desligada: nenhum log e gravado */
   sceRtcGetCurrentClockLocalTime(&t);
   snprintf(path, sizeof path, LOG_DIR "/%s_%04d%02d%02d_%02d%02d%02d.txt", prefix, t.year, t.month, t.day, t.hour, t.minute, t.second);
   prune(prefix);
   lf = fopen(path, "w");
 }
 void log_printf(const char *fmt, ...) {
+  if (!lf) return;
   char b[512];
   va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
   if (lf) { fputs(b, lf); fputc('\n', lf); fflush(lf); }
