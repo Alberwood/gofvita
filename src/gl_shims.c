@@ -172,7 +172,15 @@ static int step_active;
 static int gl_trace, gtn, dtn;
 void gl_trace_frame(int on) { mtr = on; gl_trace = on; gtn = 0; dtn = 0; step_active = on && g_want_steps; g_want_steps = 0; }
 #define TR(...) do { if (gl_trace && gtn < 120) { gtn++; log_printf(__VA_ARGS__); } } while (0)
-static void d_glClear(GLbitfield m) { TR("[s] Clear %x cor=%.2f,%.2f,%.2f,%.2f", m, g_cc[0]/65536.f, g_cc[1]/65536.f, g_cc[2]/65536.f, g_cc[3]/65536.f); glClear(m); }
+static void d_glClear(GLbitfield m) { TR("[s] Clear %x cor=%.2f,%.2f,%.2f,%.2f", m, g_cc[0]/65536.f, g_cc[1]/65536.f, g_cc[2]/65536.f, g_cc[3]/65536.f); glClear(m);
+  if ((m & 0x4000) && !g_stretch && OFF_X > 0) {   /* a cor de limpeza do jogo (ex.: branco nos logos) nao pode vazar nas faixas laterais */
+    GLint sb[4]; GLboolean was = glIsEnabled(GL_SCISSOR_TEST); glGetIntegerv(GL_SCISSOR_BOX, sb);
+    glEnable(GL_SCISSOR_TEST); glClearColor(0.f, 0.f, 0.f, 1.f);
+    glScissor(0, 0, OFF_X, SCR_H); glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(SCR_W - OFF_X, 0, OFF_X, SCR_H); glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(sb[0], sb[1], sb[2], sb[3]); if (!was) glDisable(GL_SCISSOR_TEST);
+    glClearColorx(g_cc[0], g_cc[1], g_cc[2], g_cc[3]);
+  } }
 static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void *tp_p;
 static GLint vp_sz; static GLenum vp_t; static GLsizei vp_st; static const void *vp_p;
 static GLint cp_sz; static GLenum cp_t; static GLsizei cp_st; static const void *cp_p;
@@ -293,15 +301,15 @@ static void texmat_fix_end(int f) { (void)f; }
 volatile int g_hud_phys;
 static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
   { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 2, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
-  { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 36, 222, "missil" } };
+  { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 36, 240, "missil" } };
 static int hud_log_n;
 
 /* painel (fundo) do nome/icone da arma em modo fisico: desenhado por nos, arredondado nas duas pontas, junto da borda direita */
-#define PN_X0 338.f
+#define PN_X0 328.f
 #define PN_X1 466.f
 #define PN_Y0 280.f
 #define PN_Y1 306.f
-#define PN_DX 22.f   /* deslocamento do icone e do nome da arma */
+#define PN_DX 30.f   /* deslocamento do icone e do nome da arma */
 static void hud_draw_panel(void) {
   enum { SEG = 10, NP = 2 * (SEG + 1) };
   float r = (PN_Y1 - PN_Y0) / 2.f, cy = (PN_Y0 + PN_Y1) / 2.f; float pts[NP * 2]; int k = 0;
