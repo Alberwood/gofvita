@@ -33,7 +33,7 @@ extern volatile int g_frame;
 #define STICK_R 38
 enum { VT_STICK, VT_FIRE, VT_TURBO, VT_MISSILE, VT_WEAPON, VT_EXTRA, VT_PAUSE, VT_N };
 static const int btn_pos[VT_N][2] = {
-  {STICK_X, STICK_Y}, {436, 270}, {124, 290}, {380, 255}, {371, 292}, {448, 223}, {449, 29} };
+  {STICK_X, STICK_Y}, {436, 270}, {124, 290}, {380, 255}, {360, 289}, {448, 223}, {449, 29} };
 
 static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;
@@ -205,6 +205,17 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   unsigned pressed = b & ~prev_btn; prev_btn = b;
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
+  /* ajuda de teste (so com a Depuracao ligada): L+R+SELECT soma 50000 creditos (Status::changeCredits) */
+  if (g_cfg.debug && (b & SCE_CTRL_LTRIGGER) && (b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_SELECT)) {
+    const uint32_t D = 0x8FFFF000u;
+    uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D), st = 0;
+    if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
+    if (st >= 0x81000000u && st < 0xa0000000u) {
+      int before = *(volatile int *)(uintptr_t)st;
+      gcall(0x5e09bu + D, st, 50000, 0, 0);
+      log_printf("[cheat] creditos %d -> %d", before, *(volatile int *)(uintptr_t)st);
+    } else log_printf("[cheat] Status indisponivel (slot=%08x)", slot);
+  }
 
   float ax = (pad.lx - 128) / 128.0f, ay = (pad.ly - 128) / 128.0f;
   int stick_on = (ax > 0.2f || ax < -0.2f || ay > 0.2f || ay < -0.2f);
