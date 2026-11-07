@@ -44,6 +44,17 @@ void log_open(const char *prefix) {
   prune(prefix);
   lf = fopen(path, "w");
 }
+/* caminho de uma captura de tela: ux0:data/gof/screenshots/shot_AAAAMMDD_HHMMSS.bmp (sufixo _N se houver mais de uma no mesmo segundo) */
+void log_shot_path(char *out, int n) {
+  SceDateTime t; memset(&t, 0, sizeof t); sceRtcGetCurrentClockLocalTime(&t);
+  sceIoMkdir("ux0:data/gof", 0777); sceIoMkdir("ux0:data/gof/screenshots", 0777);
+  static char last[40]; static int rep;
+  char stamp[40]; snprintf(stamp, sizeof stamp, "%04d%02d%02d_%02d%02d%02d", t.year, t.month, t.day, t.hour, t.minute, t.second);
+  if (!strcmp(stamp, last)) rep++; else { rep = 0; strcpy(last, stamp); }
+  if (rep) snprintf(out, n, "ux0:data/gof/screenshots/shot_%s_%d.bmp", stamp, rep);
+  else snprintf(out, n, "ux0:data/gof/screenshots/shot_%s.bmp", stamp);
+}
+
 void log_printf(const char *fmt, ...) {
   if (!lf) return;
   char b[512];

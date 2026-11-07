@@ -49,9 +49,8 @@ static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
 int main(void) {
   power_boost();
   splash_show();
-  { char prm[1100]; memset(prm, 0, sizeof prm); sceAppMgrGetAppParam(prm);
-    /* a tela de configuracoes tem log proprio: nao apaga o log da ultima partida */
-    log_open(strstr(prm, "-config") ? "log_config" : "log"); }
+  /* a tela de configuracoes tem log proprio: nao apaga o log da ultima partida */
+  log_open(strstr(config_launch_param(), "-config") ? "log_config" : "log");
   log_printf("GoF Vita fase 0 (build " __DATE__ " " __TIME__ ")");
 
 

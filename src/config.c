@@ -56,6 +56,13 @@ void config_save(void) {
   fprintf(f, "lang=%s\nctrl=%s\ndebug=%d\n", g_cfg.lang, g_cfg.ctrl ? "physical" : "touch", g_cfg.debug ? 1 : 0); fclose(f);
 }
 
+/* sceAppMgrGetAppParam so entrega o parametro na primeira chamada: le uma vez e guarda (a tela de configuracoes depende disso) */
+const char *config_launch_param(void) {
+  static char prm[1100]; static int done;
+  if (!done) { done = 1; memset(prm, 0, sizeof prm); sceAppMgrGetAppParam(prm); }
+  return prm;
+}
+
 int config_peek_debug(void) {
   FILE *f = fopen(CFG_FILE, "rb"); if (!f) return 0;
   char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f);
@@ -73,9 +80,8 @@ void config_init(void) {
   { char d[96]; snprintf(d, sizeof d, LANG_DIR "/pt.lang"); if (!exists(d)) copy_file("app0:data/pt.lang", d); }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
   FILE *f = fopen(CFG_FILE, "rb");
   if (f) { char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); int ch = 0; apply(buf, &ch); }
-  char param[1100]; memset(param, 0, sizeof param);
-  int r = sceAppMgrGetAppParam(param);
-  log_printf("[cfg] parametro de lancamento (ret=%d): '%s'", r, param);
+  const char *param = config_launch_param();
+  log_printf("[cfg] parametro de lancamento: '%s'", param);
   int changed = 0; apply(param, &changed);
   if (changed || !f) config_save();
   if (!exists(CFG_FILE)) config_save();

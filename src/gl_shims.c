@@ -303,7 +303,7 @@ static void texmat_fix_end(int f) { (void)f; }
 volatile int g_hud_phys;
 volatile int g_main_menu;
 /* menu inicial: icone/rotulo do OpenFeint (canto inferior esquerdo) e o selo "Galaxy on Fire 2 Out Now!" (canto superior direito); coords do jogo 480x320 */
-static const struct { int x0, y0, x1, y1; } mb[] = { { 8, 232, 108, 312 }, { 340, 12, 476, 92 } };
+static const struct { int x0, y0, x1, y1; } mb[] = { { 12, 236, 104, 306 }, { 346, 14, 472, 86 } };
 int gl_menu_blocked(int gx, int gy) {
   if (!g_main_menu) return 0;
   for (unsigned i = 0; i < sizeof mb / sizeof *mb; i++) if (gx >= mb[i].x0 && gx <= mb[i].x1 && gy >= mb[i].y0 && gy <= mb[i].y1) return 1;
@@ -354,7 +354,9 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f;
   float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
   if (g_main_menu) {
-    int hide = gl_menu_blocked((int)cx2, (int)cy2);
+    /* so pecas pequenas do atlas da interface: as linhas de varredura e o fundo tambem sao desenhados nessas areas e devem ficar */
+    int atlas = cur_tex < TDIM_N && tdim[cur_tex].w >= 512 && tdim[cur_tex].h >= 512;
+    int hide = atlas && qw <= 110 && qh <= 60 && gl_menu_blocked((int)cx2, (int)cy2);
     if (hud_log_n < 160) { hud_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, hide ? "oculto" : "mantido"); }
     return hide ? 1 : 0;
   }
