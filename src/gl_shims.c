@@ -60,6 +60,11 @@ static void tex_dump(int n, int w, int h, const uint8_t *px) {
 static int cur_frame_n;
 #define TDIM_N 4096
 static struct { uint16_t w, h; } tdim[TDIM_N];
+/* nomes de textura "do jogo" (sequencia igual a do iOS: menor nome livre) -> ids reais do vitaGL.
+   O jogo guarda o nome da textura da fonte e o reutiliza depois de recarregar os recursos; com a delecao adiada o vitaGL
+   entregava ids diferentes e a fonte passava a apontar para outra textura (texto vira blocos cinza). */
+static GLuint vmap[TDIM_N]; static uint8_t vused[TDIM_N];
+static GLuint v2r(GLuint v) { return (v && v < TDIM_N && vused[v]) ? vmap[v] : v; }
 static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h, GLint b, GLenum f, GLenum ty, const void *px) {
   { GLuint id = cur_tex; if (lv == 0 && id < TDIM_N) { tdim[id].w = (uint16_t)w; tdim[id].h = (uint16_t)h; } }
   if (tex_n >= 40 && tex_n < 600 && lv == 0) log_printf("[tex+] q=%d id=%u #%d %dx%d fmt=%x type=%x", cur_frame_n, cur_tex, tex_n + 1, w, h, f, ty);
@@ -274,11 +279,11 @@ void gl_last_draw_dump(void) {
 static int bind_log_n; static unsigned bind_fix_total;
 static int texmat_fix_begin(void) {
   if (!cap_de1 || !cur_tex) return 0;
-  GLint b = (GLint)cur_tex; glGetIntegerv(0x8069, &b);
-  if ((GLuint)b == cur_tex) return 0;
+  GLint b = (GLint)v2r(cur_tex); glGetIntegerv(0x8069, &b);
+  if ((GLuint)b == v2r(cur_tex)) return 0;
   bind_fix_total++;
   if (bind_log_n < 100 || (bind_fix_total % 2000) == 0) { bind_log_n++; log_printf("[bind] q=%d real=%d jogo=%u (%ux%u) -> religada (total %u)", cur_frame_n, b, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, bind_fix_total); }
-  glBindTexture(GL_TEXTURE_2D, cur_tex);
+  glBindTexture(GL_TEXTURE_2D, v2r(cur_tex));
   return 0;
 }
 static void texmat_fix_end(int f) { (void)f; }
@@ -321,7 +326,7 @@ static void d_glDisable(GLenum c) {
 static void d_glEnableClientState(GLenum c) { if (c==0x8074) arr_vtx=1; if (c==0x8078) arr_tc=1; if (c==0x8076) arr_col=1; if (c==0x8075) arr_nrm=1; glEnableClientState(c); }
 static void d_glNormalPointer(GLenum t, GLsizei st, const void *p) { np_t = t; np_st = st; np_p = p; glNormalPointer(t, st, p); }
 static void d_glDisableClientState(GLenum c) { if (c==0x8074) arr_vtx=0; if (c==0x8078) arr_tc=0; if (c==0x8076) arr_col=0; if (c==0x8075) arr_nrm=0; glDisableClientState(c); }
-static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); cur_tex = id; glBindTexture(t, id); }
+static void d_glBindTexture(GLenum t, GLuint id) { TR("[s] BindTexture %u", id); cur_tex = id; glBindTexture(t, v2r(id)); }
 static void d_glColor4x(GLfixed r, GLfixed g, GLfixed b, GLfixed a) { cur_col[0]=r; cur_col[1]=g; cur_col[2]=b; cur_col[3]=a; glColor4x(r, g, b, a); }
 static void d_glColor4ub(GLubyte r, GLubyte g, GLubyte b, GLubyte a) { cur_col[0]=r*257; cur_col[1]=g*257; cur_col[2]=b*257; cur_col[3]=a*257; glColor4ub(r, g, b, a); }
 static void d_glBlendFunc(GLenum a, GLenum b) { TR("[s] BlendFunc %x %x", a, b); bf_s = a; bf_d = b; glBlendFunc(a, b); }
@@ -332,8 +337,25 @@ static void d_glTexEnvx(GLenum t, GLenum p, GLfixed v) { TR("[s] TexEnvx %x %x %
 static void d_glVertexPointer(GLint sz, GLenum t, GLsizei st, const void *p) { vp_sz=sz; vp_t=t; vp_st=st; vp_p=p; glVertexPointer(sz, t, st, p); }
 static GLint tp_sz; static GLenum tp_t; static GLsizei tp_st; static const void *tp_p;
 static void d_glTexCoordPointer(GLint sz, GLenum t, GLsizei st, const void *p) { tp_sz = sz; tp_t = t; tp_st = st; tp_p = p; tp_sz=sz; tp_t=t; tp_st=st; tp_p=p; glTexCoordPointer(sz, t, st, p); }
-static void d_glGenTextures(GLsizei n, GLuint *ids) { glGenTextures(n, ids); if (gen_n++ < 80) log_printf("[gen] n=%d -> %u", n, n > 0 ? ids[0] : 0); }
-static void d_glDeleteTextures(GLsizei n, const GLuint *ids) { if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0); for (int i = 0; i < n; i++) { if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; } dq[dq_n].id = ids[i]; dq[dq_n].fr = cur_frame_n; dq_n++; } }
+static void d_glGenTextures(GLsizei n, GLuint *ids) {
+  for (GLsizei i = 0; i < n; i++) {
+    GLuint v = 1; while (v < TDIM_N && vused[v]) v++;
+    GLuint r = 0; glGenTextures(1, &r);
+    if (v >= TDIM_N) { ids[i] = r; continue; }
+    vused[v] = 1; vmap[v] = r; tdim[v].w = tdim[v].h = 0; ids[i] = v;
+  }
+  if (gen_n++ < 80) log_printf("[gen] n=%d -> %u (real %u)", n, n > 0 ? ids[0] : 0, n > 0 ? v2r(ids[0]) : 0);
+}
+static void d_glDeleteTextures(GLsizei n, const GLuint *ids) {
+  if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0);
+  for (int i = 0; i < n; i++) {
+    GLuint v = ids[i], r = v2r(v);
+    if (v && v < TDIM_N && vused[v]) { vused[v] = 0; vmap[v] = 0; tdim[v].w = tdim[v].h = 0; }
+    if (!r) continue;
+    if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; }
+    dq[dq_n].id = r; dq[dq_n].fr = cur_frame_n; dq_n++;
+  }
+}
 static void d_glColorPointer(GLint sz, GLenum t, GLsizei st, const void *p) { TR("[p] Color size=%d type=%x stride=%d", sz, t, st); cp_sz = sz; cp_t = t; cp_st = st; cp_p = p; glColorPointer(sz, t, st, p); }
 static void d_glMultMatrixx(const GLfixed *m) { TR("[m] MultMatrixx modo=%x m0=%d m5=%d m10=%d m12=%d m13=%d m14=%d", (unsigned)cur_mode, m[0], m[5], m[10], m[12], m[13], m[14]); glMultMatrixx(m); }
 static void d_glScalex(GLfixed x, GLfixed y, GLfixed z) { TR("[m] Scalex modo=%x %d %d %d", (unsigned)cur_mode, x, y, z); glScalex(x, y, z); }
