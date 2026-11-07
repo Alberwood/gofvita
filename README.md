@@ -11,7 +11,7 @@
   <a href="#credits">Credits</a>
 </p>
 
-> 🇧🇷 Versão em português: [leiame.md](leiame.md)
+> 🇧🇷 Versão em português: [LEIAME.md](LEIAME.md)
 
 This project is a loader that runs the **iOS binary of Galaxy on Fire 3D**
 (IPA, version **1.1.5**) directly on the PS Vita. It provides compatibility
