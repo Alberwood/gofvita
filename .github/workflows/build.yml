@@ -51,7 +51,16 @@ jobs:
         if: failure()
         run: cmake --build build --verbose 2>&1 | grep -iE "error|undefined|cannot find|no such" | head -40
 
+      - name: 4 - nomear o VPK como o atalho ("Galaxy on Fire (<fase>)")
+        id: nome
+        run: |
+          FASE=$(sed -n 's/^set(GOF_PHASE "\(.*\)")/\1/p' CMakeLists.txt)
+          mkdir -p out
+          cp build/GoFVita00.vpk "out/Galaxy on Fire (${FASE}).vpk"
+          echo "nome=Galaxy on Fire (${FASE})" >> "$GITHUB_OUTPUT"
+          ls -l out
+
       - uses: actions/upload-artifact@v4
         with:
-          name: GoFVita00
-          path: build/GoFVita00.vpk
+          name: ${{ steps.nome.outputs.nome }}
+          path: out
