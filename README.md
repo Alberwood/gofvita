@@ -1,162 +1,206 @@
-==============================================================
- Galaxy on Fire 3D  -  PS Vita
- Carregador (loader) do binario iOS, versao do jogo: 1.1.5
-==============================================================
+<h1 align="center">Galaxy on Fire 3D · PS Vita IPA Loader</h1>
 
-Este VPK NAO contem o jogo. Ele executa o proprio binario do
-Galaxy on Fire 3D para iOS (IPA) dentro do Vita, com camadas de
-compatibilidade (Objective-C, OpenGL ES 1.1, audio, entrada).
-Voce precisa fornecer o seu proprio arquivo IPA.
+<p align="center">
+  <a href="#features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#game-version">Game version</a> •
+  <a href="#settings">Settings</a> •
+  <a href="#controls">Controls</a> •
+  <a href="#files-and-folders">Files</a> •
+  <a href="#building">Building</a> •
+  <a href="#credits">Credits</a>
+</p>
 
---------------------------------------------------------------
-1. REQUISITOS
---------------------------------------------------------------
- - PS Vita / PS TV com homebrew habilitado (HENkaku/Enso) e
-   "homebrew nao seguro" ativado.
- - Plugin kubridge (kubridge.skprx) instalado e carregado no
-   taiHEN (config.txt, secao *KERNEL). Ele e necessario para
-   mapear a memoria do jogo nos enderecos exigidos pelo binario.
- - Espaco livre em ux0: o suficiente para o IPA e para os
-   arquivos extraidos dele (reserve pelo menos 150 MB).
- - O arquivo IPA da versao 1.1.5 do Galaxy on Fire 3D (iOS).
+> 🇧🇷 Versão em português: [leiame.md](leiame.md)
 
---------------------------------------------------------------
-2. INSTALACAO
---------------------------------------------------------------
- 1) Instale o arquivo GoFVita00.vpk com o VitaShell.
- 2) Copie o IPA para o Vita, com EXATAMENTE este nome:
+This project is a loader that runs the **iOS binary of Galaxy on Fire 3D**
+(IPA, version **1.1.5**) directly on the PS Vita. It provides compatibility
+layers for Objective-C, OpenGL ES 1.1, audio and input, so the original
+ARMv6 executable runs without being rewritten.
 
-        ux0:data/gof/GalaxyOnFire.ipa
+**This VPK does not contain the game.** You must provide your own, legally
+obtained IPA file.
 
- 3) Abra "Galaxy on Fire" na LiveArea.
+Disclaimer
+----------------
 
-Na PRIMEIRA execucao o jogo extrai os dados do IPA para
-ux0:data/gof/app (marca de conclusao: ".done"). Isso leva
-alguns segundos a mais; as proximas aberturas sao rapidas.
-Se a extracao for interrompida, apague a pasta
-ux0:data/gof/app e abra o jogo de novo.
+Galaxy on Fire and ABYSS are trademarks of FISHLABS Entertainment GmbH. This
+project is not affiliated with, endorsed by or sponsored by Fishlabs, and it
+does not distribute any game file. The authors do not promote or condone
+piracy.
 
---------------------------------------------------------------
-3. VERSAO DO JOGO (IPA)
---------------------------------------------------------------
- - 1.1.5 : versao em que o loader foi desenvolvido e testado.
- - 1.1.6 : AINDA NAO TESTADA. O loader usa enderecos e ajustes
-   especificos do binario 1.1.5; outra versao pode falhar ao
-   iniciar ou se comportar de forma estranha. Os testes com a
-   1.1.6 estao previstos para versoes futuras do projeto.
- - O IPA deve ser o original, descriptografado (sem FairPlay) e
-   para iPhone/iPod (ARMv6/ARMv7), nome interno
-   Payload/GalaxyOnFire.app/.
+Features
+----------------
 
---------------------------------------------------------------
-4. CONFIGURACOES (LiveArea)
---------------------------------------------------------------
-Na LiveArea, o botao "Configuracoes" abre a tela de
-configuracao do jogo:
+- Runs the unmodified iOS executable (IPA 1.1.5) on the Vita.
+- Touchscreen, physical buttons and analog stick support.
+- Portuguese translation (based on the Zeebo version), plus all original languages.
+- Configuration screen on the LiveArea (language and control mode).
+- "Physical" control mode: the on-screen flight controls are hidden, and only
+  the turbo and missile indicators (plus the weapon panel) stay on screen.
+- Screenshots (R + △) and per-run logs for bug reports.
 
- - Idioma   : Ingles, Alemao, Espanhol, Frances, Italiano e
-              Portugues (traducao baseada na versao Zeebo).
- - Controles: Toque ou Fisico.
-                 * Toque : botoes na tela (como no iOS).
-                 * Fisico: em voo esconde direcional, tiro,
-                   trocar arma e extra; turbo e missil ficam
-                   no canto inferior esquerdo como indicadores
-                   (os botoes fisicos funcionam nos dois casos).
+Installation
+----------------
 
-Navegacao: direcional cima/baixo escolhe a opcao; esquerda/
-direita ou X muda o valor; START salva e sai; O sai sem salvar.
-Depois de sair, abra o jogo normalmente pela LiveArea.
-As escolhas ficam em ux0:data/gof/config.txt.
+### 1. Install the dependencies
 
-Novos idiomas: coloque um arquivo "<nome>.lang" na pasta
-ux0:data/gof/lang (mesmo formato do gb.lang original: textos
-UTF-8, cada um precedido de 2 bytes de tamanho, 675 textos).
+| Dependency | What it is for | Where to get it |
+|---|---|---|
+| **HENkaku / Enso** with unsafe homebrew enabled | Runs homebrew on the Vita / PS TV | https://enso.henkaku.xyz/ |
+| **taiHEN** | Plugin framework (comes with HENkaku) | https://github.com/yifanlu/taiHEN |
+| **kubridge** (`kubridge.skprx`) | Maps the game memory at the addresses the binary requires | https://github.com/bythos14/kubridge/releases |
+| **libshacccg.suprx** | Shader compiler used by vitaGL; must be in `ur0:data/` | https://github.com/Rinnegatamante/ShaRKBR33D/releases |
+| **VitaShell** | Installs the VPK and copies files | https://github.com/TheOfficialFloW/VitaShell/releases |
+| *(optional)* **FdFix** (`fd_fix.skprx`) | Raises the open-file limit; do not use with rePatch | https://github.com/TheOfficialFloW/FdFix/releases |
+| *(optional)* **PSVshell** | Overclocking tool and performance overlay | https://github.com/Electry/PSVshell/releases |
 
---------------------------------------------------------------
-5. CONTROLES
---------------------------------------------------------------
-Menus / Hangar / Pausa:
-   Direcional ....... move o cursor
-   X ................ toca onde esta o cursor
-   Tela sensivel ao toque (frontal) funciona sempre.
+Install the plugins by copying the `.skprx` files to `ur0:tai/` and adding them
+to your `config.txt` under `*KERNEL`:
 
-Em voo:
-   Analogico esquerdo ... pilotar (direcional virtual)
-   Acelerometro ......... pilotar, se "Enable Touch" estiver
-                          desligado nas opcoes do jogo (calibre
-                          pelo menu do jogo, como no iOS)
-   X ..... atirar            Quadrado .. missil
-   O ..... turbo             Triangulo . trocar arma
-   R ..... botao extra       START ..... pausa
-   Direcional cima/baixo/esq/dir volta ao modo cursor (menus).
-   Mexer o analogico ou entrar em voo volta ao modo de voo.
+```
+*KERNEL
+ur0:tai/kubridge.skprx
+ur0:tai/fd_fix.skprx
+```
 
-Atalhos:
-   R + Triangulo ...... captura de tela (ux0:data/gof/logs/shot_NN.bmp)
-   L + R + START ...... sair do jogo
+Reboot the console afterwards. If `libshacccg.suprx` is not in `ur0:data/`,
+run ShaRKBR33D once to install it.
 
-A opcao "Inverted Controls" do jogo so afeta o modo toque, igual
-ao iOS; no acelerometro ela nao tem efeito (comportamento do
-original).
+You also need some free space in `ux0:` (at least 150 MB) for the IPA and the
+files extracted from it.
 
---------------------------------------------------------------
-6. ARQUIVOS E PASTAS (todos em ux0:data/gof/)
---------------------------------------------------------------
-   GalaxyOnFire.ipa  seu IPA (voce fornece)
-   app/              dados extraidos do IPA (automatico)
-   save/             saves e opcoes do jogo
-   lang/             arquivos de idioma (.lang)
-   config.txt        idioma e controles escolhidos
-   logs/             logs de execucao e arquivos de diagnostico
-                     (capturas de tela .bmp, tex_NN.bmp; ver abaixo)
-   noaudio.txt       (opcional) se existir, desliga o audio
-                     (somente para diagnostico)
+### 2. Install the game
 
-Para recomecar do zero: apague "app" (reextrai o IPA) e/ou
-"save" (apaga o progresso). Faca copia do "save" antes.
+1. Install `GoFVita00.vpk` with VitaShell.
+2. Copy your IPA to the Vita **with exactly this name**:
 
---------------------------------------------------------------
-7. DESEMPENHO
---------------------------------------------------------------
-O jogo ajusta o Vita para 444 MHz (CPU) / 222 MHz (GPU e barramento)
-ao abrir, o que acelera bastante o carregamento. A bateria
-dura menos do que em outros jogos.
+   ```
+   ux0:data/gof/GalaxyOnFire.ipa
+   ```
 
---------------------------------------------------------------
-8. LOGS E RELATO DE PROBLEMAS
---------------------------------------------------------------
-Cada execucao grava um log novo, com data e hora no nome:
+3. Open "Galaxy on Fire" from the LiveArea.
 
-   ux0:data/gof/logs/log_AAAAMMDD_HHMMSS.txt         (jogo)
-   ux0:data/gof/logs/log_config_AAAAMMDD_HHMMSS.txt  (configuracoes)
+On the first run the game extracts its data from the IPA into `ux0:data/gof/app`
+(a `.done` file marks completion). This takes a few extra seconds; later
+launches are fast. If the extraction is interrupted, delete the `app` folder
+and open the game again.
 
-Os 12 mais recentes de cada tipo sao mantidos; os mais antigos
-sao apagados automaticamente. Os arquivos .bmp de diagnostico
-(capturas de tela, texturas) ficam na mesma pasta logs/. Ao relatar um problema, envie o
-log da execucao em que ele ocorreu (veja a data/hora no nome)
-e descreva o que estava fazendo (ex.: "missao 12, no inicio").
+Game version
+----------------
 
---------------------------------------------------------------
-9. PROBLEMAS CONHECIDOS
---------------------------------------------------------------
- - Modo "Fisico": posicao/tamanho dos indicadores em ajuste (7c); o log traz linhas [hud].
- - Icones do OpenFeint e o aviso "Galaxy on Fire 2 Out Now!"
-   ainda aparecem no menu inicial.
- - Missao 12: corrigida na 6y (constante inteira rebaseada por
-   engano); aguardando confirmacao em teste.
- - Em casos raros o botao "Voltar" do Hangar (tela Info) pode
-   precisar de um segundo toque.
- - Mapa galactico: texto ilegivel (blocos) apos abrir a tela de
-   quadrantes/estacoes e paradas de alguns segundos ao abrir o
-   mapa; a 6z3 mapeia os ids de textura como no iOS (causa provavel); diagnosticos [bind], [tex+].
- - Versao 1.1.6 do jogo nao testada.
+- **1.1.5**: the version the loader was developed and tested with.
+- **1.1.6**: not tested yet. The loader uses addresses and fixes specific to the
+  1.1.5 binary, so another version may fail to start or misbehave. Tests with
+  1.1.6 are planned.
+- The IPA must be the original, decrypted (no FairPlay) iPhone/iPod build, with
+  the internal name `Payload/GalaxyOnFire.app/`.
 
---------------------------------------------------------------
-10. CREDITOS
---------------------------------------------------------------
- - Galaxy on Fire 3D: Fishlabs Entertainment GmbH. Este projeto
-   nao e afiliado a Fishlabs e nao distribui nenhum arquivo do
-   jogo; e preciso possuir uma copia legitima.
- - Tecnicas e bibliotecas: vitaSDK, vitaGL, taiHEN/kubridge,
-   minimp3 (decodificacao de musica).
- - Traducao em portugues baseada na versao Zeebo do jogo.
+Settings
+----------------
+
+The LiveArea "Settings" button opens the game configuration screen:
+
+- **Language:** English, German, Spanish, French, Italian and Portuguese.
+- **Controls:** Touch or Physical.
+  - *Touch*: on-screen buttons, as on iOS.
+  - *Physical*: in flight, hides the stick, fire, weapon switch and extra
+    buttons. Turbo and missile stay on screen as availability indicators
+    (the physical buttons work in both modes).
+
+Use up/down to pick an option, left/right or ✕ to change it, START to save and
+exit, ○ to exit without saving. Choices are stored in `ux0:data/gof/config.txt`.
+
+Extra languages: place a `<name>.lang` file in `ux0:data/gof/lang` (same format
+as the original `gb.lang`: UTF-8 texts, each preceded by 2 length bytes, 675
+texts).
+
+Controls
+----------------
+
+Menus / Hangar / Pause:
+
+| Input | Action |
+|---|---|
+| D-pad | Move the cursor |
+| ✕ | Tap where the cursor is |
+| Front touchscreen | Always works |
+
+In flight:
+
+| Input | Action |
+|---|---|
+| Left stick | Steer (virtual stick) |
+| Accelerometer | Steer, if "Enable Touch" is off in the game options |
+| ✕ | Fire |
+| □ | Missile |
+| ○ | Turbo |
+| △ | Switch weapon |
+| R | Extra button |
+| START | Pause |
+| D-pad | Back to cursor mode (menus) |
+
+Shortcuts: **R + △** takes a screenshot (`ux0:data/gof/logs/shot_NN.bmp`);
+**L + R + START** quits the game.
+
+The game's "Inverted Controls" option only affects touch mode, as on iOS.
+
+Files and folders
+----------------
+
+Everything lives in `ux0:data/gof/`:
+
+| Path | Contents |
+|---|---|
+| `GalaxyOnFire.ipa` | Your IPA (you provide it) |
+| `app/` | Data extracted from the IPA (automatic) |
+| `save/` | Game saves and options |
+| `lang/` | Language files (`.lang`) |
+| `config.txt` | Chosen language and controls |
+| `logs/` | Run logs, screenshots and diagnostic files |
+| `noaudio.txt` | (optional) if present, disables audio (diagnostics only) |
+
+To start over, delete `app` (re-extracts the IPA) and/or `save` (erases
+progress; back it up first).
+
+Performance
+----------------
+
+The game sets the Vita to 444 MHz (CPU) / 222 MHz (GPU and bus) on launch,
+which speeds up loading considerably. Battery life is shorter than in other games.
+
+Logs and bug reports
+----------------
+
+Each run writes a new log with the date and time in its name:
+
+```
+ux0:data/gof/logs/log_YYYYMMDD_HHMMSS.txt         (game)
+ux0:data/gof/logs/log_config_YYYYMMDD_HHMMSS.txt  (settings)
+```
+
+The 12 most recent of each kind are kept. When reporting a problem, send the
+log of the run where it happened and describe what you were doing
+(e.g. "mission 12, at the start").
+
+Building
+----------------
+
+The VPK is built with GitHub Actions: fork the repository, open the **Actions**
+tab, run the **build-vpk** workflow and download the VPK from the artifacts.
+The workflow uses the `vitasdk/vitasdk` image and builds zlib, the kubridge
+stubs, SceShaccCgExt, vitaShaRK, math-neon and
+[vitaGL](https://github.com/Rinnegatamante/vitaGL) before compiling the loader.
+
+Credits
+----------------
+
+- Galaxy on Fire 3D: Fishlabs Entertainment GmbH.
+- [vitaSDK](https://vitasdk.org/), [vitaGL](https://github.com/Rinnegatamante/vitaGL),
+  [taiHEN](https://github.com/yifanlu/taiHEN),
+  [kubridge](https://github.com/bythos14/kubridge),
+  [minimp3](https://github.com/lieff/minimp3) (music decoding).
+- Loader design inspired by the work of
+  [TheFloW](https://github.com/TheOfficialFloW/gtasa_vita) and the
+  [Galaxy on Fire 2 Vita port](https://github.com/v-atamanenko/gof2-vita).
+- Portuguese translation based on the Zeebo version of the game.
