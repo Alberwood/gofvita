@@ -293,8 +293,37 @@ static void texmat_fix_end(int f) { (void)f; }
 volatile int g_hud_phys;
 static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
   { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 2, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
-  { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 102, 288, "missil" } };
+  { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 36, 222, "missil" } };
 static int hud_log_n;
+
+/* painel (fundo) do nome/icone da arma em modo fisico: desenhado por nos, arredondado nas duas pontas, junto da borda direita */
+#define PN_X0 338.f
+#define PN_X1 466.f
+#define PN_Y0 280.f
+#define PN_Y1 306.f
+#define PN_DX 22.f   /* deslocamento do icone e do nome da arma */
+static void hud_draw_panel(void) {
+  enum { SEG = 10, NP = 2 * (SEG + 1) };
+  float r = (PN_Y1 - PN_Y0) / 2.f, cy = (PN_Y0 + PN_Y1) / 2.f; float pts[NP * 2]; int k = 0;
+  for (int s = 0; s <= SEG; s++) { float a = -1.5707963f + 3.1415926f * s / SEG; pts[k++] = PN_X1 - r + r * cosf(a); pts[k++] = cy + r * sinf(a); }
+  for (int s = 0; s <= SEG; s++) { float a = 1.5707963f + 3.1415926f * s / SEG; pts[k++] = PN_X0 + r + r * cosf(a); pts[k++] = cy + r * sinf(a); }
+  float v[(NP + 2) * 2]; v[0] = VX((PN_X0 + PN_X1) / 2.f); v[1] = cy * SC_NUM / SC_DEN;
+  for (int i = 0; i < NP; i++) { v[2 + i * 2] = VX(pts[i * 2]); v[3 + i * 2] = pts[i * 2 + 1] * SC_NUM / SC_DEN; }
+  v[2 + NP * 2] = v[2]; v[3 + NP * 2] = v[3];
+  glViewport(0, 0, SCR_W, SCR_H);
+  glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrthof(0, SCR_W, SCR_H, 0, -1, 1);
+  glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+  glDisable(GL_TEXTURE_2D); glDisable(GL_DEPTH_TEST); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_NORMAL_ARRAY);
+  glEnableClientState(GL_VERTEX_ARRAY); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glVertexPointer(2, GL_FLOAT, 0, v);
+  glColor4f(0.03f, 0.16f, 0.20f, 0.60f); glDrawArrays(GL_TRIANGLE_FAN, 0, NP + 2);
+  glLineWidth(2.f); glColor4f(0.25f, 0.80f, 0.85f, 0.95f); glVertexPointer(2, GL_FLOAT, 0, v + 2); glDrawArrays(GL_LINE_LOOP, 0, NP);
+  glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW); glPopMatrix(); glMatrixMode(cur_mode);
+  if (bf_s) glBlendFunc(bf_s, bf_d);
+  restore_game_state();
+  s_glViewport(g_vp[0], g_vp[1], g_vp[2], g_vp[3]);
+}
 /* retorna 1 = nao desenhar; 2 = desenhar deslocado (preenche dx,dy em pixels); 0 = normal */
 static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, float *dy) {
   if (!g_hud_phys || cap_b71 || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2) return 0;
@@ -308,9 +337,10 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
   /* painel da arma + botao de tiro e um unico desenho (172x81): corta a parte do botao de tiro (x > 402) */
   if (qw > 150.f && qw < 200.f && qh > 65.f && qh < 100.f && cx2 > 340.f && cx2 < 440.f && cy2 > 250.f) {
-    if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] painel da arma recortado centro=(%.0f,%.0f)", cx2, cy2); }
+    if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] painel da arma substituido centro=(%.0f,%.0f)", cx2, cy2); }
     return 3;
   }
+  if (qw < 34.f && qh < 24.f && cy2 > 284.f && cy2 < 302.f && cx2 > 316.f && cx2 < 425.f) { *dx = PN_DX; *dy = 0; return 2; }  /* icone e nome da arma */
   int best = -1; float bq = 1e9f;
   for (int b = 0; b < 6; b++) { float ddx = cx2 - hz[b].x, ddy = cy2 - hz[b].y, q = sqrtf(ddx * ddx + ddy * ddy) / hz[b].r; if (q < 1.f && q < bq) { bq = q; best = b; } }
   if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, (x1 - x0) * 256.f, (y1 - y0) * 256.f, cur_tex, best < 0 ? "mantido" : (hz[best].mode ? "indicador" : "oculto")); }
@@ -336,8 +366,8 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   float hdx = 0, hdy = 0; int hf = hud_filter(m, n, t, i, &hdx, &hdy);
   if (hf == 1) return;
   if (hf == 2) { float mv[16]; glGetFloatv(0x0BA6, mv); mv[12] += hdx / 65536.f; mv[13] += hdy / 65536.f; glPushMatrix(); glLoadMatrixf(mv); }
-  int sc_was = 0;
-  if (hf == 3) { sc_was = glIsEnabled(GL_SCISSOR_TEST); glEnable(GL_SCISSOR_TEST); glScissor(0, 0, VX(402), SCR_H); }
+  if (hf == 3) { hud_draw_panel(); return; }
+  if (hf == 2) { /* matriz ja ajustada acima */ }
   draw_diag(m, n, t, i);
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
@@ -346,7 +376,6 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   texmat_fix_end(tmf);
   if (hf == 2) glPopMatrix();
-  if (hf == 3 && !sc_was) glDisable(GL_SCISSOR_TEST);
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
