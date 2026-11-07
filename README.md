@@ -139,7 +139,7 @@ e descreva o que estava fazendo (ex.: "missao 12, no inicio").
 --------------------------------------------------------------
 9. PROBLEMAS CONHECIDOS
 --------------------------------------------------------------
- - Modo "Fisico": posicao/tamanho dos indicadores em ajuste (7b); o log traz linhas [hud].
+ - Modo "Fisico": posicao/tamanho dos indicadores em ajuste (7c); o log traz linhas [hud].
  - Icones do OpenFeint e o aviso "Galaxy on Fire 2 Out Now!"
    ainda aparecem no menu inicial.
  - Missao 12: corrigida na 6y (constante inteira rebaseada por
