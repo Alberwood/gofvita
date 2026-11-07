@@ -292,8 +292,8 @@ static void texmat_fix_end(int f) { (void)f; }
    canto inferior direito como indicadores. Atua sobre os quadros 2D do HUD (matriz com escala 1/256, translacao = pixel). */
 volatile int g_hud_phys;
 static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
-  { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 0, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
-  { 124, 290, 36, 1, 440, 296, "turbo" }, { 380, 255, 34, 1, 440, 250, "missil" } };
+  { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 2, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
+  { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 102, 288, "missil" } };
 static int hud_log_n;
 /* retorna 1 = nao desenhar; 2 = desenhar deslocado (preenche dx,dy em pixels); 0 = normal */
 static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, float *dy) {
@@ -305,10 +305,17 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vx = v[0] / 65536.f, vy = v[1] / 65536.f;
     if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
   float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f;
+  float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
+  /* painel da arma + botao de tiro e um unico desenho (172x81): corta a parte do botao de tiro (x > 402) */
+  if (qw > 150.f && qw < 200.f && qh > 65.f && qh < 100.f && cx2 > 340.f && cx2 < 440.f && cy2 > 250.f) {
+    if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] painel da arma recortado centro=(%.0f,%.0f)", cx2, cy2); }
+    return 3;
+  }
   int best = -1; float bq = 1e9f;
   for (int b = 0; b < 6; b++) { float ddx = cx2 - hz[b].x, ddy = cy2 - hz[b].y, q = sqrtf(ddx * ddx + ddy * ddy) / hz[b].r; if (q < 1.f && q < bq) { bq = q; best = b; } }
   if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, (x1 - x0) * 256.f, (y1 - y0) * 256.f, cur_tex, best < 0 ? "mantido" : (hz[best].mode ? "indicador" : "oculto")); }
   if (best < 0) return 0;
+  if (hz[best].mode == 2) return (qw >= 40.f || qh >= 40.f) ? 1 : 0;
   if (!hz[best].mode) return 1;
   *dx = (float)(hz[best].nx - hz[best].x); *dy = (float)(hz[best].ny - hz[best].y);
   return 2;
@@ -329,6 +336,8 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   float hdx = 0, hdy = 0; int hf = hud_filter(m, n, t, i, &hdx, &hdy);
   if (hf == 1) return;
   if (hf == 2) { float mv[16]; glGetFloatv(0x0BA6, mv); mv[12] += hdx / 65536.f; mv[13] += hdy / 65536.f; glPushMatrix(); glLoadMatrixf(mv); }
+  int sc_was = 0;
+  if (hf == 3) { sc_was = glIsEnabled(GL_SCISSOR_TEST); glEnable(GL_SCISSOR_TEST); glScissor(0, 0, VX(402), SCR_H); }
   draw_diag(m, n, t, i);
   int cpu = exp_on[2] ? cpu_texcoords(n, t, i) : 0;
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
@@ -337,6 +346,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   texmat_fix_end(tmf);
   if (hf == 2) glPopMatrix();
+  if (hf == 3 && !sc_was) glDisable(GL_SCISSOR_TEST);
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
