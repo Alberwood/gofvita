@@ -38,7 +38,7 @@ Features
 - Configuration screen on the LiveArea (language and control mode).
 - "Physical" control mode: the on-screen flight controls are hidden, and only
   the turbo and missile indicators (plus the weapon panel) stay on screen.
-- Screenshots (R + △) and per-run logs for bug reports.
+- Screenshots (R + △) and an optional debug mode that writes logs for bug reports.
 
 Installation
 ----------------
@@ -52,16 +52,14 @@ Installation
 | **kubridge** (`kubridge.skprx`) | Maps the game memory at the addresses the binary requires | https://github.com/bythos14/kubridge/releases |
 | **libshacccg.suprx** | Shader compiler used by vitaGL; must be in `ur0:data/` | https://github.com/Rinnegatamante/ShaRKBR33D/releases |
 | **VitaShell** | Installs the VPK and copies files | https://github.com/TheOfficialFloW/VitaShell/releases |
-| *(optional)* **FdFix** (`fd_fix.skprx`) | Raises the open-file limit; do not use with rePatch | https://github.com/TheOfficialFloW/FdFix/releases |
-| *(optional)* **PSVshell** | Overclocking tool and performance overlay | https://github.com/Electry/PSVshell/releases |
 
-Install the plugins by copying the `.skprx` files to `ur0:tai/` and adding them
-to your `config.txt` under `*KERNEL`:
+Nothing else is required: no other plugin, no overclocking tool (the game sets
+the clocks itself) and no patched files. Install kubridge by copying
+`kubridge.skprx` to `ur0:tai/` and adding it to your `config.txt` under `*KERNEL`:
 
 ```
 *KERNEL
 ur0:tai/kubridge.skprx
-ur0:tai/fd_fix.skprx
 ```
 
 Reboot the console afterwards. If `libshacccg.suprx` is not in `ur0:data/`,
@@ -72,7 +70,7 @@ files extracted from it.
 
 ### 2. Install the game
 
-1. Install `GoFVita00.vpk` with VitaShell.
+1. Install the VPK (`Galaxy on Fire (<version>).vpk`, the same name as the LiveArea bubble) with VitaShell.
 2. Copy your IPA to the Vita **with exactly this name**:
 
    ```
@@ -107,6 +105,8 @@ The LiveArea "Settings" button opens the game configuration screen:
   - *Physical*: in flight, hides the stick, fire, weapon switch and extra
     buttons. Turbo and missile stay on screen as availability indicators
     (the physical buttons work in both modes).
+- **Debug:** Off or On. When On, each run writes a log (and diagnostic images)
+  to `ux0:data/gof/logs/`. Leave it Off for normal play.
 
 Use up/down to pick an option, left/right or ✕ to change it, START to save and
 exit, ○ to exit without saving. Choices are stored in `ux0:data/gof/config.txt`.
@@ -157,8 +157,7 @@ Everything lives in `ux0:data/gof/`:
 | `save/` | Game saves and options |
 | `lang/` | Language files (`.lang`) |
 | `config.txt` | Chosen language and controls |
-| `logs/` | Run logs, screenshots and diagnostic files |
-| `noaudio.txt` | (optional) if present, disables audio (diagnostics only) |
+| `logs/` | Screenshots (always) and, with Debug On, run logs and diagnostic files |
 
 To start over, delete `app` (re-extracts the IPA) and/or `save` (erases
 progress; back it up first).
@@ -172,7 +171,8 @@ which speeds up loading considerably. Battery life is shorter than in other game
 Logs and bug reports
 ----------------
 
-Each run writes a new log with the date and time in its name:
+Turn **Debug** on in the settings screen (LiveArea "Settings" button) before
+reproducing a problem. Each run then writes a new log with the date and time in its name:
 
 ```
 ux0:data/gof/logs/log_YYYYMMDD_HHMMSS.txt         (game)

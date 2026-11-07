@@ -37,7 +37,7 @@ Recursos
 - Tela de configuração na LiveArea (idioma e modo de controle).
 - Modo de controle "Físico": os controles de voo na tela ficam escondidos e
   permanecem apenas os indicadores de turbo e míssil (e o painel da arma).
-- Capturas de tela (R + △) e logs por execução para relato de problemas.
+- Capturas de tela (R + △) e um modo de depuração opcional que grava logs para relato de problemas.
 
 Instalação
 ----------------
@@ -51,16 +51,15 @@ Instalação
 | **kubridge** (`kubridge.skprx`) | Mapeia a memória do jogo nos endereços exigidos pelo binário | https://github.com/bythos14/kubridge/releases |
 | **libshacccg.suprx** | Compilador de shaders usado pelo vitaGL; deve ficar em `ur0:data/` | https://github.com/Rinnegatamante/ShaRKBR33D/releases |
 | **VitaShell** | Instala o VPK e copia arquivos | https://github.com/TheOfficialFloW/VitaShell/releases |
-| *(opcional)* **FdFix** (`fd_fix.skprx`) | Aumenta o limite de arquivos abertos; não use com o rePatch | https://github.com/TheOfficialFloW/FdFix/releases |
-| *(opcional)* **PSVshell** | Overclock e informações de desempenho | https://github.com/Electry/PSVshell/releases |
 
-Instale os plugins copiando os arquivos `.skprx` para `ur0:tai/` e adicionando-os
-ao `config.txt` na seção `*KERNEL`:
+Não é necessário mais nada: nenhum outro plugin, nenhuma ferramenta de overclock
+(o jogo ajusta os clocks sozinho) e nenhum arquivo modificado. Instale o kubridge
+copiando `kubridge.skprx` para `ur0:tai/` e adicionando-o ao `config.txt` na
+seção `*KERNEL`:
 
 ```
 *KERNEL
 ur0:tai/kubridge.skprx
-ur0:tai/fd_fix.skprx
 ```
 
 Reinicie o console depois. Se o `libshacccg.suprx` não estiver em `ur0:data/`,
@@ -71,7 +70,7 @@ os arquivos extraídos dele.
 
 ### 2. Instale o jogo
 
-1. Instale o `GoFVita00.vpk` com o VitaShell.
+1. Instale o VPK (`Galaxy on Fire (<versão>).vpk`, o mesmo nome do atalho na LiveArea) com o VitaShell.
 2. Copie o IPA para o Vita **com exatamente este nome**:
 
    ```
@@ -106,6 +105,8 @@ O botão "Configurações" da LiveArea abre a tela de configuração do jogo:
   - *Físico*: em voo, esconde direcional, tiro, troca de arma e botão extra.
     Turbo e míssil ficam na tela como indicadores de disponibilidade (os botões
     físicos funcionam nos dois modos).
+- **Depuração:** Desligada ou Ligada. Ligada, cada execução grava um log (e
+  imagens de diagnóstico) em `ux0:data/gof/logs/`. Deixe desligada para jogar normalmente.
 
 Use cima/baixo para escolher a opção, esquerda/direita ou ✕ para mudar o valor,
 START para salvar e sair, ○ para sair sem salvar. As escolhas ficam em
@@ -157,8 +158,7 @@ Tudo fica em `ux0:data/gof/`:
 | `save/` | Saves e opções do jogo |
 | `lang/` | Arquivos de idioma (`.lang`) |
 | `config.txt` | Idioma e controles escolhidos |
-| `logs/` | Logs de execução, capturas de tela e arquivos de diagnóstico |
-| `noaudio.txt` | (opcional) se existir, desliga o áudio (somente diagnóstico) |
+| `logs/` | Capturas de tela (sempre) e, com a Depuração ligada, logs de execução e arquivos de diagnóstico |
 
 Para recomeçar do zero, apague `app` (reextrai o IPA) e/ou `save` (apaga o
 progresso; faça uma cópia antes).
@@ -172,7 +172,8 @@ o que acelera bastante o carregamento. A bateria dura menos do que em outros jog
 Logs e relato de problemas
 ----------------
 
-Cada execução grava um log novo, com data e hora no nome:
+Ligue a **Depuração** na tela de configurações (botão "Configurações" da LiveArea)
+antes de reproduzir o problema. Cada execução passa a gravar um log novo, com data e hora no nome:
 
 ```
 ux0:data/gof/logs/log_AAAAMMDD_HHMMSS.txt         (jogo)
