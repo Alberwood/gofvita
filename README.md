@@ -147,7 +147,7 @@ e descreva o que estava fazendo (ex.: "missao 12, no inicio").
    precisar de um segundo toque.
  - Mapa galactico: texto ilegivel (blocos) apos abrir a tela de
    quadrantes/estacoes e paradas de alguns segundos ao abrir o
-   mapa; a 6z2 traz diagnostico ([bind], [tex+]).
+   mapa; a 6z3 mapeia os ids de textura como no iOS (causa provavel); diagnosticos [bind], [tex+].
  - Versao 1.1.6 do jogo nao testada.
 
 --------------------------------------------------------------
