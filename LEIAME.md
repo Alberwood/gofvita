@@ -97,7 +97,7 @@ Versão do jogo
 Configurações
 ----------------
 
-O botão "Configurações" da LiveArea abre a tela de configuração do jogo:
+O botão de configurações da LiveArea (exibido no idioma do console: português, inglês, alemão, espanhol, francês ou italiano; outros idiomas mostram inglês) abre a tela de configuração do jogo:
 
 - **Idioma:** inglês, alemão, espanhol, francês, italiano e português.
 - **Controles:** Toque ou Físico.
@@ -141,7 +141,7 @@ Em voo:
 | START | Pausa |
 | Direcional | Volta ao modo cursor (menus) |
 
-Atalhos: **R + △** captura a tela (`ux0:data/gof/logs/shot_NN.bmp`);
+Atalhos: **R + △** captura a tela (`ux0:data/gof/screenshots/shot_AAAAMMDD_HHMMSS.bmp`);
 **L + R + START** sai do jogo.
 
 A opção "Inverted Controls" do jogo só afeta o modo toque, como no iOS.
@@ -158,7 +158,8 @@ Tudo fica em `ux0:data/gof/`:
 | `save/` | Saves e opções do jogo |
 | `lang/` | Arquivos de idioma (`.lang`) |
 | `config.txt` | Idioma e controles escolhidos |
-| `logs/` | Capturas de tela (sempre) e, com a Depuração ligada, logs de execução e arquivos de diagnóstico |
+| `screenshots/` | Capturas de tela (R + △), com data e hora no nome |
+| `logs/` | Com a Depuração ligada: logs de execução e arquivos de diagnóstico |
 
 Para recomeçar do zero, apague `app` (reextrai o IPA) e/ou `save` (apaga o
 progresso; faça uma cópia antes).

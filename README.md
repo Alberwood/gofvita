@@ -97,7 +97,7 @@ Game version
 Settings
 ----------------
 
-The LiveArea "Settings" button opens the game configuration screen:
+The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French or Italian; other languages show English) opens the game configuration screen:
 
 - **Language:** English, German, Spanish, French, Italian and Portuguese.
 - **Controls:** Touch or Physical.
@@ -140,7 +140,7 @@ In flight:
 | START | Pause |
 | D-pad | Back to cursor mode (menus) |
 
-Shortcuts: **R + △** takes a screenshot (`ux0:data/gof/logs/shot_NN.bmp`);
+Shortcuts: **R + △** takes a screenshot (`ux0:data/gof/screenshots/shot_YYYYMMDD_HHMMSS.bmp`);
 **L + R + START** quits the game.
 
 The game's "Inverted Controls" option only affects touch mode, as on iOS.
@@ -157,7 +157,8 @@ Everything lives in `ux0:data/gof/`:
 | `save/` | Game saves and options |
 | `lang/` | Language files (`.lang`) |
 | `config.txt` | Chosen language and controls |
-| `logs/` | Screenshots (always) and, with Debug On, run logs and diagnostic files |
+| `screenshots/` | Screenshots (R + △), named with date and time |
+| `logs/` | With Debug On: run logs and diagnostic files |
 
 To start over, delete `app` (re-extracts the IPA) and/or `save` (erases
 progress; back it up first).
