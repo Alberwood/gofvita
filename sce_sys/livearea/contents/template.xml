@@ -58,6 +58,16 @@
       <image>conf_ru.png</image>
     </liveitem>
     <liveitem>
+      <lang>zh</lang>
+      <target>psla:-config</target>
+      <image>conf_zh.png</image>
+    </liveitem>
+    <liveitem>
+      <lang>ch</lang>
+      <target>psla:-config</target>
+      <image>conf_ch.png</image>
+    </liveitem>
+    <liveitem>
       <exclude-lang>pt</exclude-lang>
       <exclude-lang>pt-br</exclude-lang>
       <exclude-lang>en</exclude-lang>
@@ -68,6 +78,8 @@
       <exclude-lang>it</exclude-lang>
       <exclude-lang>pl</exclude-lang>
       <exclude-lang>ru</exclude-lang>
+      <exclude-lang>zh</exclude-lang>
+      <exclude-lang>ch</exclude-lang>
       <target>psla:-config</target>
       <image>conf_en.png</image>
     </liveitem>
