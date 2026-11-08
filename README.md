@@ -97,9 +97,9 @@ Game version
 Settings
 ----------------
 
-The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French, Italian or Polish; other languages show English) opens the game configuration screen:
+The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French, Italian, Polish or Russian; other languages show English) opens the game configuration screen:
 
-- **Language:** English, German, Spanish, French, Italian, Portuguese (Brazil), Portuguese (Portugal) and Polish. Polish and European Portuguese come from the Symbian version texts.
+- **Language:** English, German, Spanish, French, Italian, Portuguese (Brazil), Portuguese (Portugal), Polish and Russian. Polish, European Portuguese and Russian come from the Symbian version texts; the extra letters (Cyrillic, Polish) are written into spare accented-letter slots of the menu font, and the modified font is generated at runtime in `ux0:data/gof/cache`. The configuration screen is translated to the selected language. Arabic and Chinese are not supported (they need thousands of glyphs and a separate font texture).
 - **Controls:** Touch or Physical.
   - *Touch*: on-screen buttons, as on iOS.
   - *Physical*: in flight, hides the stick, fire, weapon switch and extra
@@ -156,6 +156,7 @@ Everything lives in `ux0:data/gof/`:
 | `app/` | Data extracted from the IPA (automatic) |
 | `save/` | Game saves and options |
 | `lang/` | Language files (`.lang`) |
+| `cache/` | Menu font generated for the chosen language (automatic) |
 | `config.txt` | Chosen language and controls |
 | `screenshots/` | Screenshots (R + △), named with date and time |
 | `logs/` | With Debug On: run logs and diagnostic files |

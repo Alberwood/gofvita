@@ -6,14 +6,14 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "7j")
+set(GOF_PHASE "7k")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.55")
+set(VITA_VERSION "00.56")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
-add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c)
+add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
@@ -33,6 +33,9 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE data/pt.lang data/pt.lang
   FILE data/pl.lang data/pl.lang
   FILE data/pt-pt.lang data/pt-pt.lang
+  FILE data/ru.lang data/ru.lang
+  FILE data/glyphs_ru.bin data/glyphs_ru.bin
+  FILE data/glyphs_pl.bin data/glyphs_pl.bin
   FILE sce_sys/icon0.png sce_sys/icon0.png
   FILE sce_sys/pic0.png sce_sys/pic0.png
   FILE sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
@@ -44,4 +47,5 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE sce_sys/livearea/contents/conf_es.png sce_sys/livearea/contents/conf_es.png
   FILE sce_sys/livearea/contents/conf_fr.png sce_sys/livearea/contents/conf_fr.png
   FILE sce_sys/livearea/contents/conf_it.png sce_sys/livearea/contents/conf_it.png
-  FILE sce_sys/livearea/contents/conf_pl.png sce_sys/livearea/contents/conf_pl.png)
+  FILE sce_sys/livearea/contents/conf_pl.png sce_sys/livearea/contents/conf_pl.png
+  FILE sce_sys/livearea/contents/conf_ru.png sce_sys/livearea/contents/conf_ru.png)
