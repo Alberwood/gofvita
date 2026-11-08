@@ -5,6 +5,7 @@
 #include <psp2/appmgr.h>
 #include <psp2/io/stat.h>
 #include "config.h"
+#include "fontmod.h"
 #include "log.h"
 #include "gl_shims.h"
 
@@ -77,8 +78,8 @@ void config_init(void) {
     char s[96], d[96]; snprintf(s, sizeof s, "ux0:data/gof/app/%s.lang", orig[i].src); snprintf(d, sizeof d, LANG_DIR "/%s.lang", orig[i].name);
     if (!exists(d)) copy_file(s, d);
   }
-  static const char *extra[] = { "pt", "pt-pt", "pl" };
-  for (int i = 0; i < 3; i++) {
+  static const char *extra[] = { "pt", "pt-pt", "pl", "ru" };
+  for (int i = 0; i < 4; i++) {
     char s[64], d[96]; snprintf(s, sizeof s, "app0:data/%s.lang", extra[i]); snprintf(d, sizeof d, LANG_DIR "/%s.lang", extra[i]);
     if (!exists(d)) copy_file(s, d);
   }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
@@ -96,6 +97,7 @@ void config_init(void) {
 
 const char *config_lang_path(const char *orig) {
   size_t L = strlen(orig);
+  { const char *fm = fontmod_redirect(orig); if (fm != orig) return fm; }
   if (L < 8 || strcmp(orig + L - 8, "/gb.lang")) return orig;
   static char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
   static int logged; if (exists(p)) { if (!logged) { logged = 1; log_printf("[cfg] %s -> %s", orig, p); } return p; }
