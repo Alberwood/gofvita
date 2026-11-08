@@ -6,14 +6,14 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "7k")
+set(GOF_PHASE "7l")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.56")
+set(VITA_VERSION "00.57")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
-add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c)
+add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c src/arabic.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
@@ -36,6 +36,12 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE data/ru.lang data/ru.lang
   FILE data/glyphs_ru.bin data/glyphs_ru.bin
   FILE data/glyphs_pl.bin data/glyphs_pl.bin
+  FILE data/ar.lang data/ar.lang
+  FILE data/zh-cn.lang data/zh-cn.lang
+  FILE data/zh-tw.lang data/zh-tw.lang
+  FILE data/glyphs_ar.bin data/glyphs_ar.bin
+  FILE data/glyphs_zhs.bin data/glyphs_zhs.bin
+  FILE data/glyphs_zht.bin data/glyphs_zht.bin
   FILE sce_sys/icon0.png sce_sys/icon0.png
   FILE sce_sys/pic0.png sce_sys/pic0.png
   FILE sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
@@ -48,4 +54,6 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE sce_sys/livearea/contents/conf_fr.png sce_sys/livearea/contents/conf_fr.png
   FILE sce_sys/livearea/contents/conf_it.png sce_sys/livearea/contents/conf_it.png
   FILE sce_sys/livearea/contents/conf_pl.png sce_sys/livearea/contents/conf_pl.png
-  FILE sce_sys/livearea/contents/conf_ru.png sce_sys/livearea/contents/conf_ru.png)
+  FILE sce_sys/livearea/contents/conf_ru.png sce_sys/livearea/contents/conf_ru.png
+  FILE sce_sys/livearea/contents/conf_zh.png sce_sys/livearea/contents/conf_zh.png
+  FILE sce_sys/livearea/contents/conf_ch.png sce_sys/livearea/contents/conf_ch.png)

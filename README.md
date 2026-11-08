@@ -97,9 +97,9 @@ Game version
 Settings
 ----------------
 
-The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French, Italian, Polish or Russian; other languages show English) opens the game configuration screen:
+The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French, Italian, Polish, Russian, Chinese (Simplified or Traditional) or Arabic; other languages show English) opens the game configuration screen:
 
-- **Language:** English, German, Spanish, French, Italian, Portuguese (Brazil), Portuguese (Portugal), Polish and Russian. Polish, European Portuguese and Russian come from the Symbian version texts; the extra letters (Cyrillic, Polish) are written into spare accented-letter slots of the menu font, and the modified font is generated at runtime in `ux0:data/gof/cache`. The configuration screen is translated to the selected language. Arabic and Chinese are not supported (they need thousands of glyphs and a separate font texture).
+- **Language:** English, German, Spanish, French, Italian, Portuguese (Brazil), Portuguese (Portugal), Polish, Russian, Chinese (Simplified and Traditional) and Arabic. Polish, European Portuguese and Russian come from the Symbian version texts; the extra letters (Cyrillic, Polish) are written into spare accented-letter slots of the menu font, and the modified font is generated at runtime in `ux0:data/gof/cache`. Chinese and Arabic use a dedicated font texture (`fontx.aei`) generated at runtime from the Symbian glyphs; Arabic letters are joined and written right to left by the loader (text stays left-aligned). The configuration screen is translated to the selected language. The Vita has no Arabic system language, so the LiveArea button has no Arabic version.
 - **Controls:** Touch or Physical.
   - *Touch*: on-screen buttons, as on iOS.
   - *Physical*: in flight, hides the stick, fire, weapon switch and extra

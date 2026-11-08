@@ -97,9 +97,9 @@ Versão do jogo
 Configurações
 ----------------
 
-O botão de configurações da LiveArea (exibido no idioma do console: português, inglês, alemão, espanhol, francês, italiano, polonês ou russo; outros idiomas mostram inglês) abre a tela de configuração do jogo:
+O botão de configurações da LiveArea (exibido no idioma do console: português, inglês, alemão, espanhol, francês, italiano, polonês, russo, chinês (simplificado ou tradicional) ou árabe; outros idiomas mostram inglês) abre a tela de configuração do jogo:
 
-- **Idioma:** inglês, alemão, espanhol, francês, italiano, português (Brasil), português (Portugal), polonês e russo. Polonês, português europeu e russo vêm dos textos da versão Symbian; as letras extras (cirílico, polonesas) são gravadas em espaços livres de letras acentuadas da fonte do menu, e a fonte modificada é gerada na execução em `ux0:data/gof/cache`. A tela de configurações é traduzida para o idioma selecionado. Árabe e chinês não são suportados (exigem milhares de glifos e uma textura de fonte separada).
+- **Idioma:** inglês, alemão, espanhol, francês, italiano, português (Brasil), português (Portugal), polonês, russo, chinês (simplificado e tradicional) e árabe. Polonês, português europeu e russo vêm dos textos da versão Symbian; as letras extras (cirílico, polonesas) são gravadas em espaços livres de letras acentuadas da fonte do menu, e a fonte modificada é gerada na execução em `ux0:data/gof/cache`. Chinês e árabe usam uma textura de fonte própria (`fontx.aei`), gerada na execução a partir dos glifos do Symbian; no árabe o loader liga as letras e escreve da direita para a esquerda (o texto continua alinhado à esquerda). A tela de configurações é traduzida para o idioma selecionado. O Vita não tem árabe como idioma do sistema, então o botão da LiveArea não tem versão em árabe.
 - **Controles:** Toque ou Físico.
   - *Toque*: botões na tela, como no iOS.
   - *Físico*: em voo, esconde direcional, tiro, troca de arma e botão extra.
