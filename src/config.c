@@ -78,8 +78,8 @@ void config_init(void) {
     char s[96], d[96]; snprintf(s, sizeof s, "ux0:data/gof/app/%s.lang", orig[i].src); snprintf(d, sizeof d, LANG_DIR "/%s.lang", orig[i].name);
     if (!exists(d)) copy_file(s, d);
   }
-  static const char *extra[] = { "pt", "pt-pt", "pl", "ru" };
-  for (int i = 0; i < 4; i++) {
+  static const char *extra[] = { "pt", "pt-pt", "pl", "ru", "zh-cn", "zh-tw", "ar" };
+  for (int i = 0; i < 7; i++) {
     char s[64], d[96]; snprintf(s, sizeof s, "app0:data/%s.lang", extra[i]); snprintf(d, sizeof d, LANG_DIR "/%s.lang", extra[i]);
     if (!exists(d)) copy_file(s, d);
   }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */

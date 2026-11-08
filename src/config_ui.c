@@ -11,6 +11,9 @@
 #include "config.h"
 #include "font8x16.h"
 #include "font_ext.h"
+#include "arabic.h"
+#include "arabic_tab.h"
+#include <stdlib.h>
 #include "log.h"
 
 #define W 960
@@ -20,16 +23,72 @@ static uint32_t *fb;
 static uint32_t utf8next(const char **s) {
   const unsigned char *p = (const unsigned char *)*s; uint32_t c = *p++;
   if (c >= 0xC0 && c < 0xE0 && (*p & 0xC0) == 0x80) { c = ((c & 0x1F) << 6) | (*p++ & 0x3F); }
+  else if (c >= 0xE0 && c < 0xF0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80) { c = ((c & 0x0F) << 12) | ((p[0] & 0x3F) << 6) | (p[1] & 0x3F); p += 2; }
   else if (c >= 0xE0) { while ((*p & 0xC0) == 0x80) p++; c = '?'; }
   *s = (const char *)p; return c;
 }
 static void rect(int x, int y, int w, int h, uint32_t col) {
   for (int j = y; j < y + h && j < H; j++) if (j >= 0) for (int i = x; i < x + w && i < W; i++) if (i >= 0) fb[j * W + i] = col;
 }
+
+/* glifos de idiomas sem fonte bitmap embutida (chines/arabe): vem de data/glyphs_*.bin (alfa 14 px de altura), o mesmo arquivo que o jogo usa */
+static uint8_t *gbin; static unsigned gcnt; static const uint8_t *gptr[1400]; static char gbin_lang[16];
+static void gbin_load(const char *lang) {
+  if (!strcmp(gbin_lang, lang)) return;
+  strncpy(gbin_lang, lang, 15); gbin_lang[15] = 0; gcnt = 0;
+  if (gbin) { free(gbin); gbin = NULL; }
+  const char *f = !strcmp(lang, "zh-cn") ? "app0:data/glyphs_zhs.bin" : !strcmp(lang, "zh-tw") ? "app0:data/glyphs_zht.bin" : !strcmp(lang, "ar") ? "app0:data/glyphs_ar.bin" : NULL;
+  if (!f) return;
+  FILE *fp = fopen(f, "rb"); if (!fp) return;
+  fseek(fp, 0, SEEK_END); long n = ftell(fp); fseek(fp, 0, SEEK_SET);
+  gbin = (uint8_t *)malloc((size_t)n); if (!gbin || fread(gbin, 1, (size_t)n, fp) != (size_t)n) { free(gbin); gbin = NULL; fclose(fp); return; }
+  fclose(fp);
+  unsigned cnt = gbin[0] | (gbin[1] << 8); size_t p = 2;
+  for (unsigned i = 0; i < cnt && i < 1400 && p + 4 <= (size_t)n; i++) { gptr[gcnt++] = gbin + p; p += 4 + (size_t)gbin[p + 2] * gbin[p + 3]; }
+}
+static const uint8_t *gb_find(unsigned c) {
+  for (unsigned i = 0; i < gcnt; i++) if ((unsigned)(gptr[i][0] | (gptr[i][1] << 8)) == c) return gptr[i];
+  if (c >= 0xFE70 && c <= 0xFEFC) {                                   /* forma ausente: usa a letra-base */
+    for (unsigned b = 0; b < 42; b++) for (int f = 0; f < 4; f++) if (AR_FORMS[b][f] == c) return gb_find(0x621 + b);
+  }
+  return NULL;
+}
+static int cp_ok(unsigned c) {
+  if (c >= 32 && c <= 255) return 1;
+  for (int k = 0; k < FONT_EXT_N; k++) if (FONT_EXT[k].code == c) return 1;
+  return gb_find(c) != NULL;
+}
+static int decode(const char *s, uint16_t *o, int max) {
+  int n = 0; while (*s && n < max) o[n++] = (uint16_t)utf8next(&s); return n;
+}
+static int shape_ar(uint16_t *c, int n) {
+  if (!arabic_has(c, n)) return n;
+  uint16_t t[256]; arabic_visual(c, n, t); memcpy(c, t, (size_t)n * 2); return n;
+}
+static int str_ok(const char *s) {                                   /* todos os caracteres (ja ligados, no caso do arabe) tem glifo */
+  uint16_t c[256]; int n = decode(s, c, 255); n = shape_ar(c, n);
+  for (int i = 0; i < n; i++) if (!cp_ok(c[i])) return 0;
+  return 1;
+}
+static void blend(int x, int y, uint32_t col, unsigned a) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  uint32_t d = fb[y * W + x]; unsigned r = (col & 255), g = (col >> 8) & 255, b = (col >> 16) & 255;
+  unsigned dr = d & 255, dg = (d >> 8) & 255, db = (d >> 16) & 255;
+  fb[y * W + x] = 0xFF000000u | (((db * (255 - a) + b * a) / 255) << 16) | (((dg * (255 - a) + g * a) / 255) << 8) | ((dr * (255 - a) + r * a) / 255);
+}
 static int text(int x, int y, int sc, uint32_t col, const char *s) {
-  while (*s) {
-    uint32_t c = utf8next(&s); const unsigned char *g = NULL;
+  uint16_t cp[256]; int n = decode(s, cp, 255); n = shape_ar(cp, n);
+  for (int i = 0; i < n; i++) {
+    uint32_t c = cp[i]; const unsigned char *g = NULL;
     if (c > 255) { for (int k = 0; k < FONT_EXT_N; k++) if (FONT_EXT[k].code == c) { g = FONT_EXT[k].g; break; } }
+    if (!g && c > 255) {
+      const uint8_t *e = gb_find(c);
+      if (e) {
+        unsigned w = e[2], h = e[3]; const uint8_t *al = e + 4;
+        for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { unsigned a = al[j * w + k]; if (a) for (int yy = 0; yy < sc; yy++) for (int xx = 0; xx < sc; xx++) blend(x + (int)k * sc + xx, y + ((int)j + 1) * sc + yy, col, a); }
+        x += ((int)w + 1) * sc; continue;
+      }
+    }
     if (!g) { if (c < 32 || c > 255) c = '?'; g = FONT8x16[c - 32]; }
     for (int r = 0; r < 16; r++) for (int b = 0; b < 8; b++) if (g[r] & (0x80 >> b)) rect(x + b * sc, y + r * sc, sc, sc, col);
     x += 8 * sc;
@@ -39,7 +98,7 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
 #define RGB(r, g, b) (0xFF000000u | ((b) << 16) | ((g) << 8) | (r))
 
 static const char *lang_name(const char *c) {
-  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"} };
+  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"}, {"zh-cn", "中文 (CN)"}, {"zh-tw", "中文 (TW)"}, {"ar", "العربية"} };
   for (unsigned i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(t[i].c, c)) return t[i].n;
   return c;
 }
@@ -63,6 +122,10 @@ static const ui_t UI[] = {
     "Lingue (.lang): ux0:data/gof/lang", "Debug: log e immagini in ux0:data/gof/logs", "Su/Giù: scegli  Sinistra/Destra o X: cambia", "START: salva ed esci   O: esci senza salvare" },
   { "pl", "Galaxy on Fire - Ustawienia", "Język", "Sterowanie", "Debugowanie", "Dotykowe (ekran)", "Fizyczne (przyciski Vita)", "Włączone (zapisuje logi)", "Wyłączone",
     "Języki (.lang): ux0:data/gof/lang", "Debugowanie: logi i obrazy w ux0:data/gof/logs", "Góra/Dół: wybierz  Lewo/Prawo lub X: zmień", "START: zapisz i wyjdź   O: wyjdź bez zapisu" },
+  { "zh-cn", "Galaxy on Fire - 设置", "语言", "控制", "调试", "触摸", "按键", "开启", "关闭", "语言: ux0:data/gof/lang", "调试: ux0:data/gof/logs", "上/下: 选择  左/右 或 X: 更改", "START: 保存并退出   O: 不保存退出" },
+  { "zh-tw", "Galaxy on Fire - 设置", "语言", "控制", "调试", "触控", "按键", "开启", "关闭", "语言: ux0:data/gof/lang", "调试: ux0:data/gof/logs", "上/下: 选择  左/右 或 X: 更改", "START: 保存并关闭   O: 不保存关闭" },
+  { "ar", "Galaxy on Fire - الإعدادات", "اللغة", "التحكم", "التصحيح", "لمس", "أزرار الجهاز", "تشغيل (يسجل الأحداث)", "إيقاف",
+    "اللغات: ux0:data/gof/lang", "التصحيح: ux0:data/gof/logs", "أعلى/أسفل: اختيار   يسار/يمين أو X: تغيير", "START: حفظ وخروج   O: خروج بدون حفظ" },
   { "ru", "Galaxy on Fire - Настройки", "Язык", "Управление", "Отладка", "Сенсор (экран)", "Кнопки (кнопки Vita)", "Вкл. (пишет журнал)", "Выкл.",
     "Языки (.lang): ux0:data/gof/lang", "Отладка: журналы и снимки в ux0:data/gof/logs", "Вверх/Вниз: выбор  Влево/Вправо или X: смена", "START: сохранить и выйти   O: выйти без сохранения" },
 };
@@ -91,25 +154,27 @@ static void scan_langs(void) {
 }
 
 static void draw(int sel, int li) {
-  const ui_t *u = ui_for(langs[li]);
+  const ui_t *u = ui_for(langs[li]); const ui_t *en = &UI[0];
+  gbin_load(langs[li]);
+  #define PK(f) (u->f[0] && str_ok(u->f) ? u->f : en->f)
   for (int y = 0; y < H; y++) { int v = 14 + y * 30 / H; for (int x = 0; x < W; x++) fb[y * W + x] = RGB(4, v, v + 24); }
-  text(60, 40, 3, RGB(255, 255, 255), u->title);
+  text(60, 40, 3, RGB(255, 255, 255), PK(title));
   rect(60, 100, 840, 3, RGB(70, 160, 220));
-  const char *lab[3] = { u->l_lang, u->l_ctrl, u->l_dbg };
+  const char *lab[3] = { PK(l_lang), PK(l_ctrl), PK(l_dbg) };
   char val[3][64]; snprintf(val[0], 64, "< %s >", lang_name(langs[li]));
-  snprintf(val[1], 64, "< %s >", g_cfg.ctrl ? u->phys : u->touch);
-  snprintf(val[2], 64, "< %s >", g_cfg.debug ? u->on : u->off);
+  snprintf(val[1], 64, "< %s >", g_cfg.ctrl ? PK(phys) : PK(touch));
+  snprintf(val[2], 64, "< %s >", g_cfg.debug ? PK(on) : PK(off));
   for (int i = 0; i < 3; i++) {
     int y = 140 + i * 80; int on = (i == sel);
     rect(60, y - 10, 840, 64, on ? RGB(30, 90, 150) : RGB(10, 30, 50));
     text(90, y + 4, 2, RGB(255, 255, 255), lab[i]);
     text(420, y + 4, 2, on ? RGB(255, 230, 120) : RGB(190, 200, 210), val[i]);
   }
-  text(60, 392, 2, RGB(170, 190, 210), u->h_lang);
-  text(60, 416, 2, RGB(170, 190, 210), u->h_dbg);
+  text(60, 392, 2, RGB(170, 190, 210), PK(h_lang));
+  text(60, 416, 2, RGB(170, 190, 210), PK(h_dbg));
   rect(60, 440, 840, 2, RGB(70, 160, 220));
-  text(60, 456, 2, RGB(255, 255, 255), u->nav1);
-  text(60, 490, 2, RGB(255, 255, 255), u->nav2);
+  text(60, 456, 2, RGB(255, 255, 255), PK(nav1));
+  text(60, 490, 2, RGB(255, 255, 255), PK(nav2));
 }
 
 void config_ui_run(void) {

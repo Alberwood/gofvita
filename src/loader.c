@@ -8,6 +8,10 @@ void log_mem(const char *);
 #include <stdint.h>
 #include "log.h"
 #include "gl_shims.h"
+#include "config.h"
+#include "fontmod.h"
+#include "arabic.h"
+#include <string.h>
 #include <psp2/kernel/threadmgr.h>
 extern volatile const char *g_last_shim; extern volatile uint32_t g_shim_count;
 volatile int g_frame = -1; static unsigned g_draws_prev;
@@ -99,6 +103,44 @@ __attribute__((naked, target("arm"))) uint32_t gcall(uint32_t fn, uint32_t a, ui
     "add sp, sp, #4\n"
     "vpop {d8-d15}\n"
     "pop {r4-r11, pc}\n");
+}
+
+/* Fonte propria (chines/arabe): o atlas de glifos e uma textura nova. Registra o recurso de textura (id 0x7F0) na PaintCanvas, cria a textura
+   e aponta a fonte (ImageFont+8) para ela. A tabela de glifos ja vem do main_menu.aei servido por fontmod. */
+static uint32_t g_fontx_h = 0xFFFFFFFFu, g_fontx_cv;
+static void fontx_install(uint32_t eng) {
+  uint32_t am = rd32((const uint8_t *)(uintptr_t)(eng + 0x40));
+  uint32_t cv = am ? rd32((const uint8_t *)(uintptr_t)am) : 0;
+  if (!cv) { log_printf("[fonte] canvas nao encontrada"); return; }
+  uint32_t *res = (uint32_t *)calloc(4, 4), *box = (uint32_t *)calloc(1, 4);
+  *box = (uint32_t)(uintptr_t)strdup(fontmod_atlas_path());
+  res[0] = 0x7F0; res[1] = 2; res[2] = 0xFFFFFFFFu; res[3] = (uint32_t)(uintptr_t)box;     /* id, tipo textura, identificador de textura (-1), dados {caminho} */
+  uint32_t arr = (uint32_t)(uintptr_t)res;
+  gcall((uint32_t)(((uintptr_t)0xcb26 + DELTA) | 1u), cv, (uint32_t)(uintptr_t)&arr, 1, 0);      /* PaintCanvas::SetResourceList */
+  uint32_t out = 0xFFFFFFFFu;
+  gcall((uint32_t)(((uintptr_t)0xc9c8 + DELTA) | 1u), cv, 0x7F0, (uint32_t)(uintptr_t)&out, 0);  /* PaintCanvas::TextureCreate */
+  uint32_t h = res[2];
+  log_printf("[fonte] textura da fonte: id %08x (saida %08x)", h, out);
+  if (h == 0xFFFFFFFFu) return;
+  g_fontx_h = h; g_fontx_cv = cv;
+}
+
+/* Aponta as fontes do jogo para a textura nova. As fontes podem ser criadas depois da inicializacao e recriadas ao recarregar recursos,
+   por isso a conferencia roda a cada quadro (poucos ponteiros). No arabe o espacamento entre letras vai a 0 para as ligacoes se fecharem. */
+static void fontx_apply(void) {
+  if (g_fontx_h == 0xFFFFFFFFu || !g_fontx_cv) return;
+  uint32_t nf = rd32((const uint8_t *)(uintptr_t)(g_fontx_cv + 0x19c)), fa = rd32((const uint8_t *)(uintptr_t)(g_fontx_cv + 0x1a0));
+  if (!fa || nf > 16) return;
+  static unsigned logged;
+  for (uint32_t i = 0; i < nf; i++) {
+    uint32_t font = rd32((const uint8_t *)(uintptr_t)(fa + 4 * i));
+    if (!font || (font & 3) || font < 0x80000000u) continue;
+    if (rd32((const uint8_t *)(uintptr_t)(font + 8)) != g_fontx_h) {
+      if (logged < 8) { logged++; log_printf("[fonte] fonte %u @%08x: textura %08x -> %08x", i, font, rd32((const uint8_t *)(uintptr_t)(font + 8)), g_fontx_h); }
+      wr32((uint8_t *)(uintptr_t)(font + 8), g_fontx_h);
+    }
+    if (!strcmp(g_cfg.lang, "ar")) *(volatile int16_t *)(uintptr_t)(font + 0x10) = 0;
+  }
 }
 
 int loader_run(const char *ipa_path) {
@@ -193,6 +235,22 @@ int loader_run(const char *ipa_path) {
     wr32(img + (slot - IMG_LO), 0xA0010000u + STUB_SIZE * nunres);
     nunres++;
   }
+  /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
+     (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
+  if (!strcmp(g_cfg.lang, "ar")) {
+    uint8_t *fn = img + (0xa7ccu - IMG_LO);
+    static const uint8_t expect[8] = { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 };
+    if (!memcmp(fn, expect, 8) && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
+      uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
+      memcpy(t, fn, 8);
+      t[8] = 0xdf; t[9] = 0xf8; t[10] = 0x00; t[11] = 0xf0;
+      wr32(t + 12, (0xa7ccu + 8u + DELTA) | 1u);
+      g_ar_orig = (0xA0020000u + TRAMP_SIZE * ntramp) | 1u; ntramp++;
+      fn[0] = 0xdf; fn[1] = 0xf8; fn[2] = 0x00; fn[3] = 0xf0;
+      wr32(fn + 4, (uint32_t)(uintptr_t)ar_hook_drawstring);
+      log_printf("[patch] arabe: ImageFontDrawString (0xa7cc) desviada");
+    } else log_printf("[patch] arabe: 0xa7cc diferente do esperado: nao desviada");
+  }
   stubs_set_names(unres, nunres, DELTA);
   kuKernelCpuUnrestrictedMemcpy(stubblk, stubbuf, STUB_SIZE * nunres);
   kuKernelFlushCaches(stubblk, 0x10000);
@@ -249,6 +307,7 @@ int loader_run(const char *ipa_path) {
   log_printf("Engine::InitGL ...");           gcall(G(0x8794), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
   log_printf("Engine::Initialize(OnCreateApplication) ...");
   gcall(G(0x8764), eng, (uint32_t)G(0x19c98), 0, 0); log_printf("Engine::Initialize ok");
+  if (fontmod_atlas_active()) fontx_install(eng);
   gcall(G(0x8784), eng, (uint32_t)G(0x1a34c), 0, 0); log_printf("SetOnDestroyApp ok");
   log_mem("engine criada");
   log_printf("== engine criada ==");
@@ -279,7 +338,9 @@ int loader_run(const char *ipa_path) {
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
+      if (fontmod_atlas_active()) fontx_apply();
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
+      if (fontmod_atlas_active()) fontx_apply();
       input_post_update(am);
       { PROF_BEGIN; audio_pump(); PROF_END(P_PUMP); }
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
