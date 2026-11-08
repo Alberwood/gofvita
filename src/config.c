@@ -77,7 +77,11 @@ void config_init(void) {
     char s[96], d[96]; snprintf(s, sizeof s, "ux0:data/gof/app/%s.lang", orig[i].src); snprintf(d, sizeof d, LANG_DIR "/%s.lang", orig[i].name);
     if (!exists(d)) copy_file(s, d);
   }
-  { char d[96]; snprintf(d, sizeof d, LANG_DIR "/pt.lang"); if (!exists(d)) copy_file("app0:data/pt.lang", d); }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
+  static const char *extra[] = { "pt", "pt-pt", "pl" };
+  for (int i = 0; i < 3; i++) {
+    char s[64], d[96]; snprintf(s, sizeof s, "app0:data/%s.lang", extra[i]); snprintf(d, sizeof d, LANG_DIR "/%s.lang", extra[i]);
+    if (!exists(d)) copy_file(s, d);
+  }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
   FILE *f = fopen(CFG_FILE, "rb");
   if (f) { char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); int ch = 0; apply(buf, &ch); }
   const char *param = config_launch_param();

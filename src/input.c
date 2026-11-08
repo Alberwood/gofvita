@@ -171,6 +171,25 @@ static void footer_snap(int *gx, int *gy) {
 extern volatile int g_frame;
 extern int rt_mine_scan(uint32_t vtable, uint32_t *out, int max);
 static int diag_t0;
+/* Trocar de arma sem passar pelo toque: repete o que MGame::OnTouchBegin faz quando Hud::touchBegin devolve o elemento "arma" (bit 4):
+   PlayerEgo::switchWeapon + MGame+0x68 = getCurrentSlot. Respeita as mesmas condicoes (pausa/tutorial, Hud::canSwitchWeapon, espera de 1000 ms). */
+static void weapon_switch_direct(void) {
+  const uint32_t D = 0x8FFFF000u;
+  if (!g_am_cur) return;
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c);
+  if (mod < 0x81000000u || mod > 0xa0000000u) return;
+  if (*(volatile uint32_t *)(uintptr_t)mod != 0x16bf04u + D) return;                  /* so no MGame */
+  for (int o = 0x52; o <= 0x55; o++) if (*(volatile uint8_t *)(uintptr_t)(mod + o)) return;
+  uint32_t pl = *(volatile uint32_t *)(uintptr_t)(mod + 0x14), hud = *(volatile uint32_t *)(uintptr_t)(mod + 0x1c);
+  if (pl < 0x81000000u || pl > 0xa0000000u || hud < 0x81000000u || hud > 0xa0000000u) return;
+  volatile uint8_t *can = (volatile uint8_t *)(uintptr_t)(hud + 0xfb); volatile int32_t *cd = (volatile int32_t *)(uintptr_t)(hud + 0x134);
+  if (!*can || *cd > 0) { log_printf("[arma] ignorado: podeTrocar=%d espera=%d", *can, (int)*cd); return; }
+  *cd = 1000;
+  gcall(0x54055u + D, pl, 0, 0, 0);                                                    /* PlayerEgo::switchWeapon */
+  uint32_t slot = gcall(0x53c9fu + D, pl, 0, 0, 0);                                    /* PlayerEgo::getCurrentSlot */
+  *(volatile uint32_t *)(uintptr_t)(mod + 0x68) = slot;
+  log_printf("[arma] troca fisica: espaco atual=%u", slot);
+}
 /* diagnostico da missao: nivel (indice do switch de createCampaignMission) e minas (PlayerMine) existentes */
 static void diag_mission(void) {
   const uint32_t D = 0x8FFFF000u;
@@ -247,7 +266,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
     vt_set(VT_FIRE,    (b & SCE_CTRL_CROSS) != 0,    btn_pos[VT_FIRE][0],    btn_pos[VT_FIRE][1],    am, begin, move, end);
     vt_set(VT_TURBO,   (b & SCE_CTRL_CIRCLE) != 0,   btn_pos[VT_TURBO][0],   btn_pos[VT_TURBO][1],   am, begin, move, end);
     vt_set(VT_MISSILE, (b & SCE_CTRL_SQUARE) != 0,   btn_pos[VT_MISSILE][0], btn_pos[VT_MISSILE][1], am, begin, move, end);
-    vt_set(VT_WEAPON,  (b & SCE_CTRL_TRIANGLE) != 0 && !(b & SCE_CTRL_RTRIGGER), btn_pos[VT_WEAPON][0], btn_pos[VT_WEAPON][1], am, begin, move, end);
+    if ((pressed & SCE_CTRL_TRIANGLE) && !(b & SCE_CTRL_RTRIGGER)) weapon_switch_direct();
     vt_set(VT_EXTRA,   (b & SCE_CTRL_RTRIGGER) != 0 && !(b & SCE_CTRL_TRIANGLE), btn_pos[VT_EXTRA][0], btn_pos[VT_EXTRA][1], am, begin, move, end);
     vt_set(VT_PAUSE,   (b & SCE_CTRL_START) != 0 && !start_entered, btn_pos[VT_PAUSE][0], btn_pos[VT_PAUSE][1], am, begin, move, end);
   } else {

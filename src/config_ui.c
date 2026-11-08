@@ -37,7 +37,7 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
 #define RGB(r, g, b) (0xFF000000u | ((b) << 16) | ((g) << 8) | (r))
 
 static const char *lang_name(const char *c) {
-  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"} };
+  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"pl", "Polski"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"} };
   for (unsigned i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(t[i].c, c)) return t[i].n;
   return c;
 }
