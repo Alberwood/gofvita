@@ -6,10 +6,10 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "7i")
+set(GOF_PHASE "7j")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.54")
+set(VITA_VERSION "00.55")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
@@ -31,6 +31,8 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE data/extern_relocs.tsv data/extern_relocs.tsv
   FILE data/splash.raw data/splash.raw
   FILE data/pt.lang data/pt.lang
+  FILE data/pl.lang data/pl.lang
+  FILE data/pt-pt.lang data/pt-pt.lang
   FILE sce_sys/icon0.png sce_sys/icon0.png
   FILE sce_sys/pic0.png sce_sys/pic0.png
   FILE sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
@@ -41,4 +43,5 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE sce_sys/livearea/contents/conf_de.png sce_sys/livearea/contents/conf_de.png
   FILE sce_sys/livearea/contents/conf_es.png sce_sys/livearea/contents/conf_es.png
   FILE sce_sys/livearea/contents/conf_fr.png sce_sys/livearea/contents/conf_fr.png
-  FILE sce_sys/livearea/contents/conf_it.png sce_sys/livearea/contents/conf_it.png)
+  FILE sce_sys/livearea/contents/conf_it.png sce_sys/livearea/contents/conf_it.png
+  FILE sce_sys/livearea/contents/conf_pl.png sce_sys/livearea/contents/conf_pl.png)

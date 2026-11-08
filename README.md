@@ -97,9 +97,9 @@ Game version
 Settings
 ----------------
 
-The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French or Italian; other languages show English) opens the game configuration screen:
+The LiveArea "Settings" button (shown in the console's language: Portuguese, English, German, Spanish, French, Italian or Polish; other languages show English) opens the game configuration screen:
 
-- **Language:** English, German, Spanish, French, Italian and Portuguese.
+- **Language:** English, German, Spanish, French, Italian, Portuguese (Brazil), Portuguese (Portugal) and Polish. Polish and European Portuguese come from the Symbian version texts.
 - **Controls:** Touch or Physical.
   - *Touch*: on-screen buttons, as on iOS.
   - *Physical*: in flight, hides the stick, fire, weapon switch and extra

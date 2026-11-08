@@ -97,9 +97,9 @@ Versão do jogo
 Configurações
 ----------------
 
-O botão de configurações da LiveArea (exibido no idioma do console: português, inglês, alemão, espanhol, francês ou italiano; outros idiomas mostram inglês) abre a tela de configuração do jogo:
+O botão de configurações da LiveArea (exibido no idioma do console: português, inglês, alemão, espanhol, francês, italiano ou polonês; outros idiomas mostram inglês) abre a tela de configuração do jogo:
 
-- **Idioma:** inglês, alemão, espanhol, francês, italiano e português.
+- **Idioma:** inglês, alemão, espanhol, francês, italiano, português (Brasil), português (Portugal) e polonês. Polonês e português europeu vêm dos textos da versão Symbian.
 - **Controles:** Toque ou Físico.
   - *Toque*: botões na tela, como no iOS.
   - *Físico*: em voo, esconde direcional, tiro, troca de arma e botão extra.
