@@ -33,7 +33,7 @@ extern volatile int g_frame;
 #define STICK_R 38
 enum { VT_STICK, VT_FIRE, VT_TURBO, VT_MISSILE, VT_WEAPON, VT_EXTRA, VT_PAUSE, VT_N };
 static const int btn_pos[VT_N][2] = {
-  {STICK_X, STICK_Y}, {436, 270}, {124, 290}, {380, 255}, {360, 289}, {448, 223}, {449, 29} };
+  {STICK_X, STICK_Y}, {436, 270}, {124, 290}, {380, 255}, {386, 296}, {448, 223}, {449, 29} };
 
 static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;

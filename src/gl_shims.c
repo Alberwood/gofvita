@@ -304,8 +304,9 @@ volatile int g_hud_phys;
 volatile int g_main_menu;
 /* menu inicial: icone/rotulo do OpenFeint (canto inferior esquerdo) e o selo "Galaxy on Fire 2 Out Now!" (canto superior direito); coords do jogo 480x320 */
 static const struct { int x0, y0, x1, y1; } mb[] = { { 12, 236, 104, 306 }, { 346, 14, 472, 86 } };
+static int menu_root_frame = -1000;   /* ultimo quadro em que o logotipo do menu inicial foi desenhado (so a tela inicial o desenha) */
 int gl_menu_blocked(int gx, int gy) {
-  if (!g_main_menu) return 0;
+  if (!g_main_menu || cur_frame_n - menu_root_frame > 30) return 0;
   for (unsigned i = 0; i < sizeof mb / sizeof *mb; i++) if (gx >= mb[i].x0 && gx <= mb[i].x1 && gy >= mb[i].y0 && gy <= mb[i].y1) return 1;
   return 0;
 }
@@ -356,7 +357,10 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   if (g_main_menu) {
     /* o fundo do menu tem uma sobreposicao de linhas feita de ladrilhos 16x16 e fios finos de moldura: so esses ficam. Esconde o resto nas duas areas. */
     int tile = fabsf(qw - 16.f) < 1.5f && fabsf(qh - 16.f) < 1.5f;
-    int hide = !tile && qw >= 10.f && qh >= 10.f && qw <= 180.f && qh <= 100.f && gl_menu_blocked((int)cx2, (int)cy2);
+    if (fabsf(qw - 298.f) < 4.f && fabsf(qh - 106.f) < 4.f) menu_root_frame = cur_frame_n;      /* logotipo: so existe na tela inicial */
+    int badge = fabsf(qw - 156.f) < 3.f && fabsf(qh - 114.f) < 3.f;                              /* selo "Galaxy on Fire 2 Out Now!" (156x114) */
+    int ofico = fabsf(qw - 63.f) < 3.f && fabsf(qh - 63.f) < 3.f && fabsf(cx2 - 56.f) < 8.f && fabsf(cy2 - 260.f) < 8.f;   /* icone do OpenFeint */
+    int hide = badge || ofico;
     static int menu_log_n;
     if (!tile && menu_log_n < 220) { menu_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u (%ux%u) -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, hide ? "oculto" : "mantido"); }
     return hide ? 1 : 0;

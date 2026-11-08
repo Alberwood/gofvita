@@ -205,6 +205,11 @@ int loader_run(const char *ipa_path) {
   uint8_t *tb = alloc_fixed("gof_text", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, LOAD_BASE, tsz);
   uint8_t *db = alloc_fixed("gof_data", 0x0C20D060, LOAD_BASE + tsz, dsz);
   if (!tb || !db) return -1;
+  /* menu inicial: o jogo desenha o texto "Open Feint" (MenuWindow::draw, DrawString em 0x3f5e8) em varias telas; troca a chamada por 2 NOPs.
+     So se os 4 bytes forem os esperados (outra versao do binario nao e alterada). */
+  { uint8_t *pp = img + (0x3f5e8u - IMG_LO);
+    if (pp[0] == 0xcd && pp[1] == 0xf7 && pp[2] == 0x88 && pp[3] == 0xfd) { pp[0] = 0xc0; pp[1] = 0x46; pp[2] = 0xc0; pp[3] = 0x46; log_printf("[patch] texto Open Feint desligado (0x3f5e8)"); }
+    else log_printf("[patch] 0x3f5e8 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]); }
   kuKernelCpuUnrestrictedMemcpy(tb, img, tsz);
   memcpy(db, img + tsz, dsz);
   kuKernelFlushCaches(tb, tsz);
