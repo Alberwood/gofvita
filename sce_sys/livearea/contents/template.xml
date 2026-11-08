@@ -48,6 +48,11 @@
       <image>conf_it.png</image>
     </liveitem>
     <liveitem>
+      <lang>pl</lang>
+      <target>psla:-config</target>
+      <image>conf_pl.png</image>
+    </liveitem>
+    <liveitem>
       <exclude-lang>pt</exclude-lang>
       <exclude-lang>pt-br</exclude-lang>
       <exclude-lang>en</exclude-lang>
@@ -56,6 +61,7 @@
       <exclude-lang>es</exclude-lang>
       <exclude-lang>fr</exclude-lang>
       <exclude-lang>it</exclude-lang>
+      <exclude-lang>pl</exclude-lang>
       <target>psla:-config</target>
       <image>conf_en.png</image>
     </liveitem>
