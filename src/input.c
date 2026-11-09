@@ -238,6 +238,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   float ax = (pad.lx - 128) / 128.0f, ay = (pad.ly - 128) / 128.0f;
   int stick_on = (ax > 0.2f || ax < -0.2f || ay > 0.2f || ay < -0.2f);
+  { const char *w1; if (game_screen(&w1) == 1) stick_on = 0; }   /* em telas de menu o analogico nao gera toque (selecionava o save automatico) */
   int dpad = (b & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT | SCE_CTRL_UP | SCE_CTRL_DOWN)) != 0;
   int newflight = flight;
   if (stick_on) newflight = 1;

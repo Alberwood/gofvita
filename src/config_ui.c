@@ -98,7 +98,7 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
 #define RGB(r, g, b) (0xFF000000u | ((b) << 16) | ((g) << 8) | (r))
 
 static const char *lang_name(const char *c) {
-  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"}, {"zh-cn", "中文 (CN)"}, {"zh-tw", "中文 (TW)"}, {"ar", "العربية"} };
+  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"}, {"zh-cn", "中国"}, {"zh-tw", "中文 (TW)"}, {"ar", "العربية"} };
   for (unsigned i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(t[i].c, c)) return t[i].n;
   return c;
 }
@@ -170,8 +170,8 @@ static void draw(int sel, int li) {
     text(90, y + 4, 2, RGB(255, 255, 255), lab[i]);
     text(420, y + 4, 2, on ? RGB(255, 230, 120) : RGB(190, 200, 210), val[i]);
   }
-  text(60, 392, 2, RGB(170, 190, 210), PK(h_lang));
-  text(60, 416, 2, RGB(170, 190, 210), PK(h_dbg));
+  text(60, 364, 2, RGB(170, 190, 210), PK(h_lang));
+  text(60, 402, 2, RGB(170, 190, 210), PK(h_dbg));
   rect(60, 440, 840, 2, RGB(70, 160, 220));
   text(60, 456, 2, RGB(255, 255, 255), PK(nav1));
   text(60, 490, 2, RGB(255, 255, 255), PK(nav2));

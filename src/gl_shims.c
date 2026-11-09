@@ -450,10 +450,12 @@ static void d_glGenTextures(GLsizei n, GLuint *ids) {
   }
   if (gen_n++ < 80) log_printf("[gen] n=%d -> %u (real %u)", n, n > 0 ? ids[0] : 0, n > 0 ? v2r(ids[0]) : 0);
 }
+volatile int g_fontx_dead; unsigned g_fontx_watch;      /* textura da fonte propria (chines/arabe): avisa o loader se o jogo a apagar */
 static void d_glDeleteTextures(GLsizei n, const GLuint *ids) {
   if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0);
   for (int i = 0; i < n; i++) {
     GLuint v = ids[i], r = v2r(v);
+    if (g_fontx_watch && v == g_fontx_watch) g_fontx_dead = 1;
     if (v && v < TDIM_N && vused[v]) { vused[v] = 0; vmap[v] = 0; tdim[v].w = tdim[v].h = 0; }
     if (!r) continue;
     if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; }

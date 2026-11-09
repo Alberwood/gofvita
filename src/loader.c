@@ -107,28 +107,39 @@ __attribute__((naked, target("arm"))) uint32_t gcall(uint32_t fn, uint32_t a, ui
 
 /* Fonte propria (chines/arabe): o atlas de glifos e uma textura nova. Registra o recurso de textura (id 0x7F0) na PaintCanvas, cria a textura
    e aponta a fonte (ImageFont+8) para ela. A tabela de glifos ja vem do main_menu.aei servido por fontmod. */
-static uint32_t g_fontx_h = 0xFFFFFFFFu, g_fontx_cv;
+static uint32_t g_fontx_h = 0xFFFFFFFFu, g_fontx_cv, g_fontx_gen;
+extern volatile int g_fontx_dead;                   /* gl_shims.c: o jogo apagou a textura da fonte (troca de fase de carga) */
+extern unsigned g_fontx_watch;
+/* cria um recurso de textura novo (id proprio a cada vez) e a textura da fonte; o motor pode esvaziar a lista de recursos ao recarregar */
+static int fontx_make(uint32_t cv) {
+  uint32_t *res = (uint32_t *)calloc(4, 4), *box = (uint32_t *)calloc(1, 4);
+  uint32_t id = 0x7F0 + g_fontx_gen++;
+  *box = (uint32_t)(uintptr_t)strdup(fontmod_atlas_path());
+  res[0] = id; res[1] = 2; res[2] = 0xFFFFFFFFu; res[3] = (uint32_t)(uintptr_t)box;     /* id, tipo textura, identificador de textura (-1), dados {caminho} */
+  uint32_t arr = (uint32_t)(uintptr_t)res;
+  gcall((uint32_t)(((uintptr_t)0xcb26 + DELTA) | 1u), cv, (uint32_t)(uintptr_t)&arr, 1, 0);      /* PaintCanvas::SetResourceList */
+  uint32_t out = 0xFFFFFFFFu;
+  gcall((uint32_t)(((uintptr_t)0xc9c8 + DELTA) | 1u), cv, id, (uint32_t)(uintptr_t)&out, 0);     /* PaintCanvas::TextureCreate */
+  uint32_t h = res[2];
+  log_printf("[fonte] textura da fonte (recurso %x): id %08x (saida %08x)", id, h, out);
+  if (h == 0xFFFFFFFFu) return -1;
+  g_fontx_h = h; g_fontx_cv = cv; g_fontx_watch = h; g_fontx_dead = 0;
+  return 0;
+}
 static void fontx_install(uint32_t eng) {
   uint32_t am = rd32((const uint8_t *)(uintptr_t)(eng + 0x40));
   uint32_t cv = am ? rd32((const uint8_t *)(uintptr_t)am) : 0;
   if (!cv) { log_printf("[fonte] canvas nao encontrada"); return; }
-  uint32_t *res = (uint32_t *)calloc(4, 4), *box = (uint32_t *)calloc(1, 4);
-  *box = (uint32_t)(uintptr_t)strdup(fontmod_atlas_path());
-  res[0] = 0x7F0; res[1] = 2; res[2] = 0xFFFFFFFFu; res[3] = (uint32_t)(uintptr_t)box;     /* id, tipo textura, identificador de textura (-1), dados {caminho} */
-  uint32_t arr = (uint32_t)(uintptr_t)res;
-  gcall((uint32_t)(((uintptr_t)0xcb26 + DELTA) | 1u), cv, (uint32_t)(uintptr_t)&arr, 1, 0);      /* PaintCanvas::SetResourceList */
-  uint32_t out = 0xFFFFFFFFu;
-  gcall((uint32_t)(((uintptr_t)0xc9c8 + DELTA) | 1u), cv, 0x7F0, (uint32_t)(uintptr_t)&out, 0);  /* PaintCanvas::TextureCreate */
-  uint32_t h = res[2];
-  log_printf("[fonte] textura da fonte: id %08x (saida %08x)", h, out);
-  if (h == 0xFFFFFFFFu) return;
-  g_fontx_h = h; g_fontx_cv = cv;
+  fontx_make(cv);
 }
 
 /* Aponta as fontes do jogo para a textura nova. As fontes podem ser criadas depois da inicializacao e recriadas ao recarregar recursos,
    por isso a conferencia roda a cada quadro (poucos ponteiros). No arabe o espacamento entre letras vai a 0 para as ligacoes se fecharem. */
 static void fontx_apply(void) {
-  if (g_fontx_h == 0xFFFFFFFFu || !g_fontx_cv) return;
+  if (!g_fontx_cv) return;
+  /* o jogo apaga todas as texturas ao trocar de fase de carga (o id antigo passa a ser de outra textura): recria a da fonte */
+  if (g_fontx_dead) { g_fontx_dead = 0; g_fontx_h = 0xFFFFFFFFu; g_fontx_watch = 0; if (fontx_make(g_fontx_cv) != 0) return; }
+  if (g_fontx_h == 0xFFFFFFFFu) return;
   uint32_t nf = rd32((const uint8_t *)(uintptr_t)(g_fontx_cv + 0x19c)), fa = rd32((const uint8_t *)(uintptr_t)(g_fontx_cv + 0x1a0));
   if (!fa || nf > 16) return;
   static unsigned logged;
