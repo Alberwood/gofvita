@@ -314,6 +314,7 @@ static const struct { int x, y, r, mode, nx, ny; const char *nm; } hz[] = {
   { 65, 249, 64, 0, 0, 0, "direcional" }, { 436, 270, 46, 0, 0, 0, "tiro" }, { 371, 292, 32, 2, 0, 0, "arma" }, { 448, 223, 32, 0, 0, 0, "extra" },
   { 124, 290, 36, 1, 36, 288, "turbo" }, { 380, 255, 34, 1, 36, 240, "missil" } };
 static int hud_log_n;
+static int panel_frame = -1000;
 
 /* painel (fundo) do nome/icone da arma em modo fisico: desenhado por nos, arredondado nas duas pontas, junto da borda direita */
 #define PN_X0 328.f
@@ -368,14 +369,18 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   /* painel da arma + botao de tiro e um unico desenho (172x81): corta a parte do botao de tiro (x > 402) */
   if (qw > 150.f && qw < 200.f && qh > 65.f && qh < 100.f && cx2 > 340.f && cx2 < 440.f && cy2 > 250.f) {
     if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] painel da arma substituido centro=(%.0f,%.0f)", cx2, cy2); }
+    panel_frame = cur_frame_n;
     return 3;
   }
-  if (qw < 34.f && qh < 24.f && cy2 > 284.f && cy2 < 302.f && cx2 > 316.f && cx2 < 425.f) { *dx = PN_DX; *dy = 0; return 2; }  /* icone e nome da arma */
+  /* icone e nome da arma: so existem com o painel desenhado neste quadro ou no anterior (fora disso nada e deslocado) */
+  if (qw < 34.f && qh < 24.f && cy2 > 284.f && cy2 < 302.f && cx2 > 316.f && cx2 < 425.f && cur_frame_n - panel_frame <= 1) { *dx = PN_DX; *dy = 0; return 2; }
   int best = -1; float bq = 1e9f;
   for (int b = 0; b < 6; b++) { float ddx = cx2 - hz[b].x, ddy = cy2 - hz[b].y, q = sqrtf(ddx * ddx + ddy * ddy) / hz[b].r; if (q < 1.f && q < bq) { bq = q; best = b; } }
   if (hud_log_n < 160) { hud_log_n++; log_printf("[hud] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u -> %s", cur_frame_n, cx2, cy2, (x1 - x0) * 256.f, (y1 - y0) * 256.f, cur_tex, best < 0 ? "mantido" : (hz[best].mode ? "indicador" : "oculto")); }
   if (best < 0) return 0;
-  if (hz[best].mode == 2) return (qw >= 40.f || qh >= 40.f) ? 1 : 0;
+  /* so os desenhos grandes dos botoes (63x63, 75x75, 101x106): numeros, colchetes e marcadores que passam pela area ficam */
+  if (hz[best].mode == 2) return (qw >= 40.f && qh >= 40.f) ? 1 : 0;
+  if (qw < 55.f || qh < 55.f) return 0;
   if (!hz[best].mode) return 1;
   *dx = (float)(hz[best].nx - hz[best].x); *dy = (float)(hz[best].ny - hz[best].y);
   return 2;

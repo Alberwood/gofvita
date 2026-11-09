@@ -193,6 +193,7 @@ const char *fontmod_redirect(const char *orig) {
   static const char suf[] = "/data/textures/main_menu.aei";
   size_t L = strlen(orig);
   if (L < sizeof suf - 1 || strcmp(orig + L - (sizeof suf - 1), suf)) return orig;
+  if (strncmp(orig, "ux0:data/gof/app/", 17)) return orig;   /* so o arquivo real (o jogo tambem consulta o mesmo nome na pasta de saves, que nao existe) */
   static int st;                                            /* 0 = nao tentou, 1 = ok, 2 = sem modificacao */
   if (!st) {
     st = 2;
