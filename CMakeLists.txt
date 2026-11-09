@@ -14,13 +14,6 @@ set(VITA_VERSION "00.57")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
 add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c src/arabic.c)
-
-# Keep the writable data segment away from the end of the code segment.
-# vita-elf-create appends approximately 3.6 KiB of SCE module metadata to
-# segment 0; if segment 1 starts on the immediately following page, the
-# conversion can fail with "segment 1 overlaps".
-target_link_options(gofvita PRIVATE -nostartfiles -Wl,-Tdata=0x81100000)
-
 target_link_libraries(gofvita
   kubridge_stub
   z
