@@ -44,8 +44,14 @@ jobs:
 
       - name: 3 - build do VPK
         run: |
-          cmake -S . -B build
-          cmake --build build --verbose
+          # o vita-elf-create as vezes falha por falta de espaco depois do segmento 0 (depende do tamanho do codigo): tenta com enchimentos diferentes
+          ok=0
+          for pad in 0 700 1400 2100 2800 3500 4200 4900; do
+            echo "=== tentativa com GOF_PAD=$pad"
+            rm -rf build
+            if cmake -S . -B build -DGOF_PAD=$pad && cmake --build build --verbose; then ok=1; break; fi
+          done
+          [ "$ok" = 1 ]
 
       - name: 3b - mostrar erro (se falhou)
         if: failure()
