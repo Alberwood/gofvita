@@ -6,14 +6,18 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "7l")
+set(GOF_PHASE "7m")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.57")
+set(VITA_VERSION "00.58")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
-add_executable(gofvita src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c src/arabic.c)
+# vita-elf-create precisa de ~3,7 KB livres depois do segmento 0 ("Cannot allocate ... for SCE data at end of segment 0"): o espaco depende do tamanho
+# do texto/rodata, entao o fluxo de build tenta alguns valores de enchimento (-DGOF_PAD=...) ate o link passar.
+set(GOF_PAD 0 CACHE STRING "bytes de enchimento no rodata")
+file(WRITE "${CMAKE_BINARY_DIR}/gof_pad.c" "const unsigned char gof_pad[${GOF_PAD} + 1] __attribute__((used)) = { 1 };\n")
+add_executable(gofvita "${CMAKE_BINARY_DIR}/gof_pad.c" src/main.c src/log.c src/probe.c src/ipa.c src/loader.c src/shims.c src/rt_shims.c src/stubs.c src/objc_rt.c src/gl_shims.c src/input.c src/audio.c src/splash.c src/config.c src/config_ui.c src/fontmod.c src/arabic.c)
 target_link_libraries(gofvita
   kubridge_stub
   z
