@@ -129,7 +129,7 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
   tab = (uint8_t *)calloc(cap, 10);                           /* codigos (2) + retangulos (8) montados abaixo */
   uint16_t *tc = (uint16_t *)calloc(cap, 2); uint16_t (*tr)[4] = (uint16_t (*)[4])calloc(cap, 8);
   if (!at || !tab || !tc || !tr) { free(tc); free(tr); goto done; }
-  unsigned total = 0, cx = 2, cy = 2; const unsigned GAP = 2, RH = 14 + GAP;
+  unsigned total = 0, cx = 2, cy = 2; const unsigned GAP = 2, RH = 16 + GAP;
   /* glifos originais */
   for (unsigned i = 0; i < N; i++) {
     unsigned code = rd16(codes + 2 * i), x = rd16(rects + 8 * i), y = rd16(rects + 8 * i + 2), w = rd16(rects + 8 * i + 4), h = rd16(rects + 8 * i + 6);

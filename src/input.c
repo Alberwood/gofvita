@@ -318,7 +318,8 @@ static int game_screen(const char **why) {
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
-  g_main_menu = (vt == VT_MENU);
+  g_main_menu = (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
+  { static uint32_t lvt; if (vt != lvt) { lvt = vt; log_printf("[modulo] vtable=%08x (menu=%08x titulo=%08x voo=%08x)", vt, VT_MENU, VT_TITLE, VT_GAME); } }
   if (vt == VT_GAME) {
     if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }
     *why = "voo"; return 2;

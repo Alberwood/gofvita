@@ -362,8 +362,8 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
     int badge = fabsf(qw - 156.f) < 3.f && fabsf(qh - 114.f) < 3.f;                              /* selo "Galaxy on Fire 2 Out Now!" (156x114) */
     int ofico = fabsf(qw - 63.f) < 3.f && fabsf(qh - 63.f) < 3.f && fabsf(cx2 - 56.f) < 8.f && fabsf(cy2 - 260.f) < 8.f;   /* icone do OpenFeint */
     int hide = badge || ofico;
-    static int menu_log_n;
-    if (!tile && menu_log_n < 220) { menu_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u (%ux%u) -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, hide ? "oculto" : "mantido"); }
+    static int menu_log_n, menu_last_frame; if (cur_frame_n - menu_last_frame > 120) menu_log_n = 0; menu_last_frame = cur_frame_n;   /* o limite vale por visita ao menu */
+    if (!tile && menu_log_n < 90) { menu_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u (%ux%u) -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, hide ? "oculto" : "mantido"); }
     return hide ? 1 : 0;
   }
   /* painel da arma + botao de tiro e um unico desenho (172x81): corta a parte do botao de tiro (x > 402) */
@@ -455,7 +455,7 @@ static void d_glDeleteTextures(GLsizei n, const GLuint *ids) {
   if (gen_n++ < 80) log_printf("[del] n=%d id=%u", n, n > 0 ? ids[0] : 0);
   for (int i = 0; i < n; i++) {
     GLuint v = ids[i], r = v2r(v);
-    if (g_fontx_watch && v == g_fontx_watch) g_fontx_dead = 1;
+    if (g_fontx_watch && v == g_fontx_watch) continue;     /* a textura da fonte propria sobrevive ao recarregamento de recursos (evita um quadro com o id de outra textura) */
     if (v && v < TDIM_N && vused[v]) { vused[v] = 0; vmap[v] = 0; tdim[v].w = tdim[v].h = 0; }
     if (!r) continue;
     if (dq_n >= DQN) { GLuint o = dq[0].id; glDeleteTextures(1, &o); memmove(dq, dq + 1, (DQN - 1) * sizeof dq[0]); dq_n--; }
