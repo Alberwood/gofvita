@@ -112,7 +112,8 @@ const char *fontmod_atlas_path(void) { return "data/textures/fontx.aei"; }
 
 /* Fonte propria: atlas novo (1024x1024, igual ao cabecalho do main_menu.aei) com TODOS os glifos (os 160 originais + os do idioma);
    o main_menu.aei servido ao jogo so troca a tabela da fonte, que passa a apontar para o atlas novo. */
-int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_out, const char *menu_out, int alias_arabic) {
+int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_out, const char *menu_out, int flags) {
+  const int alias_arabic = flags & 1, override_orig = flags & 2;
   int rc = -1; uint8_t *d = NULL, *g = NULL, *at = NULL, *tab = NULL; size_t n = 0, gn = 0;
   d = slurp(orig, &n); g = slurp(glyphs, &gn);
   if (!d || !g) { log_printf("[fonte] arquivos ausentes (%s=%d %s=%d)", orig, d != NULL, glyphs, g != NULL); goto done; }
@@ -125,6 +126,8 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
   if (o + 10 * (size_t)N > n) goto done;
   unsigned gc = rd16(g);
   unsigned cap = N + gc + 64;
+  static uint8_t ovr[65536]; memset(ovr, 0, sizeof ovr);
+  if (override_orig) { size_t q = 2; for (unsigned i = 0; i < gc && q + 4 <= gn; i++) { ovr[rd16(g + q)] = 1; q += 4 + (size_t)g[q + 2] * g[q + 3]; } }   /* glifos do idioma substituem os de mesmo codigo da fonte original */
   at = (uint8_t *)calloc((size_t)W * H, 4);
   tab = (uint8_t *)calloc(cap, 10);                           /* codigos (2) + retangulos (8) montados abaixo */
   uint16_t *tc = (uint16_t *)calloc(cap, 2); uint16_t (*tr)[4] = (uint16_t (*)[4])calloc(cap, 8);
@@ -133,7 +136,7 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
   /* glifos originais */
   for (unsigned i = 0; i < N; i++) {
     unsigned code = rd16(codes + 2 * i), x = rd16(rects + 8 * i), y = rd16(rects + 8 * i + 2), w = rd16(rects + 8 * i + 4), h = rd16(rects + 8 * i + 6);
-    if (h > 14 || w > 64 || x + w > W || y + h > H) continue;
+    if (h > 14 || w > 64 || x + w > W || y + h > H || (override_orig && ovr[code])) continue;
     if (cx + w + GAP > W) { cx = 2; cy += RH; }
     if (cy + h > H) break;
     for (unsigned j = 0; j < h; j++) memcpy(at + (((size_t)(cy + j)) * W + cx) * 4, d + pix + (((size_t)(y + j)) * W + x) * 4, (size_t)w * 4);
@@ -198,12 +201,11 @@ const char *fontmod_redirect(const char *orig) {
   if (!st) {
     st = 2;
     const char *gl = NULL;
-    if (!strcmp(g_cfg.lang, "ru")) gl = "app0:data/glyphs_ru.bin";
-    else if (!strcmp(g_cfg.lang, "pl") || !strcmp(g_cfg.lang, "pt-pt") || !strcmp(g_cfg.lang, "pt")) gl = "app0:data/glyphs_pl.bin";
-    const char *ag = !strcmp(g_cfg.lang, "zh-cn") ? "app0:data/glyphs_zhs.bin" : !strcmp(g_cfg.lang, "zh-tw") ? "app0:data/glyphs_zht.bin" : !strcmp(g_cfg.lang, "ar") ? "app0:data/glyphs_ar.bin" : NULL;
+    if (!strcmp(g_cfg.lang, "pt-pt") || !strcmp(g_cfg.lang, "pt")) gl = "app0:data/glyphs_pl.bin";
+    const char *ag = !strcmp(g_cfg.lang, "ru") ? "app0:data/glyphs_ru.bin" : !strcmp(g_cfg.lang, "pl") ? "app0:data/glyphs_plx.bin" : !strcmp(g_cfg.lang, "zh-cn") ? "app0:data/glyphs_zhs.bin" : !strcmp(g_cfg.lang, "zh-tw") ? "app0:data/glyphs_zht.bin" : !strcmp(g_cfg.lang, "ar") ? "app0:data/glyphs_ar.bin" : NULL;
     if (ag) {
       mkdir("ux0:data/gof", 0777); mkdir(CACHE_DIR, 0777);
-      if (fontmod_build_atlas(orig, ag, ATLAS_FILE, CACHE_FILE, !strcmp(g_cfg.lang, "ar")) == 0) { st = 1; g_atlas_on = 1; log_printf("[fonte] fonte propria para %s (%s)", g_cfg.lang, ATLAS_FILE); }
+      if (fontmod_build_atlas(orig, ag, ATLAS_FILE, CACHE_FILE, !strcmp(g_cfg.lang, "ar") ? 1 : (!strcmp(g_cfg.lang, "ru") || !strcmp(g_cfg.lang, "pl")) ? 2 : 0) == 0) { st = 1; g_atlas_on = 1; log_printf("[fonte] fonte propria para %s (%s)", g_cfg.lang, ATLAS_FILE); }
     } else if (gl) {
       char lf[96]; snprintf(lf, sizeof lf, "ux0:data/gof/lang/%s.lang", g_cfg.lang);
       mkdir("ux0:data/gof", 0777); mkdir(CACHE_DIR, 0777);
