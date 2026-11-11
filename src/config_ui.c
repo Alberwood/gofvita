@@ -85,9 +85,17 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
       const uint8_t *e = gb_find(c);
       if (e) {
         unsigned w = e[2], h = e[3]; const uint8_t *al = e + 4;
-        int oy = (16 * sc - (int)h) / 2; if (oy < 0) oy = 0;                      /* glifo no tamanho e resolucao originais (1:1), centrado na altura da linha */
-        for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { unsigned a = al[j * w + k]; if (a) blend(x + (int)k, y + oy + (int)j, col, a); }
-        x += (int)w + 2; continue;
+        /* glifo do Symbian ampliado (0,75 x escala) com filtro bilinear, para ficar do tamanho do texto latino de 16 px */
+        int nw = (int)(w * (unsigned)sc * 3 / 4), nh = (int)(h * (unsigned)sc * 3 / 4); if (nw < 1) nw = 1; if (nh < 1) nh = 1;
+        int oy = (16 * sc - nh) / 2; if (oy < 0) oy = 0;
+        for (int j = 0; j < nh; j++) for (int k = 0; k < nw; k++) {
+          int fx = (int)(((k * 2 + 1) * (int)w * 128) / nw) - 128, fy = (int)(((j * 2 + 1) * (int)h * 128) / nh) - 128;   /* coordenadas 24.8 do centro do pixel */
+          int x0 = fx >> 8, y0 = fy >> 8, tx = fx & 255, ty = fy & 255; unsigned a[4];
+          for (int q = 0; q < 4; q++) { int xx = x0 + (q & 1), yy = y0 + (q >> 1); xx = xx < 0 ? 0 : xx >= (int)w ? (int)w - 1 : xx; yy = yy < 0 ? 0 : yy >= (int)h ? (int)h - 1 : yy; a[q] = al[yy * (int)w + xx]; }
+          unsigned v = (a[0] * (256 - tx) * (256 - ty) + a[1] * tx * (256 - ty) + a[2] * (256 - tx) * ty + a[3] * tx * ty) >> 16;
+          if (v) blend(x + k, y + oy + j, col, v);
+        }
+        x += nw + sc; continue;
       }
     }
     if (!g) { if (c < 32 || c > 255) c = '?'; g = FONT8x16[c - 32]; }

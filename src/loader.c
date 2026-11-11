@@ -249,20 +249,22 @@ int loader_run(const char *ipa_path) {
   /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
      (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
   if (!strcmp(g_cfg.lang, "ar")) {
-    struct { uint32_t addr; uint8_t expect[8]; uint32_t hook; uint32_t *orig; const char *nome; } hk[3] = {
-      { 0xa7ccu, { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 }, (uint32_t)(uintptr_t)ar_hook_drawstring, &g_ar_orig, "ImageFontDrawString" },
-      { 0xa648u, { 0x70, 0xb5, 0x56, 0x46, 0x45, 0x46, 0x60, 0xb4 }, (uint32_t)(uintptr_t)ar_hook_getwidth3, &g_ar_orig_w3, "ImageFontGetWidth(3)" },
-      { 0xa6cau, { 0x70, 0xb5, 0x56, 0x46, 0x45, 0x46, 0x60, 0xb4 }, (uint32_t)(uintptr_t)ar_hook_getwidth4, &g_ar_orig_w4, "ImageFontGetWidth(4)" } };
-    for (int hi = 0; hi < 3; hi++) {
+    struct { uint32_t addr; uint8_t expect[8]; uint32_t hook; uint32_t *orig; const char *nome; } hk[1] = {
+      { 0xa7ccu, { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 }, (uint32_t)(uintptr_t)ar_hook_drawstring, &g_ar_orig, "ImageFontDrawString" } };
+    for (int hi = 0; hi < 1; hi++) {
       uint8_t *fn = img + (hk[hi].addr - IMG_LO);
-      if (!memcmp(fn, hk[hi].expect, 8) && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
+      /* "ldr.w pc,[pc,#imm]" le o literal de um endereco alinhado em 4: com a funcao alinhada em 4 o literal fica em fn+4 (8 bytes trocados);
+         com a funcao em endereco = 2 (mod 4) fica em fn+6 (10 bytes trocados: o 5o opcode, 1c06 = adds r6,r0,#0, e copiado junto) */
+      int un = (hk[hi].addr & 3u) == 2u; int nb = un ? 10 : 8;
+      if (!memcmp(fn, hk[hi].expect, 8) && (!un || (fn[8] == 0x06 && fn[9] == 0x1c)) && TRAMP_SIZE >= 20 && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
         uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
-        memcpy(t, fn, 8);
-        t[8] = 0xdf; t[9] = 0xf8; t[10] = 0x00; t[11] = 0xf0;
-        wr32(t + 12, (hk[hi].addr + 8u + DELTA) | 1u);
+        memcpy(t, fn, nb);
+        if (un) { t[10] = 0xc0; t[11] = 0x46; }                                  /* nop: alinha o ldr.w em 4 */
+        t[nb + (un ? 2 : 0)] = 0xdf; t[nb + (un ? 2 : 0) + 1] = 0xf8; t[nb + (un ? 2 : 0) + 2] = 0x00; t[nb + (un ? 2 : 0) + 3] = 0xf0;
+        wr32(t + nb + (un ? 2 : 0) + 4, (hk[hi].addr + (uint32_t)nb + DELTA) | 1u);
         *hk[hi].orig = (0xA0020000u + TRAMP_SIZE * ntramp) | 1u; ntramp++;
-        fn[0] = 0xdf; fn[1] = 0xf8; fn[2] = 0x00; fn[3] = 0xf0;
-        wr32(fn + 4, hk[hi].hook);
+        fn[0] = 0xdf; fn[1] = 0xf8; fn[2] = un ? 0x04 : 0x00; fn[3] = 0xf0;
+        wr32(fn + (un ? 6 : 4), hk[hi].hook);
         log_printf("[patch] arabe: %s (0x%x) desviada", hk[hi].nome, hk[hi].addr);
       } else log_printf("[patch] arabe: 0x%x (%s) diferente do esperado: nao desviada", hk[hi].addr, hk[hi].nome);
     }
