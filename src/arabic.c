@@ -3,7 +3,7 @@
 #include "arabic.h"
 #include "arabic_tab.h"
 
-uint32_t g_ar_orig;
+uint32_t g_ar_orig, g_ar_orig_w3, g_ar_orig_w4;
 
 static int ar_letter(unsigned c) { return c >= 0x621 && c <= 0x64A; }
 static int ar_diac(unsigned c) { return c >= 0x64B && c <= 0x652; }
@@ -68,4 +68,18 @@ void ar_hook_drawstring(uint32_t font, const uint16_t *s, uint32_t len, uint32_t
   typedef void (*fn_t)(uint32_t, const uint16_t *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
   if (s && len > 0 && len <= 1024 && arabic_has(s, (int)len)) { arabic_visual(s, (int)len, buf); s = buf; }
   ((fn_t)(uintptr_t)g_ar_orig)(font, s, len, x, y, canvas, eng, flag);
+}
+
+/* larguras (quebra de linha / centralizacao): medidas sobre o texto ja ligado, que e o que sera desenhado */
+uint32_t ar_hook_getwidth3(uint32_t font, const uint16_t *s, uint32_t len) {
+  static uint16_t buf[1024];
+  typedef uint32_t (*fn_t)(uint32_t, const uint16_t *, uint32_t);
+  if (s && len > 0 && len <= 1024 && arabic_has(s, (int)len)) { arabic_visual(s, (int)len, buf); s = buf; }
+  return ((fn_t)(uintptr_t)g_ar_orig_w3)(font, s, len);
+}
+uint32_t ar_hook_getwidth4(uint32_t font, const uint16_t *s, uint32_t start, uint32_t cnt) {
+  static uint16_t buf[1024];
+  typedef uint32_t (*fn_t)(uint32_t, const uint16_t *, uint32_t, uint32_t);
+  if (s && cnt > 0 && cnt <= 1024 && arabic_has(s + start, (int)cnt)) { arabic_visual(s + start, (int)cnt, buf); return ((fn_t)(uintptr_t)g_ar_orig_w4)(font, buf, 0, cnt); }
+  return ((fn_t)(uintptr_t)g_ar_orig_w4)(font, s, start, cnt);
 }

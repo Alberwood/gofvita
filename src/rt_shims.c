@@ -74,7 +74,7 @@ float  A s_cosf(float x) { return cosf(x); }
 /* libc */
 void  s_bzero(void *p, size_t n) { memset(p, 0, n); }
 int  *s_error(void) { return &errno; }
-int   s_toupper(int c) { return toupper(c); }
+int   s_toupper(int c) { return (c < 0 || c > 255) ? c : toupper(c); }     /* o jogo passa unidades UTF-16: toupper() da libc le fora da tabela para c > 255 e estragava o texto arabe */
 double A s_CFAbsoluteTimeGetCurrent(void) { struct timeval tv; gettimeofday(&tv, NULL); return (double)tv.tv_sec - 978307200.0 + tv.tv_usec / 1e6; }
 int   s_gettimeofday(struct timeval *tv, void *tz) { return gettimeofday(tv, NULL); }
 void  s_assert_rtn(const char *fn, const char *file, int line, const char *expr) {

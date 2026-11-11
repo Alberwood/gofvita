@@ -85,8 +85,9 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
       const uint8_t *e = gb_find(c);
       if (e) {
         unsigned w = e[2], h = e[3]; const uint8_t *al = e + 4;
-        for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { unsigned a = al[j * w + k]; if (a) for (int yy = 0; yy < sc; yy++) for (int xx = 0; xx < sc; xx++) blend(x + (int)k * sc + xx, y + ((int)j + 1) * sc + yy, col, a); }
-        x += ((int)w + 1) * sc; continue;
+        int oy = (16 * sc - (int)h) / 2; if (oy < 0) oy = 0;                      /* glifo no tamanho e resolucao originais (1:1), centrado na altura da linha */
+        for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { unsigned a = al[j * w + k]; if (a) blend(x + (int)k, y + oy + (int)j, col, a); }
+        x += (int)w + 2; continue;
       }
     }
     if (!g) { if (c < 32 || c > 255) c = '?'; g = FONT8x16[c - 32]; }

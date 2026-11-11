@@ -249,18 +249,23 @@ int loader_run(const char *ipa_path) {
   /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
      (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
   if (!strcmp(g_cfg.lang, "ar")) {
-    uint8_t *fn = img + (0xa7ccu - IMG_LO);
-    static const uint8_t expect[8] = { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 };
-    if (!memcmp(fn, expect, 8) && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
-      uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
-      memcpy(t, fn, 8);
-      t[8] = 0xdf; t[9] = 0xf8; t[10] = 0x00; t[11] = 0xf0;
-      wr32(t + 12, (0xa7ccu + 8u + DELTA) | 1u);
-      g_ar_orig = (0xA0020000u + TRAMP_SIZE * ntramp) | 1u; ntramp++;
-      fn[0] = 0xdf; fn[1] = 0xf8; fn[2] = 0x00; fn[3] = 0xf0;
-      wr32(fn + 4, (uint32_t)(uintptr_t)ar_hook_drawstring);
-      log_printf("[patch] arabe: ImageFontDrawString (0xa7cc) desviada");
-    } else log_printf("[patch] arabe: 0xa7cc diferente do esperado: nao desviada");
+    struct { uint32_t addr; uint8_t expect[8]; uint32_t hook; uint32_t *orig; const char *nome; } hk[3] = {
+      { 0xa7ccu, { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 }, (uint32_t)(uintptr_t)ar_hook_drawstring, &g_ar_orig, "ImageFontDrawString" },
+      { 0xa648u, { 0x70, 0xb5, 0x56, 0x46, 0x45, 0x46, 0x60, 0xb4 }, (uint32_t)(uintptr_t)ar_hook_getwidth3, &g_ar_orig_w3, "ImageFontGetWidth(3)" },
+      { 0xa6cau, { 0x70, 0xb5, 0x56, 0x46, 0x45, 0x46, 0x60, 0xb4 }, (uint32_t)(uintptr_t)ar_hook_getwidth4, &g_ar_orig_w4, "ImageFontGetWidth(4)" } };
+    for (int hi = 0; hi < 3; hi++) {
+      uint8_t *fn = img + (hk[hi].addr - IMG_LO);
+      if (!memcmp(fn, hk[hi].expect, 8) && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
+        uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
+        memcpy(t, fn, 8);
+        t[8] = 0xdf; t[9] = 0xf8; t[10] = 0x00; t[11] = 0xf0;
+        wr32(t + 12, (hk[hi].addr + 8u + DELTA) | 1u);
+        *hk[hi].orig = (0xA0020000u + TRAMP_SIZE * ntramp) | 1u; ntramp++;
+        fn[0] = 0xdf; fn[1] = 0xf8; fn[2] = 0x00; fn[3] = 0xf0;
+        wr32(fn + 4, hk[hi].hook);
+        log_printf("[patch] arabe: %s (0x%x) desviada", hk[hi].nome, hk[hi].addr);
+      } else log_printf("[patch] arabe: 0x%x (%s) diferente do esperado: nao desviada", hk[hi].addr, hk[hi].nome);
+    }
   }
   stubs_set_names(unres, nunres, DELTA);
   kuKernelCpuUnrestrictedMemcpy(stubblk, stubbuf, STUB_SIZE * nunres);
