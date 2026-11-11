@@ -6,10 +6,10 @@ set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "
 project(gofvita C)
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-set(GOF_PHASE "7p")
+set(GOF_PHASE "7q")
 set(VITA_APP_NAME "Galaxy on Fire (${GOF_PHASE})")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.61")
+set(VITA_VERSION "00.62")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
@@ -40,6 +40,7 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE data/ru.lang data/ru.lang
   FILE data/glyphs_ru.bin data/glyphs_ru.bin
   FILE data/glyphs_pl.bin data/glyphs_pl.bin
+  FILE data/glyphs_plx.bin data/glyphs_plx.bin
   FILE data/ar.lang data/ar.lang
   FILE data/zh-cn.lang data/zh-cn.lang
   FILE data/zh-tw.lang data/zh-tw.lang
