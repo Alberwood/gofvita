@@ -183,9 +183,13 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
       int any = -1;
       for (int f = 0; f < 5; f++) { idx[f] = -1; if (!cd[f]) continue; for (unsigned k = 0; k < total; k++) if (tc[k] == cd[f]) { idx[f] = (int)k; if (any < 0) any = (int)k; break; } }
       if (any < 0) continue;
+      /* a letra-base so serve para medir a largura na quebra de linha (o desenho usa as formas): usa a forma de largura mais proxima da media */
+      int pick = idx[0] >= 0 ? idx[0] : any; { unsigned sum = 0, cnt = 0; for (int f = 1; f < 5; f++) if (idx[f] >= 0) { sum += tr[idx[f]][2]; cnt++; }
+        if (cnt) { unsigned avg = sum / cnt, bd = 999; for (int f = 1; f < 5; f++) if (idx[f] >= 0) { unsigned dd = tr[idx[f]][2] > avg ? tr[idx[f]][2] - avg : avg - tr[idx[f]][2]; if (dd < bd) { bd = dd; pick = idx[f]; } } } }
+      if (idx[0] >= 0) memcpy(tr[idx[0]], tr[pick], 8);
       for (int f = 0; f < 4; f++) {
         if (!cd[f] || idx[f] >= 0 || total >= cap) continue;
-        int from = idx[0] >= 0 ? idx[0] : any;
+        int from = pick;
         tc[total] = (uint16_t)cd[f]; memcpy(tr[total], tr[from], 8); total++;
       }
     }
