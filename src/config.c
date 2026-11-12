@@ -4,6 +4,7 @@
 #include <sys/stat.h>
 #include <psp2/appmgr.h>
 #include <psp2/io/stat.h>
+#include <psp2/io/fcntl.h>
 #include "config.h"
 #include "fontmod.h"
 #include "log.h"
@@ -16,6 +17,11 @@ int g_cfg_mode;
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 
+static int same_file(const char *a, const char *b) {
+  FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb"); int same = fa && fb;
+  while (same) { char x[2048], y[2048]; size_t na = fread(x, 1, sizeof x, fa), nb = fread(y, 1, sizeof y, fb); if (na != nb || memcmp(x, y, na)) same = 0; if (na == 0) break; }
+  if (fa) fclose(fa); if (fb) fclose(fb); return same;
+}
 static void copy_file(const char *src, const char *dst) {
   FILE *a = fopen(src, "rb"); if (!a) return;
   FILE *b = fopen(dst, "wb"); if (!b) { fclose(a); return; }
@@ -82,6 +88,9 @@ void config_init(void) {
   for (int i = 0; i < 7; i++) {
     char s[64], d[96]; snprintf(s, sizeof s, "app0:data/%s.lang", extra[i]); snprintf(d, sizeof d, LANG_DIR "/%s.lang", extra[i]);
     if (!exists(d)) copy_file(s, d);
+    else if (!same_file(s, d)) {                                   /* idioma do VPK mais novo: guarda o anterior como .bak e atualiza */
+      char bk[112]; snprintf(bk, sizeof bk, "%s.bak", d); sceIoRemove(bk); sceIoRename(d, bk); copy_file(s, d); log_printf("[cfg] %s atualizado (anterior em %s)", d, bk);
+    }
   }  /* portugues vem no VPK; apague lang/pt.lang para restaurar */
   FILE *f = fopen(CFG_FILE, "rb");
   if (f) { char buf[256]; size_t n = fread(buf, 1, sizeof buf - 1, f); buf[n] = 0; fclose(f); int ch = 0; apply(buf, &ch); }

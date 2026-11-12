@@ -113,8 +113,12 @@ const char *fontmod_atlas_path(void) { return "data/textures/fontx.aei"; }
 /* Fonte propria: atlas novo (1024x1024, igual ao cabecalho do main_menu.aei) com TODOS os glifos (os 160 originais + os do idioma);
    o main_menu.aei servido ao jogo so troca a tabela da fonte, que passa a apontar para o atlas novo. */
 /* percentual aplicado aos glifos nativos do Symbian (17-20 px) para caberem nas caixas desenhadas para a fonte latina de 14 px */
-static unsigned lang_pct(void) {
-  return !strcmp(g_cfg.lang, "ru") ? 85 : !strcmp(g_cfg.lang, "pl") ? 90 : (!strcmp(g_cfg.lang, "zh-cn") || !strcmp(g_cfg.lang, "zh-tw")) ? 80 : !strcmp(g_cfg.lang, "ar") ? 85 : 100;
+static void lang_pct(unsigned *px, unsigned *py) {
+  *px = *py = 100;
+  if (!strcmp(g_cfg.lang, "ru")) { *px = 80; *py = 88; }                                   /* cirilico: mais estreito que o latino do jogo */
+  else if (!strcmp(g_cfg.lang, "pl")) { *px = 77; *py = 90; }
+  else if (!strcmp(g_cfg.lang, "zh-cn") || !strcmp(g_cfg.lang, "zh-tw")) { *px = 80; *py = 80; }
+  else if (!strcmp(g_cfg.lang, "ar")) { *px = 80; *py = 85; }
 }
 /* reducao por media de area (alfa) */
 static void shrink_alpha(const uint8_t *src, unsigned w, unsigned h, uint8_t *dst, unsigned nw, unsigned nh) {
@@ -163,7 +167,8 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
     if (p + 4 + sz > gn) break;
     const uint8_t *al = g + p + 4; p += 4 + sz;
     uint8_t sbuf[64 * 64];
-    { unsigned pc = lang_pct(); if (pc < 100 && w && h && w <= 64 && h <= 64) { unsigned nw = (w * pc + 50) / 100, nh = (h * pc + 50) / 100; if (nw < 1) nw = 1; if (nh < 1) nh = 1; shrink_alpha(al, w, h, sbuf, nw, nh); al = sbuf; w = nw; h = nh; } }
+    { unsigned pxx, pyy; lang_pct(&pxx, &pyy);
+      if ((pxx < 100 || pyy < 100) && w && h && w <= 64 && h <= 64) { unsigned nw = (w * pxx + 50) / 100, nh = (h * pyy + 50) / 100; if (nw < 1) nw = 1; if (nh < 1) nh = 1; shrink_alpha(al, w, h, sbuf, nw, nh); al = sbuf; w = nw; h = nh; } }
     int exists = 0; for (unsigned k = 0; k < total; k++) if (tc[k] == code) { exists = 1; break; }
     if (exists || total >= cap) continue;
     if (cx + w + GAP > W) { cx = 2; cy += RH; }
