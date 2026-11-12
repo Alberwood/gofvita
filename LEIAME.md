@@ -112,6 +112,8 @@ Use cima/baixo para escolher a opção, esquerda/direita ou ✕ para mudar o val
 START para salvar e sair, ○ para sair sem salvar. As escolhas ficam em
 `ux0:data/gof/config.txt`.
 
+Os idiomas que acompanham o VPK (pt, pt-pt, pl, ru, zh-cn, zh-tw, ar) são atualizados a partir do VPK quando diferem; a cópia anterior fica como `<nome>.lang.bak`. Use outro nome de arquivo para suas edições.
+
 Novos idiomas: coloque um arquivo `<nome>.lang` em `ux0:data/gof/lang` (mesmo
 formato do `gb.lang` original: textos UTF-8, cada um precedido de 2 bytes de
 tamanho, 675 textos).

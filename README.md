@@ -111,6 +111,8 @@ The LiveArea "Settings" button (shown in the console's language: Portuguese, Eng
 Use up/down to pick an option, left/right or ✕ to change it, START to save and
 exit, ○ to exit without saving. Choices are stored in `ux0:data/gof/config.txt`.
 
+The bundled language files (pt, pt-pt, pl, ru, zh-cn, zh-tw, ar) are refreshed from the VPK when they differ; the previous copy is kept as `<name>.lang.bak`. Use a different file name for your own edits.
+
 Extra languages: place a `<name>.lang` file in `ux0:data/gof/lang` (same format
 as the original `gb.lang`: UTF-8 texts, each preceded by 2 length bytes, 675
 texts).
