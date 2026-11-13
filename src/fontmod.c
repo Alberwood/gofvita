@@ -115,9 +115,8 @@ const char *fontmod_atlas_path(void) { return "data/textures/fontx.aei"; }
 /* percentual aplicado aos glifos nativos do Symbian (17-20 px) para caberem nas caixas desenhadas para a fonte latina de 14 px */
 static void lang_pct(unsigned *px, unsigned *py) {
   *px = *py = 100;
-  if (!strcmp(g_cfg.lang, "ru")) { *px = 80; *py = 88; }                                   /* cirilico: mais estreito que o latino do jogo */
-  else if (!strcmp(g_cfg.lang, "pl")) { *px = 77; *py = 90; }
-  else if (!strcmp(g_cfg.lang, "zh-cn") || !strcmp(g_cfg.lang, "zh-tw")) { *px = 80; *py = 80; }
+  /* ru/pl: glifos ja gerados no tamanho e estilo da fonte iOS (14 px, sem suavizacao): sem reducao */
+  if (!strcmp(g_cfg.lang, "zh-cn") || !strcmp(g_cfg.lang, "zh-tw")) { *px = 80; *py = 80; }
   else if (!strcmp(g_cfg.lang, "ar")) { *px = 80; *py = 85; }
 }
 /* reducao por media de area (alfa) */
