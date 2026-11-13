@@ -32,7 +32,7 @@ static void rect(int x, int y, int w, int h, uint32_t col) {
 }
 
 /* glifos de idiomas sem fonte bitmap embutida (chines/arabe): vem de data/glyphs_*.bin (alfa 14 px de altura), o mesmo arquivo que o jogo usa */
-static uint8_t *gbin; static unsigned gcnt; static const uint8_t *gptr[1400]; static char gbin_lang[16];
+static uint8_t *gbin; static unsigned gcnt; static const uint8_t *gptr[2600]; static char gbin_lang[16];
 static void gbin_load(const char *lang) {
   if (!strcmp(gbin_lang, lang)) return;
   strncpy(gbin_lang, lang, 15); gbin_lang[15] = 0; gcnt = 0;
@@ -44,7 +44,7 @@ static void gbin_load(const char *lang) {
   gbin = (uint8_t *)malloc((size_t)n); if (!gbin || fread(gbin, 1, (size_t)n, fp) != (size_t)n) { free(gbin); gbin = NULL; fclose(fp); return; }
   fclose(fp);
   unsigned cnt = gbin[0] | (gbin[1] << 8); size_t p = 2;
-  for (unsigned i = 0; i < cnt && i < 1400 && p + 4 <= (size_t)n; i++) { gptr[gcnt++] = gbin + p; p += 4 + (size_t)gbin[p + 2] * gbin[p + 3]; }
+  for (unsigned i = 0; i < cnt && i < 2600 && p + 4 <= (size_t)n; i++) { gptr[gcnt++] = gbin + p; p += 4 + (size_t)gbin[p + 2] * gbin[p + 3]; }
 }
 static const uint8_t *gb_find(unsigned c) {
   for (unsigned i = 0; i < gcnt; i++) if ((unsigned)(gptr[i][0] | (gptr[i][1] << 8)) == c) return gptr[i];
@@ -132,7 +132,7 @@ static const ui_t UI[] = {
   { "pl", "Galaxy on Fire - Ustawienia", "Język", "Sterowanie", "Debugowanie", "Dotykowe (ekran)", "Fizyczne (przyciski Vita)", "Włączone (zapisuje logi)", "Wyłączone",
     "Języki (.lang): ux0:data/gof/lang", "Debugowanie: logi i obrazy w ux0:data/gof/logs", "Góra/Dół: wybierz  Lewo/Prawo lub X: zmień", "START: zapisz i wyjdź   O: wyjdź bez zapisu" },
   { "zh-cn", "Galaxy on Fire - 设置", "语言", "控制", "调试", "触摸", "按键", "开启", "关闭", "语言: ux0:data/gof/lang", "调试: ux0:data/gof/logs", "上/下: 选择  左/右 或 X: 更改", "START: 保存并退出   O: 不保存退出" },
-  { "zh-tw", "Galaxy on Fire - 设置", "语言", "控制", "调试", "触控", "按键", "开启", "关闭", "语言: ux0:data/gof/lang", "调试: ux0:data/gof/logs", "上/下: 选择  左/右 或 X: 更改", "START: 保存并关闭   O: 不保存关闭" },
+  { "zh-tw", "Galaxy on Fire - 設定", "語言", "控制", "除錯", "觸控", "按鍵", "開啟", "關閉", "語言: ux0:data/gof/lang", "除錯: ux0:data/gof/logs", "上/下: 選擇  左/右 或 X: 更改", "START: 儲存並關閉   O: 不儲存關閉" },
   { "ar", "Galaxy on Fire - الإعدادات", "اللغة", "التحكم", "التصحيح", "لمس", "أزرار الجهاز", "تشغيل (يسجل الأحداث)", "إيقاف",
     "اللغات: ux0:data/gof/lang", "التصحيح: ux0:data/gof/logs", "أعلى/أسفل: اختيار   يسار/يمين أو X: تغيير", "START: حفظ وخروج   O: خروج بدون حفظ" },
   { "ru", "Galaxy on Fire - Настройки", "Язык", "Управление", "Отладка", "Сенсор (экран)", "Кнопки (кнопки Vita)", "Вкл. (пишет журнал)", "Выкл.",
