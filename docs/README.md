@@ -7,4 +7,6 @@
 | [Languages and fonts](en/languages-and-fonts.md) | [Idiomas e fontes](pt-BR/idiomas-e-fontes.md) |
 | [Runtime files, controls and building](en/runtime-and-build.md) | [Arquivos de execução, controles e build](pt-BR/execucao-e-build.md) |
 
+Historical analysis / Análise histórica: [research/](research/README.md)
+
 The code comments are in Portuguese. / Os comentários do código estão em português.
