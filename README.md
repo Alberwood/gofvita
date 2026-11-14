@@ -208,3 +208,7 @@ Credits
   [TheFloW](https://github.com/TheOfficialFloW/gtasa_vita) and the
   [Galaxy on Fire 2 Vita port](https://github.com/v-atamanenko/gof2-vita).
 - Portuguese translation based on the Zeebo version of the game.
+
+## License
+
+The source code is released under the [MIT License](LICENSE). The game, its texts, fonts and artwork belong to their rights holders and are not covered by it; third-party components keep their own licenses. See [NOTICE.md](NOTICE.md). This project is not affiliated with FISHLABS Entertainment GmbH.
