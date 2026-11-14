@@ -70,7 +70,7 @@ os arquivos extraídos dele.
 
 ### 2. Instale o jogo
 
-1. Instale o VPK (`Galaxy on Fire (<versão>).vpk`, o mesmo nome do atalho na LiveArea) com o VitaShell.
+1. Instale o VPK (`Galaxy on Fire.vpk`) com o VitaShell.
 2. Copie o IPA para o Vita **com exatamente este nome**:
 
    ```
