@@ -51,7 +51,7 @@ int main(void) {
   splash_show();
   /* a tela de configuracoes tem log proprio: nao apaga o log da ultima partida */
   log_open(strstr(config_launch_param(), "-config") ? "log_config" : "log");
-  log_printf("GoF Vita fase 0 (build " __DATE__ " " __TIME__ ")");
+  log_printf("Galaxy on Fire Vita v" GOF_VERSION " (build " __DATE__ " " __TIME__ ")");
 
 
   log_printf("== IPA ==");

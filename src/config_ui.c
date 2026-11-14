@@ -1,5 +1,8 @@
 /* Tela de configuracoes (abre pelo botao da LiveArea, parametro "-config"): idioma e modo de controle.
    Desenha direto no framebuffer (sem vitaGL), fonte bitmap embutida. */
+#ifndef GOF_VERSION
+#define GOF_VERSION "?"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -168,6 +171,7 @@ static void draw(int sel, int li) {
   #define PK(f) (u->f[0] && str_ok(u->f) ? u->f : en->f)
   for (int y = 0; y < H; y++) { int v = 14 + y * 30 / H; for (int x = 0; x < W; x++) fb[y * W + x] = RGB(4, v, v + 24); }
   text(60, 40, 3, RGB(255, 255, 255), PK(title));
+  { char vs[24]; snprintf(vs, sizeof vs, "v%s", GOF_VERSION); text(900 - (int)strlen(vs) * 16, 64, 2, RGB(170, 190, 210), vs); }
   rect(60, 100, 840, 3, RGB(70, 160, 220));
   const char *lab[3] = { PK(l_lang), PK(l_ctrl), PK(l_dbg) };
   char val[3][64]; snprintf(val[0], 64, "< %s >", lang_name(langs[li]));
