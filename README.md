@@ -212,3 +212,7 @@ Credits
 ## License
 
 The source code is released under the [MIT License](LICENSE). The game, its texts, fonts and artwork belong to their rights holders and are not covered by it; third-party components keep their own licenses. See [NOTICE.md](NOTICE.md). This project is not affiliated with FISHLABS Entertainment GmbH.
+
+## Documentation
+
+See [`docs/`](docs/README.md) for architecture, data files, languages/fonts and build details.

@@ -213,3 +213,7 @@ Créditos
 ## Licença
 
 O código-fonte é distribuído sob a [Licença MIT](LICENSE). O jogo, seus textos, fontes e artes pertencem aos seus detentores e não são cobertos por ela; os componentes de terceiros mantêm suas próprias licenças. Veja [NOTICE.md](NOTICE.md). Este projeto não é afiliado à FISHLABS Entertainment GmbH.
+
+## Documentação
+
+Veja [`docs/`](docs/README.md) para arquitetura, arquivos de dados, idiomas/fontes e detalhes de build.
