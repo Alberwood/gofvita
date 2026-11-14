@@ -2,7 +2,9 @@ name: build-vpk
 on:
   workflow_dispatch:   # so roda quando voce clicar em "Run workflow" (aba Actions)
   push:
-    tags: ['build*'] # ou ao criar uma tag que comece com "build"
+    tags: ['build*', 'v*'] # ou ao criar uma tag "build..." ou "v..." (ex.: v00.68; tags v* tambem publicam um Release)
+permissions:
+  contents: write
 concurrency:
   group: build-vpk
   cancel-in-progress: true  # uma build nova cancela a anterior
@@ -57,16 +59,20 @@ jobs:
         if: failure()
         run: cmake --build build --verbose 2>&1 | grep -iE "error|undefined|cannot find|no such" | head -40
 
-      - name: 4 - nomear o VPK como o atalho ("Galaxy on Fire (<fase>)")
-        id: nome
+      - name: 4 - nomear o VPK
         run: |
-          FASE=$(sed -n 's/^set(GOF_PHASE "\(.*\)")/\1/p' CMakeLists.txt)
           mkdir -p out
-          cp build/GoFVita00.vpk "out/Galaxy on Fire (${FASE}).vpk"
-          echo "nome=Galaxy on Fire (${FASE})" >> "$GITHUB_OUTPUT"
+          cp build/GoFVita00.vpk "out/Galaxy on Fire.vpk"
           ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.nome.outputs.nome }}
+          name: Galaxy on Fire
           path: out
+
+      - name: 5 - publicar Release (so quando o disparo foi uma tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Galaxy on Fire ${{ github.ref_name }}
+          files: out/Galaxy on Fire.vpk
