@@ -61,6 +61,10 @@ int main(void) {
     log_printf("magic=%08x cputype=%u subtype=%u filetype=%u ncmds=%u", rd32(bin),
                rd32(bin + 4), rd32(bin + 8), rd32(bin + 12), rd32(bin + 16));
     /* esperado: feedface 12 6 2 */
+    if (rd32(bin) == 0xbebafecau) {   /* binario universal (iOS 1.1.6): outro executavel, ainda sem suporte no loader */
+      log_printf("IPA 1.1.6 detectado (Mach-O universal, %u bytes): ainda nao suportado por esta fase; use o IPA 1.1.5", sz);
+      free(bin); log_close(); sceKernelDelayThread(2 * 1000 * 1000); sceKernelExitProcess(0); return 0;
+    }
     free(bin);
   }
   for (int t = 0; t < 3; t++) kuKernelRegisterExceptionHandler(t, on_fault, NULL, NULL);

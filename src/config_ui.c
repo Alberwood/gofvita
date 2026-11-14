@@ -107,7 +107,7 @@ static int text(int x, int y, int sc, uint32_t col, const char *s) {
 #define RGB(r, g, b) (0xFF000000u | ((b) << 16) | ((g) << 8) | (r))
 
 static const char *lang_name(const char *c) {
-  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"}, {"zh-cn", "中国"}, {"zh-tw", "中文 (TW)"}, {"ar", "العربية"} };
+  static const struct { const char *c, *n; } t[] = { {"en", "English"}, {"pt", "Português (BR)"}, {"pt-pt", "Português (PT)"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"}, {"it", "Italiano"}, {"pl", "Polski"}, {"ru", "Русский"}, {"zh-cn", "简体中文"}, {"zh-tw", "繁體中文"}, {"ar", "العربية"} };
   for (unsigned i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(t[i].c, c)) return t[i].n;
   return c;
 }
