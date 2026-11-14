@@ -1,0 +1,49 @@
+{
+ "ext_relocs_by_section": {
+  "__objc_classrefs": 88,
+  "__objc_const": 15,
+  "__objc_data": 2210,
+  "__data": 3,
+  "__const": 147,
+  "__cfstring": 1779
+ },
+ "data_image_ptr_words": {
+  "__dyld": 5,
+  "__mod_init_func": 28,
+  "__nl_symbol_ptr": 204,
+  "__la_symbol_ptr": 363,
+  "__const": 1121,
+  "__cfstring": 1779,
+  "__objc_classlist": 386,
+  "__objc_catlist": 52,
+  "__objc_protolist": 51,
+  "__objc_imageinfo": 0,
+  "__objc_const": 28964,
+  "__objc_selrefs": 3824,
+  "__objc_protorefs": 6,
+  "__objc_classrefs": 254,
+  "__objc_superrefs": 316,
+  "__objc_data": 1650,
+  "__data": 262
+ },
+ "literal_pool_entries": 40437,
+ "literal_pool_image_ptrs": 6428,
+ "literal_kinds": {
+  "__la_symbol_ptr": 59,
+  "__nl_symbol_ptr": 262,
+  "__gcc_except_tab": 108,
+  "__text": 151,
+  "__cstring": 109,
+  "__objc_selrefs": 3169,
+  "__bss": 111,
+  "__objc_classrefs": 679,
+  "__cfstring": 502,
+  "__objc_const": 1017,
+  "__const": 59,
+  "__objc_superrefs": 140,
+  "?": 19,
+  "__common": 11,
+  "__data": 27,
+  "__objc_protorefs": 5
+ }
+}

@@ -1,0 +1,590 @@
+{
+ "header": {
+  "magic": "0xfeedface",
+  "cputype": 12,
+  "cpusubtype": 6,
+  "filetype": 2,
+  "ncmds": 33,
+  "flags": "0x10085",
+  "size": 3720320
+ },
+ "encryption": {
+  "cryptoff": 4096,
+  "cryptsize": 1478656,
+  "cryptid": 0
+ },
+ "load_commands": [
+  [
+   "SEGMENT",
+   56
+  ],
+  [
+   "SEGMENT",
+   600
+  ],
+  [
+   "SEGMENT",
+   1348
+  ],
+  [
+   "SEGMENT",
+   56
+  ],
+  [
+   "SYMTAB",
+   24
+  ],
+  [
+   "DYSYMTAB",
+   80
+  ],
+  [
+   "LOAD_DYLINKER",
+   28
+  ],
+  [
+   "UUID",
+   24
+  ],
+  [
+   "UNIXTHREAD",
+   84
+  ],
+  [
+   "ENCRYPTION_INFO",
+   20
+  ],
+  [
+   "LOAD_DYLIB",
+   88
+  ],
+  [
+   "LOAD_DYLIB",
+   92
+  ],
+  [
+   "LOAD_DYLIB",
+   84
+  ],
+  [
+   "LOAD_DYLIB",
+   80
+  ],
+  [
+   "LOAD_DYLIB",
+   84
+  ],
+  [
+   "LOAD_DYLIB",
+   76
+  ],
+  [
+   "LOAD_DYLIB",
+   76
+  ],
+  [
+   "LOAD_DYLIB",
+   88
+  ],
+  [
+   "LOAD_DYLIB",
+   88
+  ],
+  [
+   "LOAD_DYLIB",
+   104
+  ],
+  [
+   "LOAD_DYLIB",
+   52
+  ],
+  [
+   "LOAD_DYLIB",
+   48
+  ],
+  [
+   "LOAD_DYLIB",
+   76
+  ],
+  [
+   "LOAD_DYLIB",
+   84
+  ],
+  [
+   "LOAD_DYLIB",
+   80
+  ],
+  [
+   "0x80000018",
+   80
+  ],
+  [
+   "LOAD_DYLIB",
+   88
+  ],
+  [
+   "LOAD_DYLIB",
+   92
+  ],
+  [
+   "LOAD_DYLIB",
+   52
+  ],
+  [
+   "LOAD_DYLIB",
+   52
+  ],
+  [
+   "LOAD_DYLIB",
+   52
+  ],
+  [
+   "LOAD_DYLIB",
+   52
+  ],
+  [
+   "CODE_SIGNATURE",
+   16
+  ]
+ ],
+ "segments": [
+  {
+   "name": "__PAGEZERO",
+   "vmaddr": "0x0",
+   "vmsize": "0x1000",
+   "fileoff": 0,
+   "filesize": 0,
+   "maxprot": 0,
+   "initprot": 0,
+   "sections": []
+  },
+  {
+   "name": "__TEXT",
+   "vmaddr": "0x1000",
+   "vmsize": "0x16a000",
+   "fileoff": 0,
+   "filesize": 1482752,
+   "maxprot": 5,
+   "initprot": 5,
+   "sections": [
+    {
+     "name": "__text",
+     "addr": "0x2884",
+     "size": 1171028,
+     "off": 6276,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x80000400",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__symbol_stub4",
+     "addr": "0x1206d8",
+     "size": 4356,
+     "off": 1177304,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x80000408",
+     "res1": 0,
+     "res2": 12
+    },
+    {
+     "name": "__cstring",
+     "addr": "0x1217dc",
+     "size": 109809,
+     "off": 1181660,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x2",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_methname",
+     "addr": "0x13c4cd",
+     "size": 119447,
+     "off": 1291469,
+     "align": 0,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x2",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__const",
+     "addr": "0x159764",
+     "size": 27164,
+     "off": 1410916,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_methtype",
+     "addr": "0x160180",
+     "size": 26270,
+     "off": 1438080,
+     "align": 0,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x2",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_classname",
+     "addr": "0x16681e",
+     "size": 10063,
+     "off": 1464350,
+     "align": 0,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x2",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__gcc_except_tab",
+     "addr": "0x168f70",
+     "size": 8336,
+     "off": 1474416,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    }
+   ]
+  },
+  {
+   "name": "__DATA",
+   "vmaddr": "0x16b000",
+   "vmsize": "0x3d000",
+   "fileoff": 1482752,
+   "filesize": 245760,
+   "maxprot": 3,
+   "initprot": 3,
+   "sections": [
+    {
+     "name": "__dyld",
+     "addr": "0x16b000",
+     "size": 28,
+     "off": 1482752,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__mod_init_func",
+     "addr": "0x16b01c",
+     "size": 112,
+     "off": 1482780,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x9",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__nl_symbol_ptr",
+     "addr": "0x16b08c",
+     "size": 1116,
+     "off": 1482892,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x6",
+     "res1": 363,
+     "res2": 0
+    },
+    {
+     "name": "__la_symbol_ptr",
+     "addr": "0x16b4e8",
+     "size": 1452,
+     "off": 1484008,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x7",
+     "res1": 642,
+     "res2": 0
+    },
+    {
+     "name": "__const",
+     "addr": "0x16ba94",
+     "size": 6272,
+     "off": 1485460,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__cfstring",
+     "addr": "0x16d314",
+     "size": 28464,
+     "off": 1491732,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_classlist",
+     "addr": "0x174244",
+     "size": 1544,
+     "off": 1520196,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_catlist",
+     "addr": "0x17484c",
+     "size": 208,
+     "off": 1521740,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_protolist",
+     "addr": "0x17491c",
+     "size": 204,
+     "off": 1521948,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_imageinfo",
+     "addr": "0x1749e8",
+     "size": 8,
+     "off": 1522152,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_const",
+     "addr": "0x1749f0",
+     "size": 169512,
+     "off": 1522160,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_selrefs",
+     "addr": "0x19e018",
+     "size": 15296,
+     "off": 1691672,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x5",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_protorefs",
+     "addr": "0x1a1bd8",
+     "size": 24,
+     "off": 1706968,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_classrefs",
+     "addr": "0x1a1bf0",
+     "size": 1368,
+     "off": 1706992,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_superrefs",
+     "addr": "0x1a2148",
+     "size": 1264,
+     "off": 1708360,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__objc_data",
+     "addr": "0x1a2638",
+     "size": 15440,
+     "off": 1709624,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__data",
+     "addr": "0x1a6288",
+     "size": 3328,
+     "off": 1725064,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x0",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__common",
+     "addr": "0x1a6f88",
+     "size": 468,
+     "off": 0,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x1",
+     "res1": 0,
+     "res2": 0
+    },
+    {
+     "name": "__bss",
+     "addr": "0x1a715c",
+     "size": 1924,
+     "off": 0,
+     "align": 2,
+     "reloff": 0,
+     "nreloc": 0,
+     "flags": "0x1",
+     "res1": 0,
+     "res2": 0
+    }
+   ]
+  },
+  {
+   "name": "__LINKEDIT",
+   "vmaddr": "0x1a8000",
+   "vmsize": "0x1e7000",
+   "fileoff": 1728512,
+   "filesize": 1991808,
+   "maxprot": 1,
+   "initprot": 1,
+   "sections": []
+  }
+ ],
+ "dylibs": [
+  "/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox",
+  "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+  "/System/Library/Frameworks/Foundation.framework/Foundation",
+  "/System/Library/Frameworks/OpenGLES.framework/OpenGLES",
+  "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
+  "/System/Library/Frameworks/UIKit.framework/UIKit",
+  "/System/Library/Frameworks/OpenAL.framework/OpenAL",
+  "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
+  "/System/Library/Frameworks/CoreLocation.framework/CoreLocation",
+  "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration",
+  "/usr/lib/libsqlite3.dylib",
+  "/usr/lib/libz.1.dylib",
+  "/System/Library/Frameworks/MapKit.framework/MapKit",
+  "/System/Library/Frameworks/CFNetwork.framework/CFNetwork",
+  "/System/Library/Frameworks/Security.framework/Security",
+  "/System/Library/Frameworks/AddressBook.framework/AddressBook",
+  "/System/Library/Frameworks/AddressBookUI.framework/AddressBookUI",
+  "/usr/lib/libstdc++.6.dylib",
+  "/usr/lib/libgcc_s.1.dylib",
+  "/usr/lib/libSystem.B.dylib",
+  "/usr/lib/libobjc.A.dylib"
+ ],
+ "entry_thread": {
+  "flavor": 1,
+  "pc": "0x3fb4",
+  "regs": [
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x0",
+   "0x3fb4",
+   "0x0"
+  ]
+ },
+ "dysymtab": {
+  "ilocalsym": 0,
+  "nlocalsym": 55862,
+  "iextdefsym": 55862,
+  "nextdefsym": 6,
+  "iundefsym": 55868,
+  "nundefsym": 557,
+  "tocoff": 0,
+  "ntoc": 0,
+  "modtaboff": 0,
+  "nmodtab": 0,
+  "extrefsymoff": 0,
+  "nextrefsyms": 0,
+  "indirectsymoff": 2439548,
+  "nindirectsyms": 1005,
+  "extreloff": 2405612,
+  "nextrel": 4242,
+  "locreloff": 0,
+  "nlocrel": 0
+ },
+ "symtab": {
+  "symoff": 1728512,
+  "nsyms": 56425,
+  "stroff": 2443568,
+  "strsize": 1252700
+ }
+}
