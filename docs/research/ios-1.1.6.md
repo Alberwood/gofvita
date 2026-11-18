@@ -1,0 +1,31 @@
+# iOS IPA 1.1.6: static analysis / análise estática
+
+(English first, Português abaixo.)
+
+## English
+
+Static analysis of the two 1.1.6 IPAs (they contain the same executable; one has an extra `GalaxyOnFire_armv7` file).
+
+- The executable is a **universal (fat) Mach-O** with two slices: armv7 (offset 4096, 2.98 MB) and armv6 (offset 2,990,080, 3.67 MB). The 1.1.5 executable is a thin armv6 file.
+- Both slices have the same layout: `__text` 1.9 MB (armv7) / 2.7 MB (armv6) against 1.2 MB in 1.1.5. The code was recompiled (no 1.1.5 function is byte-identical), so every address hardcoded in `loader.c` (about 30: engine entry points, vtables, patches, hooks) must be found again.
+- 1.1.6 has no rebase information (non-PIE), but it does have `LC_DYLD_INFO` with bind and lazy-bind data. 1.1.5 used classic symbol tables; the loader's `import_slots.tsv` and `extern_relocs.tsv` therefore have to be generated again, now from the bind opcodes.
+- The symbol table is stripped (about 770 symbols against 13,600 in 1.1.5), so function names are not available. `LC_FUNCTION_STARTS` is present and helps to find function boundaries.
+- **Imports:** 763 (armv7) / 776 (armv6) unique symbols; 241 are new compared to 1.1.5, almost all of them CoreFoundation/CFNetwork/CommonCrypto/CoreGraphics functions used by the new social-network code (Facebook, HTTP authentication, SHA-1). The stub tracer already returns 0 for functions without a shim, so these are only a problem if the game calls them on the path we use. The armv7 slice does not import the `___*vfp` compiler helpers that the 1.1.5 armv6 build used.
+- Data files (`data/*.lang` of the game, textures, sounds) are identical to 1.1.5, except that `gb.lang` has 17 extra strings at the end (social networks and credits).
+- **Recommended slice:** armv7 (Thumb-2), the architecture of the Vita CPU, with fewer helper imports.
+
+Work needed: (1) generate the rebase table (heuristic, as in 1.1.5), (2) generate the import tables from the bind data, (3) find the engine entry points and the other hardcoded addresses (`ApplicationManager::OnUpdate`, `Engine::Initialize`, the module vtables, the text/OpenFeint/menu patches), (4) make the loader choose the slice and a per-version table of addresses.
+
+## Português
+
+Análise estática das duas IPAs 1.1.6 (têm o mesmo executável; uma tem um arquivo extra `GalaxyOnFire_armv7`).
+
+- O executável é um **Mach-O universal (fat)** com duas fatias: armv7 (offset 4096, 2,98 MB) e armv6 (offset 2.990.080, 3,67 MB). O da 1.1.5 é um armv6 simples.
+- As duas fatias têm o mesmo layout: `__text` de 1,9 MB (armv7) / 2,7 MB (armv6) contra 1,2 MB na 1.1.5. O código foi recompilado (nenhuma função da 1.1.5 é idêntica byte a byte), então todos os endereços fixos do `loader.c` (cerca de 30: entradas do motor, vtables, patches, hooks) precisam ser encontrados de novo.
+- A 1.1.6 não tem informação de rebase (não é PIE), mas tem `LC_DYLD_INFO` com dados de bind e lazy bind. A 1.1.5 usava tabelas de símbolos clássicas; `import_slots.tsv` e `extern_relocs.tsv` precisam ser gerados de novo, agora a partir dos opcodes de bind.
+- A tabela de símbolos está removida (cerca de 770 símbolos contra 13.600 na 1.1.5), então não há nomes de funções. O `LC_FUNCTION_STARTS` existe e ajuda a achar o início das funções.
+- **Imports:** 763 (armv7) / 776 (armv6) símbolos únicos; 241 são novos em relação à 1.1.5, quase todos funções de CoreFoundation/CFNetwork/CommonCrypto/CoreGraphics do novo código de redes sociais (Facebook, autenticação HTTP, SHA-1). O rastreador de stubs já devolve 0 para funções sem shim, então só viram problema se o jogo as chamar no caminho que usamos. A fatia armv7 não importa os auxiliares `___*vfp` do compilador que a armv6 da 1.1.5 usava.
+- Os dados (textos do jogo, texturas, sons) são idênticos aos da 1.1.5, exceto o `gb.lang`, que tem 17 textos a mais no fim (redes sociais e créditos).
+- **Fatia recomendada:** armv7 (Thumb-2), a arquitetura da CPU do Vita, com menos imports auxiliares.
+
+Trabalho necessário: (1) gerar a tabela de rebase (heurística, como na 1.1.5), (2) gerar as tabelas de imports a partir dos dados de bind, (3) achar as entradas do motor e os demais endereços fixos (`ApplicationManager::OnUpdate`, `Engine::Initialize`, vtables dos módulos, patches de texto/OpenFeint/menu), (4) fazer o loader escolher a fatia e usar uma tabela de endereços por versão.
