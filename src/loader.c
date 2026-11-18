@@ -286,6 +286,15 @@ int loader_run(const char *ipa_path) {
   { uint8_t *pp = img + (0x3f5e8u - IMG_LO);
     if (pp[0] == 0xcd && pp[1] == 0xf7 && pp[2] == 0x88 && pp[3] == 0xfd) { pp[0] = 0xc0; pp[1] = 0x46; pp[2] = 0xc0; pp[3] = 0x46; log_printf("[patch] texto Open Feint desligado (0x3f5e8)"); }
     else log_printf("[patch] 0x3f5e8 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]); }
+  /* menu inicial: remove o item "More Games" (inutil no Vita). So o menu 0 (inicial) e afetado:
+     1) a tabela de quantidade de botoes por menu (0x15ace0, 1 palavra por menu) tem 5 para o menu 0; passa a 4 (botoes, navegacao e toque);
+     2) o rotulo do 5o botao e desenhado por um "bl 0x41d4c" em 0x3f8b0 (DrawString + salto para o fim de MenuWindow::draw); vira um "b.w 0x423dc",
+        que pula so o desenho do texto. As 4 primeiras posicoes e a posicao vertical do bloco (tabela 0x15ad20, mesmo valor para 4 e 5 itens) nao mudam.
+     So se os bytes forem os esperados (outra versao do binario nao e alterada). */
+  { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
+    if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
+      cnt[0] = 4; pp[0] = 0x02; pp[1] = 0xf0; pp[2] = 0x94; pp[3] = 0xbd; log_printf("[patch] item More Games removido do menu inicial (0x15ace0, 0x3f8b0)"); }
+    else log_printf("[patch] menu inicial diferente do esperado (%02x, %02x%02x%02x%02x): More Games mantido", cnt[0], pp[0], pp[1], pp[2], pp[3]); }
   kuKernelCpuUnrestrictedMemcpy(tb, img, tsz);
   memcpy(db, img + tsz, dsz);
   kuKernelFlushCaches(tb, tsz);
