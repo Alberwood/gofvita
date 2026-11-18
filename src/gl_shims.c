@@ -140,8 +140,30 @@ static void dq_flush(int force) {
   }
   dq_n = j;
 }
+/* diagnostico do fundo do menu: assinatura estrutural dos desenhos de cada quadro (textura, mistura, profundidade, modo; sem cores nem posicoes).
+   Se a assinatura muda de um quadro para o outro, grava a lista de desenhos do quadro anterior e do atual em [bg] (no maximo 10 eventos, 48 desenhos cada). */
+typedef struct { uint16_t tex; uint8_t flg, m; uint16_t bs, bd; uint8_t ca; uint16_t n; } bgrec_t;
+static bgrec_t bg_cur[48], bg_prev[48]; static int bg_nc, bg_np, bg_ncur_total, bg_nprev_total, bg_events; static unsigned bg_sig, bg_psig;
+static void bg_add(GLenum m, GLsizei n) {
+  if (cur_tex == 1) return;   /* textura 1 = atlas da interface (botoes e texto): muda a cada tela e nao interessa para o fundo */
+  unsigned f = (cap_be2 ? 1u : 0) | (cap_b71 ? 2u : 0) | (dmask ? 4u : 0) | (cap_de1 ? 8u : 0) | (cap_b44 ? 16u : 0);
+  bg_sig = bg_sig * 31u + cur_tex * 7u + f * 13u + bf_s * 5u + bf_d * 3u + (unsigned)m; bg_ncur_total++;
+  if (bg_nc < 48) { bgrec_t *r = &bg_cur[bg_nc++]; r->tex = (uint16_t)cur_tex; r->flg = (uint8_t)f; r->m = (uint8_t)m; r->bs = (uint16_t)bf_s; r->bd = (uint16_t)bf_d; r->ca = (uint8_t)(cur_col[3] >> 8); r->n = (uint16_t)n; }
+}
+static void bg_dump(const char *t, bgrec_t *a, int n, int tot) {
+  log_printf("[bg] %s: %d desenhos", t, tot);
+  for (int i = 0; i < n; i++) log_printf("[bg]  #%d tex=%u fl=%02x modo=%x mist=%x/%x alfa=%u n=%u", i, a[i].tex, a[i].flg, a[i].m, a[i].bs, a[i].bd, a[i].ca, a[i].n);
+}
+static void bg_end_frame(void) {
+  if (g_main_menu && bg_ncur_total > 0 && bg_psig && bg_sig != bg_psig && bg_events < 10) {
+    bg_events++; log_printf("[bg] q=%d: assinatura dos desenhos mudou (%08x -> %08x)", cur_frame_n, bg_psig, bg_sig);
+    bg_dump("quadro anterior", bg_prev, bg_np, bg_nprev_total); bg_dump("quadro atual", bg_cur, bg_nc, bg_ncur_total);
+  }
+  if (bg_ncur_total > 0) { memcpy(bg_prev, bg_cur, sizeof bg_cur); bg_np = bg_nc; bg_nprev_total = bg_ncur_total; bg_psig = bg_sig; }
+  bg_nc = 0; bg_ncur_total = 0; bg_sig = 0;
+}
 void gl_begin_frame(void) {
-  cur_frame_n++; dq_flush(0);
+  cur_frame_n++; dq_flush(0); bg_end_frame();
   if (f_draws > 0) {
     int want = g_full_enable && !f_3d;
     if (want != g_stretch) { g_stretch = want; log_printf("[tela] q=%d %s", cur_frame_n, want ? "2D: esticada na largura" : "3D: proporcao original"); }
@@ -302,11 +324,12 @@ static void texmat_fix_end(int f) { (void)f; }
    canto inferior direito como indicadores. Atua sobre os quadros 2D do HUD (matriz com escala 1/256, translacao = pixel). */
 volatile int g_hud_phys;
 volatile int g_main_menu;
+volatile int g_menu_root;
 /* menu inicial: icone/rotulo do OpenFeint (canto inferior esquerdo) e o selo "Galaxy on Fire 2 Out Now!" (canto superior direito); coords do jogo 480x320 */
 static const struct { int x0, y0, x1, y1; } mb[] = { { 12, 236, 104, 306 }, { 346, 14, 472, 86 } };
 static int menu_root_frame = -1000;   /* ultimo quadro em que o logotipo do menu inicial foi desenhado (so a tela inicial o desenha) */
 int gl_menu_blocked(int gx, int gy) {
-  if (!g_main_menu || cur_frame_n - menu_root_frame > 30) return 0;
+  if (!g_main_menu || !g_menu_root || cur_frame_n - menu_root_frame > 30) return 0;   /* so no menu 0: em Opcoes etc. o logotipo tambem aparece e o Voltar fica sobre a area do icone */
   for (unsigned i = 0; i < sizeof mb / sizeof *mb; i++) if (gx >= mb[i].x0 && gx <= mb[i].x1 && gy >= mb[i].y0 && gy <= mb[i].y1) return 1;
   return 0;
 }
@@ -386,7 +409,7 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   return 2;
 }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
-  g_draws++;
+  g_draws++; bg_add(m, n);
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
   if (n > 0 && i && (t == 0x1403 || t == 0x1401)) {          /* guarda: indices/ponteiros invalidos derrubavam o jogo dentro do vitaGL */
     uint32_t mx = 0;
@@ -415,7 +438,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;

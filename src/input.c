@@ -310,7 +310,7 @@ static int game_screen(const char **why) {
   /* Modulos reconhecidos pela identidade da vtable (endereco do __ZTV+8 no binario original). A versao anterior varria 48 palavras
      da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
   const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D, VT_MENU = 0x16c020u + D;   /* MMainMenu */
-  *why = "?"; g_main_menu = 0;
+  *why = "?"; g_main_menu = 0; g_menu_root = 0;
   if (!g_am_cur) return 0;
   uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
   if (st != 6) { *why = "carregando"; return 0; }
@@ -319,6 +319,13 @@ static int game_screen(const char **why) {
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
   g_main_menu = (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
+  if (vt == VT_MENU) {   /* MMainMenu: +0x14 = MenuWindow, MenuWindow+0x24 = menu atual (0 = inicial; Opcoes, Ajuda etc. usam outros numeros) */
+    uint32_t mw = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
+    if (mw >= 0x81000000u && mw < 0xa0000000u) {
+      uint32_t mn = *(volatile uint32_t *)(uintptr_t)(mw + 0x24); g_menu_root = (mn == 0);
+      static uint32_t lmn = 0xFFFFFFFFu; if (mn != lmn) { lmn = mn; log_printf("[menu] tela atual do menu = %u%s", mn, mn == 0 ? " (inicial)" : ""); }
+    }
+  }
   { static uint32_t lvt; if (vt != lvt) { lvt = vt; log_printf("[modulo] vtable=%08x (menu=%08x titulo=%08x voo=%08x)", vt, VT_MENU, VT_TITLE, VT_GAME); } }
   if (vt == VT_GAME) {
     if (*(volatile uint8_t *)(uintptr_t)(mod + 0x52)) { *why = "pausa"; return 1; }

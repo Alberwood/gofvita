@@ -15,5 +15,6 @@ void gl_film_add(void);
 extern volatile unsigned g_draws;
 extern volatile int g_want_shot, g_want_trace, g_want_steps;
 extern volatile int g_hud_phys;
+extern volatile int g_menu_root;        /* 1 = MMainMenu mostrando o menu 0 (tela inicial); nas demais telas do mesmo modulo (Opcoes etc.) vale 0 */
 extern volatile int g_main_menu;        /* 1 = modulo MMainMenu ativo (menu inicial) */
 int gl_menu_blocked(int gx, int gy);    /* 1 = ponto (coords do jogo) cai sobre OpenFeint / "Galaxy on Fire 2 Out Now!" no menu inicial */
