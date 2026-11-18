@@ -17,7 +17,7 @@ The project is a **loader**: it runs the original ARMv6 executable of the iOS ga
 - **Rebase:** adds `DELTA` to every 32-bit word listed in `data/rebase_addrs.bin`.
 - **Imports:** every pointer slot that the original dynamic linker would fill is pointed at a replacement, using `data/import_slots.tsv` and `data/extern_relocs.tsv`. Functions with a replacement go to a trampoline (`shims.c`, `rt_shims.c`, `gl_shims.c`, `audio.c`, `input.c`); functions without one go to a tracing stub (`stubs.c`) that logs the call and returns 0.
 - Runs the C++ static initializers, then drives the game's engine directly (`Engine::Initialize`, then one `ApplicationManager::OnUpdate` per frame) instead of going through `UIApplicationMain`.
-- Applies a few binary patches and function hooks at fixed addresses of the 1.1.5 binary (for example the Arabic text hook and the removal of the OpenFeint text). **These addresses are specific to IPA 1.1.5**, which is why other versions are not supported.
+- Applies a few binary patches and function hooks at fixed addresses of the 1.1.5 binary (for example the Arabic text hook, the removal of the OpenFeint text and of the "More Games" item of the main menu). **These addresses are specific to IPA 1.1.5**, which is why other versions are not supported.
 
 ## Replacement layers
 
