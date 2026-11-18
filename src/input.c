@@ -48,12 +48,21 @@ static void footer_dump(int gx, int gy) {
   volatile int32_t *L = (volatile int32_t *)(uintptr_t)p2; flog++;
   log_printf("[rodape] toque=(%d,%d) topo=%d altura=%d larg=%d x0=%d x1=%d xc=%d estado=%d", gx, gy, L[0x7c / 4], L[0x6c / 4], L[0x68 / 4], L[0x70 / 4], L[0x74 / 4], L[0x78 / 4], L[0x64 / 4]);
 }
+/* diagnostico do Voltar do Hangar: estado do jogo no fim do toque (MStation +0xb4 = MHangar, +0xb8 = Hangar ativo; MHangar +0x50 = botao do rodape apertado, +0x44 = tela) */
+static void footer_end_dump(int gx, int gy) {
+  static int n; if (n >= 150 || !g_am_cur) return;
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c); if (mod < 0x81000000u || mod > 0xa0000000u) return;
+  uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod; if (vt != 0x16c0d8u + 0x8FFFF000u) return;   /* MStation */
+  uint32_t mh = *(volatile uint32_t *)(uintptr_t)(mod + 0xb4); if (mh < 0x81000000u || mh > 0xa0000000u) return;
+  n++; log_printf("[rodape] fim (%d,%d) hangar=%u botao=%d tela=%d arrasto=%u/%u station_botao=%d", gx, gy, *(volatile uint8_t *)(uintptr_t)(mod + 0xb8), *(volatile int32_t *)(uintptr_t)(mh + 0x50),
+    *(volatile int32_t *)(uintptr_t)(mh + 0x44), *(volatile uint8_t *)(uintptr_t)(mh + 0x60), *(volatile uint8_t *)(uintptr_t)(mh + 0x61), *(volatile int32_t *)(uintptr_t)(mod + 0x94));
+}
 static int flight;            /* 0 menu, 1 voo */
 static int start_entered;     /* Start que entrou no voo nao pausa */
 static const int zsign = 1; static int swap_mode = 1, g_inv, g_touch;  /* swap_mode: 0 = inversao nativa do jogo, 1 = trocar up/down quando Inverted Controls ligado */
 static uint32_t g_eng; static unsigned g_motion_ticks; static int g_active = -1; static int g_inv_prev = -1, g_touch_prev = -1; static double facc[3]; static int mlog;
 static int vt_down[VT_N], vt_x[VT_N], vt_y[VT_N];
-static struct { int id, x, y; unsigned t0; int moves; } act[8]; static int nact;
+static struct { int id, x, y, bx, by, drag; unsigned t0; int moves; } act[8]; static int nact;
 
 /* toque mais tolerante nos botoes do rodape (Voltar etc.): o retangulo do jogo e pequeno e fica no canto da tela;
    perto dele (ate 22 px) o toque e levado para dentro do botao. So em telas de menu/hangar. */
@@ -291,14 +300,22 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
       int id = td.report[i].id, gx, gy; to_game(td.report[i].x, td.report[i].y, &gx, &gy); if (gl_menu_blocked(gx, gy)) continue; flipc(&gx, &gy); footer_snap(&gx, &gy);
       seen[nseen++] = id;
       int k; for (k = 0; k < nact; k++) if (act[k].id == id) break;
-      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
+      if (k == nact && nact < 8) { act[nact].id = id; act[nact].x = gx; act[nact].y = gy; act[nact].bx = gx; act[nact].by = gy; act[nact].drag = 0; act[nact].t0 = sceKernelGetProcessTimeLow(); act[nact].moves = 0; nact++; gcall((uint32_t)(uintptr_t)begin, am, gx, gy, 200 + id);
         if (gy >= 270) footer_dump(gx, gy);
         if (tlog++ < 400) log_printf("[in] toque inicio q=%d id=%d jogo=(%d,%d) voo=%d", g_frame, id, gx, gy, flight); }
-      else if (k < nact && (act[k].x != gx || act[k].y != gy)) { act[k].x = gx; act[k].y = gy; act[k].moves++; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
+      else if (k < nact && (act[k].x != gx || act[k].y != gy)) {
+        /* telas de menu/hangar: o dedo sempre desliza 1-3 px durante um toque e o jogo trata esse movimento como arrasto (o Voltar do Hangar falhava
+           so nos toques com movimento; com o cursor, que nao se move, nunca falhava). Dentro de uma folga de 8 px o toque continua parado no ponto inicial. */
+        if (!act[k].drag && ui_module(NULL)) {
+          int dx = gx - act[k].bx, dy = gy - act[k].by; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy;
+          if (dx <= 8 && dy <= 8) continue;
+        }
+        act[k].drag = 1; act[k].x = gx; act[k].y = gy; act[k].moves++; gcall((uint32_t)(uintptr_t)move, am, gx, gy, 200 + id); }
     }
     for (int k = nact - 1; k >= 0; k--) {
       int f = 0; for (int j = 0; j < nseen; j++) if (seen[j] == act[k].id) f = 1;
-      if (!f) { gcall((uint32_t)(uintptr_t)end, am, act[k].x, act[k].y, 200 + act[k].id);
+      if (!f) { if (act[k].y >= 270) footer_end_dump(act[k].x, act[k].y);
+        gcall((uint32_t)(uintptr_t)end, am, act[k].x, act[k].y, 200 + act[k].id);
         if (tlog < 800) { tlog++; log_printf("[in] toque fim q=%d id=%d jogo=(%d,%d) dur=%ums moves=%d", g_frame, act[k].id, act[k].x, act[k].y, (sceKernelGetProcessTimeLow() - act[k].t0) / 1000, act[k].moves); } act[k] = act[nact - 1]; nact--; }
     }
   }

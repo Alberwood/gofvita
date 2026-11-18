@@ -63,6 +63,10 @@ int main(void) {
     /* esperado: feedface 12 6 2 */
     if (rd32(bin) == 0xbebafecau) {   /* binario universal (iOS 1.1.6): outro executavel, ainda sem suporte no loader */
       log_printf("IPA 1.1.6 detectado (Mach-O universal, %u bytes): ainda nao suportado por esta fase; use o IPA 1.1.5", sz);
+      { uint32_t na = ((uint32_t)bin[4] << 24) | ((uint32_t)bin[5] << 16) | ((uint32_t)bin[6] << 8) | bin[7];   /* cabecalho fat: campos big-endian */
+        for (uint32_t i = 0; i < na && i < 8; i++) { const uint8_t *q = bin + 8 + 20 * i;
+          uint32_t v[5]; for (int j = 0; j < 5; j++) v[j] = ((uint32_t)q[4 * j] << 24) | ((uint32_t)q[4 * j + 1] << 16) | ((uint32_t)q[4 * j + 2] << 8) | q[4 * j + 3];
+          log_printf("  fatia %u: cputype=%u subtype=%u (%s) offset=%u tamanho=%u", i, v[0], v[1], v[1] == 9 ? "armv7" : (v[1] == 6 ? "armv6" : "?"), v[2], v[3]); } }
       free(bin); log_close(); sceKernelDelayThread(2 * 1000 * 1000); sceKernelExitProcess(0); return 0;
     }
     free(bin);
