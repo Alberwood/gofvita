@@ -17,7 +17,7 @@ O projeto é um **loader**: executa o binário ARMv6 original do jogo iOS (`Payl
 - **Rebase:** soma `DELTA` a cada palavra de 32 bits listada em `data/rebase_addrs.bin`.
 - **Imports:** cada slot de ponteiro que o ligador dinâmico original preencheria aponta para uma substituta, usando `data/import_slots.tsv` e `data/extern_relocs.tsv`. Funções com substituta vão para um trampolim (`shims.c`, `rt_shims.c`, `gl_shims.c`, `audio.c`, `input.c`); as sem substituta vão para um stub de rastreio (`stubs.c`) que registra a chamada e retorna 0.
 - Roda os inicializadores estáticos C++ e então conduz o motor do jogo diretamente (`Engine::Initialize`, depois um `ApplicationManager::OnUpdate` por quadro) em vez de passar por `UIApplicationMain`.
-- Aplica alguns patches binários e hooks em endereços fixos do binário 1.1.5 (por exemplo o hook do texto árabe e a remoção do texto do OpenFeint). **Esses endereços são específicos da IPA 1.1.5**, por isso outras versões ainda não são suportadas.
+- Aplica alguns patches binários e hooks em endereços fixos do binário 1.1.5 (por exemplo o hook do texto árabe e a remoção do texto do OpenFeint e do item "More Games" do menu inicial). **Esses endereços são específicos da IPA 1.1.5**, por isso outras versões ainda não são suportadas.
 
 ## Camadas de substituição
 
