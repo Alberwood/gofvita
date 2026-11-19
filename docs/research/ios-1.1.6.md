@@ -36,3 +36,17 @@ Trabalho necessário: (1) gerar a tabela de rebase (heurística, como na 1.1.5),
 - Achado: o código armv6 é PIC (pools de literais com offsets relativos ao pc), então **nenhuma palavra do __TEXT precisa de rebase**; só as seções de __DATA (objc_*, cfstring, const, data, nl_symbol_ptr, mod_init_func) — 64 267 palavras. `__TEXT,__const` e `__gcc_except_tab` não têm ponteiros absolutos.
 - 321 funções Thumb (endereço ímpar em LC_FUNCTION_STARTS) convivem com código ARM.
 - Os patches da 1.1.5 (Open Feint, More Games, gancho árabe) e os endereços do motor ficam desligados na 1.1.6; a execução para depois dos initializers.
+
+## Etapa 2 (v00.73): pontos de entrada do motor (armv6)
+Achados lendo os métodos ObjC de `AppView` (nomes preservados nas listas de métodos), cada um chama o motor C++:
+| Função (1.1.5 Thumb) | 1.1.5 | 1.1.6 armv6 (ARM) | Como foi achada |
+|---|---|---|---|
+| Engine::Engine (C1) | 0x8cec | 0xc328 | `-[AppView initGLES]` (0x1a5d0): `operator new(0xb8)` + bl |
+| Engine::InitGL | 0x8794 | 0xcb6c | 1º bl com `[engine]`; grava 480x320 em +0xa8 |
+| Engine::Initialize(cb) | 0x8764 | 0xcaec | `cmp r1,#0; blx r1` |
+| Engine::SetOnDestroyApp | 0x8784 | 0xcb54 | `str r1,[r0,#0xb4]` |
+| callback OnCreateApplication | 0x19c98 | 0x2a674 | slot não-lazy 0x3007c8 (PIC) |
+| callback OnDestroyApp | 0x1a34c | 0x2a570 | slot 0x3007cc |
+| ApplicationManager::OnUpdate(ll) | 0x6ae6 | 0xa5dc | `-[AppView drawView]` (0x1ae18) |
+| OnTouchBegin / Move / End | 0x6aa6/0x6a66/0x6a26 | 0xa8c4 / 0xa954 / 0xa9e4 | `touchesBegan/Moved/Ended` |
+`engine+0x40` continua sendo o ApplicationManager. Ainda sem mapear na 1.1.6: opções (inverter/toque), módulos (vtables), Status/PlayerEgo (créditos, troca de arma), PaintCanvas (fonte própria), ImageFontDrawString (árabe), patches do menu — o loader roda só com toque/cursor.
