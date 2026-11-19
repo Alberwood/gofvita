@@ -90,7 +90,7 @@ static void big_log(const char *w, size_t n, void *p) {
   if (n < 512 * 1024 || big_n >= 80) return;
   big_n++;
   uint32_t *fp = (uint32_t *)__builtin_frame_address(0); uint32_t c[4]; int k = 0;
-  for (int i = 0; i < 200 && k < 4; i++) { uint32_t v = fp[i]; if ((v & 1) && v >= 0x90000000u && v < 0x9016a000u) c[k++] = (v & ~1u) - 0x8FFFF000u; }
+  for (int i = 0; i < 200 && k < 4; i++) { uint32_t v = fp[i]; if ((v & 1) && v >= 0x90000000u && v < 0x90400000u) c[k++] = (v & ~1u) - 0x8FFFF000u; }
   struct mallinfo mi = mallinfo();
   log_printf("[big] %s(%u)=%08x usado=%d  de: %08x %08x %08x %08x", w, (unsigned)n, (unsigned)(uintptr_t)p, mi.uordblks, k > 0 ? c[0] : 0, k > 1 ? c[1] : 0, k > 2 ? c[2] : 0, k > 3 ? c[3] : 0);
 }

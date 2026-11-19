@@ -39,9 +39,10 @@ static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;
 static int cross_down, prev_btn;
 static int tlog, flog; static uint32_t g_am_cur;
+extern int g_ios_v116;   /* 1.1.6: sem enderecos do jogo mapeados (opcoes, rodape, modulos, acelerometro) */
 /* diagnostico do rodape (botoes Voltar etc.): le o Layout do jogo (global em 0x16b0e0 -> ponteiro -> ponteiro) e mostra o retangulo */
 static void footer_dump(int gx, int gy) {
-  if (flog >= 120) return;
+  if (flog >= 120 || g_ios_v116) return;
   uint32_t a = 0x16b0e0u + 0x8FFFF000u; if (a < 0x90000000u || a > 0x90300000u) return;
   uint32_t p1 = *(volatile uint32_t *)(uintptr_t)a; if (p1 < 0x81000000u || p1 > 0xa0000000u) return;
   uint32_t p2 = *(volatile uint32_t *)(uintptr_t)p1; if (p2 < 0x81000000u || p2 > 0xa0000000u) return;
@@ -50,7 +51,7 @@ static void footer_dump(int gx, int gy) {
 }
 /* diagnostico do Voltar do Hangar: estado do jogo no fim do toque (MStation +0xb4 = MHangar, +0xb8 = Hangar ativo; MHangar +0x50 = botao do rodape apertado, +0x44 = tela) */
 static void footer_end_dump(int gx, int gy) {
-  static int n; if (n >= 150 || !g_am_cur) return;
+  static int n; if (n >= 150 || !g_am_cur || g_ios_v116) return;
   uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c); if (mod < 0x81000000u || mod > 0xa0000000u) return;
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod; if (vt != 0x16c0d8u + 0x8FFFF000u) return;   /* MStation */
   uint32_t mh = *(volatile uint32_t *)(uintptr_t)(mod + 0xb4); if (mh < 0x81000000u || mh > 0xa0000000u) return;
@@ -105,7 +106,7 @@ void input_set_engine(uint32_t eng) { g_eng = eng; }
    Eixos iOS em paisagem (home a esquerda): x = -y_vita, y = x_vita, z = z_vita. Unidade: g. */
 
 static void feed_accel(uint32_t am) {
-  if (!g_eng) return;
+  if (!g_eng || g_ios_v116) return;
   SceMotionState ms; memset(&ms, 0, sizeof ms);
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
@@ -145,6 +146,7 @@ void input_post_update(uint32_t am) { (void)am; }
 
 /* rodape (Voltar etc.): os botoes respondem so dentro do retangulo exato; aproxima toques que caem a poucos pixels fora dele */
 static int footer_rect(int *top, int *h, int lo[3], int hi[3]) {
+  if (g_ios_v116) return 0;
   uint32_t a = 0x16b0e0u + 0x8FFFF000u;
   uint32_t p1 = *(volatile uint32_t *)(uintptr_t)a; if (p1 < 0x81000000u || p1 > 0xa0000000u) return 0;
   uint32_t p2 = *(volatile uint32_t *)(uintptr_t)p1; if (p2 < 0x81000000u || p2 > 0xa0000000u) return 0;
@@ -234,7 +236,7 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
   /* ajuda de teste (so com a Depuracao ligada): L+R+SELECT soma 50000 creditos (Status::changeCredits) */
-  if (g_cfg.debug && (b & SCE_CTRL_LTRIGGER) && (b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_SELECT)) {
+  if (!g_ios_v116 && g_cfg.debug && (b & SCE_CTRL_LTRIGGER) && (b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_SELECT)) {
     const uint32_t D = 0x8FFFF000u;
     uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D), st = 0;
     if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
@@ -328,6 +330,7 @@ static int game_screen(const char **why) {
      da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
   const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D, VT_MENU = 0x16c020u + D;   /* MMainMenu */
   *why = "?"; g_main_menu = 0; g_menu_root = 0;
+  if (g_ios_v116) { *why = "1.1.6"; return 1; }   /* modulos da 1.1.6 ainda nao identificados: tratado como menu (so toque/cursor) */
   if (!g_am_cur) return 0;
   uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
   if (st != 6) { *why = "carregando"; return 0; }

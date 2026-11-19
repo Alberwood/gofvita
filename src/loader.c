@@ -155,7 +155,12 @@ static void fontx_apply(void) {
 }
 
 uint32_t g_img_hi = 0x1a8000u;
-static int g_v116;                 /* 1: IPA 1.1.6 (binario universal; fatia armv6) */
+int g_ios_v116;                    /* 1: IPA 1.1.6 (binario universal; fatia armv6) */
+#define g_v116 g_ios_v116
+/* enderecos do motor por versao (originais, antes do rebase). 1.1.5 = Thumb; 1.1.6 armv6 = ARM (achados no AppView initGLES/drawView/touches*) */
+static const struct advec { uint32_t eng_ctor, initgl, init, setdestroy, cb_init, cb_destroy, onupdate, tbegin, tmove, tend; } AD[2] = {
+  { 0x8cec, 0x8794, 0x8764, 0x8784, 0x19c98, 0x1a34c, 0x6ae6, 0x6aa6, 0x6a66, 0x6a26 },
+  { 0xc328, 0xcb6c, 0xcaec, 0xcb54, 0x2a674, 0x2a570, 0xa5dc, 0xa8c4, 0xa954, 0xa9e4 } };
 static const char *tabpath(const char *n) { static char b[96]; snprintf(b, sizeof b, "app0:data/%s%s", g_v116 ? "ios116/" : "", n); return b; }
 
 int loader_run(const char *ipa_path) {
@@ -358,24 +363,19 @@ int loader_run(const char *ipa_path) {
   }
   log_mem("apos static init");
   log_printf("== static initializers concluidos ==");
-  if (g_v116) {
-    /* 1.1.6: etapa 1 (carga, rebase, imports, initializers). Os enderecos do motor (Engine, OnUpdate, toque...) ainda nao foram mapeados nesta versao. */
-    log_printf("== 1.1.6: etapa 1 concluida; execucao do jogo ainda nao implementada nesta versao ==");
-    return 0;
-  }
-
   /* --- Fase 2b: sequencia do AppView initGLES (sem ObjC) --- */
-  #define G(a) ((uintptr_t)((a) + DELTA) | 1u)
+  const struct advec *ad = &AD[g_v116 ? 1 : 0];
+  #define G(a) ((uintptr_t)((a) + DELTA) | (g_v116 ? 0u : 1u))
   typedef uint32_t (*g1)(uint32_t);
   typedef uint32_t (*g2)(uint32_t, uint32_t);
   uint32_t eng = (uint32_t)(uintptr_t)calloc(1, 0xb8);
   log_printf("Engine obj @%08x; chamando Engine::Engine() ...", eng);
-  gcall(G(0x8cec), eng, 0, 0, 0);                       log_printf("Engine::Engine ok");
-  log_printf("Engine::InitGL ...");           gcall(G(0x8794), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
+  gcall(G(ad->eng_ctor), eng, 0, 0, 0);                       log_printf("Engine::Engine ok");
+  log_printf("Engine::InitGL ...");           gcall(G(ad->initgl), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
   log_printf("Engine::Initialize(OnCreateApplication) ...");
-  gcall(G(0x8764), eng, (uint32_t)G(0x19c98), 0, 0); log_printf("Engine::Initialize ok");
-  if (fontmod_atlas_active()) fontx_install(eng);
-  gcall(G(0x8784), eng, (uint32_t)G(0x1a34c), 0, 0); log_printf("SetOnDestroyApp ok");
+  gcall(G(ad->init), eng, (uint32_t)G(ad->cb_init), 0, 0); log_printf("Engine::Initialize ok");
+  if (!g_v116 && fontmod_atlas_active()) fontx_install(eng);
+  gcall(G(ad->setdestroy), eng, (uint32_t)G(ad->cb_destroy), 0, 0); log_printf("SetOnDestroyApp ok");
   log_mem("engine criada");
   log_printf("== engine criada ==");
 
@@ -386,7 +386,7 @@ int loader_run(const char *ipa_path) {
   if (am) {
     /* ABI Apple: long long em r1:r2 (sem alinhamento par) -> assinatura com dois uint32 */
     typedef void (*upd)(uint32_t, uint32_t, uint32_t);
-    upd OnUpdate = (upd)G(0x6ae6);
+    upd OnUpdate = (upd)G(ad->onupdate);
     struct timeval t0, t1; gettimeofday(&t0, NULL);
     uint32_t last = 0, vclock = 1000; /* OnUpdate recebe tempo ABSOLUTO em ms (acumula a diferenca) */
     { SceUID t = sceKernelCreateThread("wd", wd_thread, 0x10000100, 0x10000, 0, 0, NULL); if (t >= 0) sceKernelStartThread(t, 0, NULL); }
@@ -405,9 +405,9 @@ int loader_run(const char *ipa_path) {
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
-      if (fontmod_atlas_active()) fontx_apply();
+      if (!g_v116 && fontmod_atlas_active()) fontx_apply();
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
-      if (fontmod_atlas_active()) fontx_apply();
+      if (!g_v116 && fontmod_atlas_active()) fontx_apply();
       input_post_update(am);
       { PROF_BEGIN; audio_pump(); PROF_END(P_PUMP); }
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
@@ -427,7 +427,7 @@ int loader_run(const char *ipa_path) {
           log_printf("[prof] quadro %d: total=%ums tex=%u leitura=%u(%uKB) zerar=%u desenho=%u swap=%u audio=%u | amostras(4ms):%s", fr, tot / 1000, g_prof_us[P_TEX] / 1000, g_prof_us[P_READ] / 1000, g_prof_bytes / 1024, g_prof_us[P_ZERO] / 1000, g_prof_us[P_DRAW] / 1000, g_prof_us[P_SWAP] / 1000, g_prof_us[P_PUMP] / 1000, tb);
         }
         memset(g_samp, 0, sizeof g_samp); }
-      if (input_frame(am, (touch_fn)G(0x6aa6), (touch_fn)G(0x6a66), (touch_fn)G(0x6a26))) { log_printf("saida pedida (L+R+Start)"); break; }
+      if (input_frame(am, (touch_fn)G(ad->tbegin), (touch_fn)G(ad->tmove), (touch_fn)G(ad->tend))) { log_printf("saida pedida (L+R+Start)"); break; }
     }
     log_printf("== laco de quadros terminou ==");
   }
