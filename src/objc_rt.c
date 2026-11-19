@@ -36,7 +36,7 @@ static Obj *mk(uint32_t isa) { Obj *o = calloc(1, sizeof *o); o->isa = isa; retu
 static Obj *mkstr(const char *s, int n) {
   Obj *o = mk(cfstr_isa); o->flags = 0x7c8; o->s = malloc(n + 1); memcpy(o->s, s, n); o->s[n] = 0; o->len = n; return o;
 }
-static int valid(uint32_t p) { return p >= 0x81000000u && p < 0xA0000000u || (p >= 0x90000000u && p < 0x901a8000u); }
+static int valid(uint32_t p) { return p >= 0x81000000u && p < 0xA0000000u || (p >= 0x90000000u && p < 0x90400000u); }
 static int is_str(uint32_t p) { return p && cfstr_isa && valid(p) && *(uint32_t *)(uintptr_t)p == cfstr_isa; }
 static const char *S(uint32_t p) { return is_str(p) ? ((Obj *)(uintptr_t)p)->s : ""; }
 static const char *class_of(uint32_t p) {

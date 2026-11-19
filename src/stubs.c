@@ -9,7 +9,7 @@ static char **names; static uint32_t nnames, delta_; static uint32_t counts[4096
 
 void stubs_set_names(char **n, uint32_t cnt, uint32_t delta) { names = n; nnames = cnt; delta_ = delta; }
 
-static const char *gstr(uint32_t p) { return (p >= 0x90000000u && p < 0x901a8000u) ? (const char *)(uintptr_t)p : "?"; }
+static const char *gstr(uint32_t p) { return (p >= 0x90000000u && p < 0x90400000u) ? (const char *)(uintptr_t)p : "?"; }
 static uint32_t objc_total;
 
 uint32_t stub_trace(uint32_t idx, uint32_t *regs) {

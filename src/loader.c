@@ -154,11 +154,39 @@ static void fontx_apply(void) {
   }
 }
 
+uint32_t g_img_hi = 0x1a8000u;
+static int g_v116;                 /* 1: IPA 1.1.6 (binario universal; fatia armv6) */
+static const char *tabpath(const char *n) { static char b[96]; snprintf(b, sizeof b, "app0:data/%s%s", g_v116 ? "ios116/" : "", n); return b; }
+
 int loader_run(const char *ipa_path) {
   uint32_t binsz = 0;
   uint8_t *bin = ipa_read_entry(ipa_path, ".app/GalaxyOnFire", &binsz);
   if (!bin) return -1;
+  if (rd32(bin) == 0xbebafecau) {                          /* fat (cabecalho big-endian): escolhe a fatia armv6 (subtype 6) */
+    uint32_t na = __builtin_bswap32(rd32(bin + 4)), pick = 0, poff = 0, psz = 0;
+    for (uint32_t i = 0; i < na && i < 8; i++) {
+      uint32_t ct = __builtin_bswap32(rd32(bin + 8 + 20 * i)), st = __builtin_bswap32(rd32(bin + 12 + 20 * i));
+      uint32_t fo = __builtin_bswap32(rd32(bin + 16 + 20 * i)), fz = __builtin_bswap32(rd32(bin + 20 + 20 * i));
+      log_printf("fat: fatia %u cputype=%u subtype=%u off=%u tam=%u", i, ct, st, fo, fz);
+      if (st == 6 && !pick) { pick = 1; poff = fo; psz = fz; }
+    }
+    if (!pick || poff + psz > binsz) { log_printf("fat: sem fatia armv6 utilizavel"); return -1; }
+    log_printf("fat: usando a fatia armv6 (offset %u, %u bytes)", poff, psz);
+    bin += poff; binsz = psz; g_v116 = 1;
+  }
   if (rd32(bin) != 0xfeedface) { log_printf("magic invalido"); return -1; }
+  if (g_v116) {                                            /* IMG_HI = fim de __TEXT/__DATA */
+    uint32_t nc = rd32(bin + 16), o2 = 28, hi = 0;
+    for (uint32_t i = 0; i < nc; i++) {
+      uint32_t c = rd32(bin + o2), z = rd32(bin + o2 + 4);
+      if (c == 1 && (!memcmp(bin + o2 + 8, "__TEXT", 7) || !memcmp(bin + o2 + 8, "__DATA", 7))) { uint32_t e = rd32(bin + o2 + 24) + rd32(bin + o2 + 28); if (e > hi) hi = e; }
+      o2 += z;
+    }
+    if (hi < IMG_LO || hi > IMG_HI_MAX) { log_printf("IMG_HI invalido %x", hi); return -1; }
+    g_img_hi = hi;
+  }
+  log_printf("versao do binario: %s; imagem %x..%x", g_v116 ? "1.1.6 (armv6)" : "1.1.5", IMG_LO, IMG_HI);
+  uint32_t init_addr = 0x16b01cu, init_n = 28, data_va = 0x16b000u;
 
   /* --- segmentos --- */
   uint8_t *img = calloc(1, IMG_HI - IMG_LO);
@@ -171,6 +199,11 @@ int loader_run(const char *ipa_path) {
       uint32_t va = rd32(bin + off + 24), vs = rd32(bin + off + 28), fo = rd32(bin + off + 32), fs = rd32(bin + off + 36);
       log_printf("segmento %-10s va=%08x vsize=%x foff=%x fsize=%x", nm, va, vs, fo, fs);
       if (va >= IMG_LO && va + vs <= IMG_HI && fs) memcpy(img + (va - IMG_LO), bin + fo, fs);
+      if (!strcmp(nm, "__DATA")) {
+        data_va = va; uint32_t ns = rd32(bin + off + 48);
+        for (uint32_t j = 0; j < ns; j++) { const uint8_t *sp = bin + off + 56 + 68 * j;
+          if (!memcmp(sp, "__mod_init_func", 16)) { init_addr = rd32(sp + 32); init_n = rd32(sp + 36) / 4; } }
+      }
     } else if (cmd == 5) {                    /* LC_UNIXTHREAD: pc = estado[15] */
       entry = rd32(bin + off + 16 + 15 * 4);
     }
@@ -179,7 +212,7 @@ int loader_run(const char *ipa_path) {
   log_printf("entry pc (original) = %08x -> %08x", entry, entry + DELTA);
 
   /* --- rebase --- */
-  uint32_t rsz; uint8_t *rb = read_file("app0:data/rebase_addrs.bin", &rsz);
+  uint32_t rsz; uint8_t *rb = read_file(tabpath("rebase_addrs.bin"), &rsz);
   if (!rb) return -1;
   uint32_t n = rd32(rb), bad = 0;
   for (uint32_t i = 0; i < n; i++) {
@@ -198,7 +231,7 @@ int loader_run(const char *ipa_path) {
   memset(dummy, 0, dummy_sz);
 
   /* --- relocacoes externas --- */
-  uint32_t esz; uint8_t *et = read_file("app0:data/extern_relocs.tsv", &esz);
+  uint32_t esz; uint8_t *et = read_file(tabpath("extern_relocs.tsv"), &esz);
   if (!et) return -1;
   char **names = calloc(4096, sizeof(char *)); uint32_t nn = 0, nex = 0;
   char *line = strtok((char *)et, "\n");                 /* cabecalho */
@@ -214,7 +247,7 @@ int loader_run(const char *ipa_path) {
   objc_rt_init(names, nn, DELTA);
 
   /* --- imports (slots lazy / non-lazy) --- */
-  uint32_t isz; uint8_t *it = read_file("app0:data/import_slots.tsv", &isz);
+  uint32_t isz; uint8_t *it = read_file(tabpath("import_slots.tsv"), &isz);
   if (!it) return -1;
   uint8_t *stubblk = alloc_fixed("gof_stubs", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, 0xA0010000u, 0x10000);
   if (!stubblk) return -1;
@@ -248,7 +281,7 @@ int loader_run(const char *ipa_path) {
   }
   /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
      (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
-  if (!strcmp(g_cfg.lang, "ar")) {
+  if (!g_v116 && !strcmp(g_cfg.lang, "ar")) {
     struct { uint32_t addr; uint8_t expect[8]; uint32_t hook; uint32_t *orig; const char *nome; } hk[1] = {
       { 0xa7ccu, { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 }, (uint32_t)(uintptr_t)ar_hook_drawstring, &g_ar_orig, "ImageFontDrawString" } };
     for (int hi = 0; hi < 1; hi++) {
@@ -277,13 +310,14 @@ int loader_run(const char *ipa_path) {
   log_printf("imports: %u com shim, %u com stub de rastreio, %u dados falsos", nres, nunres, ndata);
 
   /* --- copia para memoria final --- */
-  uint32_t tsz = 0x16a000, dsz = 0x3d000;
+  uint32_t tsz = data_va - IMG_LO, dsz = IMG_HI - data_va;
+  log_printf("texto %x bytes, dados %x bytes, init array %x (%u entradas)", tsz, dsz, init_addr, init_n);
   uint8_t *tb = alloc_fixed("gof_text", SCE_KERNEL_MEMBLOCK_TYPE_USER_RX, LOAD_BASE, tsz);
   uint8_t *db = alloc_fixed("gof_data", 0x0C20D060, LOAD_BASE + tsz, dsz);
   if (!tb || !db) return -1;
   /* menu inicial: o jogo desenha o texto "Open Feint" (MenuWindow::draw, DrawString em 0x3f5e8) em varias telas; troca a chamada por 2 NOPs.
      So se os 4 bytes forem os esperados (outra versao do binario nao e alterada). */
-  { uint8_t *pp = img + (0x3f5e8u - IMG_LO);
+  if (!g_v116) { uint8_t *pp = img + (0x3f5e8u - IMG_LO);
     if (pp[0] == 0xcd && pp[1] == 0xf7 && pp[2] == 0x88 && pp[3] == 0xfd) { pp[0] = 0xc0; pp[1] = 0x46; pp[2] = 0xc0; pp[3] = 0x46; log_printf("[patch] texto Open Feint desligado (0x3f5e8)"); }
     else log_printf("[patch] 0x3f5e8 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]); }
   /* menu inicial: remove o item "More Games" (inutil no Vita). So o menu 0 (inicial) e afetado:
@@ -291,7 +325,7 @@ int loader_run(const char *ipa_path) {
      2) o rotulo do 5o botao e desenhado por um "bl 0x41d4c" em 0x3f8b0 (DrawString + salto para o fim de MenuWindow::draw); vira um "b.w 0x423dc",
         que pula so o desenho do texto. As 4 primeiras posicoes e a posicao vertical do bloco (tabela 0x15ad20, mesmo valor para 4 e 5 itens) nao mudam.
      So se os bytes forem os esperados (outra versao do binario nao e alterada). */
-  { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
+  if (!g_v116) { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
       cnt[0] = 4; pp[0] = 0x02; pp[1] = 0xf0; pp[2] = 0x94; pp[3] = 0xbd; log_printf("[patch] item More Games removido do menu inicial (0x15ace0, 0x3f8b0)"); }
     else log_printf("[patch] menu inicial diferente do esperado (%02x, %02x%02x%02x%02x): More Games mantido", cnt[0], pp[0], pp[1], pp[2], pp[3]); }
@@ -302,27 +336,33 @@ int loader_run(const char *ipa_path) {
 
   /* --- verificacoes --- */
   int ok = memcmp(tb, img, 64) == 0;                       /* texto lido de volta */
-  uint32_t mi = 0x16b01c - IMG_LO, goodinit = 0;
-  for (int i = 0; i < 28; i++) {
+  uint32_t mi = init_addr - IMG_LO, goodinit = 0;
+  for (uint32_t i = 0; i < init_n; i++) {
     uint32_t f = rd32(img + mi + 4 * i);
     if (f >= LOAD_BASE && f < LOAD_BASE + tsz) goodinit++;
   }
-  log_printf("verificacao: leitura do texto %s; static initializers validos %u/28", ok ? "ok" : "DIFERENTE", goodinit);
+  log_printf("verificacao: leitura do texto %s; static initializers validos %u/%u", ok ? "ok" : "DIFERENTE", goodinit, init_n);
   /* amostra: palavra rebaseada em 0x16b4e8 (la_symbol_ptr[0]) e primeira instrucao da funcao de entrada */
-  log_printf("amostra: stub[0] pool=%08x  inicio __text=%02x%02x", rd32(img + 0x1206d8 + 8 - IMG_LO),
+  if (!g_v116) log_printf("amostra: stub[0] pool=%08x  inicio __text=%02x%02x", rd32(img + 0x1206d8 + 8 - IMG_LO),
              tb[0x2884 - IMG_LO], tb[0x2885 - IMG_LO]);
+  else log_printf("amostra 1.1.6: __text[0]=%08x entrada=%08x", rd32(tb + 0x3b40 - IMG_LO), rd32(tb + entry - IMG_LO));
   log_printf("== imagem pronta ==");
 
   /* --- Fase 2a: static initializers --- */
   typedef void (*initfn)(void);
-  for (int i = 0; i < 28; i++) {
+  for (uint32_t i = 0; i < init_n; i++) {
     uint32_t f = rd32(img + mi + 4 * i);
-    log_printf("init %d: %08x (orig %08x) ...", i, f, (f & ~1u) - DELTA);
+    log_printf("init %u: %08x (orig %08x) ...", i, f, (f & ~1u) - DELTA);
     gcall(f, 0, 0, 0, 0); (void)(initfn)0;
-    log_printf("init %d: ok", i);
+    log_printf("init %u: ok", i);
   }
   log_mem("apos static init");
   log_printf("== static initializers concluidos ==");
+  if (g_v116) {
+    /* 1.1.6: etapa 1 (carga, rebase, imports, initializers). Os enderecos do motor (Engine, OnUpdate, toque...) ainda nao foram mapeados nesta versao. */
+    log_printf("== 1.1.6: etapa 1 concluida; execucao do jogo ainda nao implementada nesta versao ==");
+    return 0;
+  }
 
   /* --- Fase 2b: sequencia do AppView initGLES (sem ObjC) --- */
   #define G(a) ((uintptr_t)((a) + DELTA) | 1u)

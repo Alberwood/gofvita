@@ -30,7 +30,7 @@ static void on_fault(KuKernelExceptionContext *c) {
     uint32_t *sp = (uint32_t *)(uintptr_t)c->sp; int n = 0;
     for (int i = 0; i < 400 && n < 24; i++) {
       uint32_t v = sp[i];
-      if (v >= 0x90000000u && v < 0x9016a000u) { log_printf("    stack[%d] = %08x (orig %08x)", i, v, (v & ~1u) - DELTA_); n++; }
+      if (v >= 0x90000000u && v < 0x90400000u) { log_printf("    stack[%d] = %08x (orig %08x)", i, v, (v & ~1u) - DELTA_); n++; }
     }
   }
   void gl_last_draw_dump(void); gl_last_draw_dump();
@@ -61,14 +61,7 @@ int main(void) {
     log_printf("magic=%08x cputype=%u subtype=%u filetype=%u ncmds=%u", rd32(bin),
                rd32(bin + 4), rd32(bin + 8), rd32(bin + 12), rd32(bin + 16));
     /* esperado: feedface 12 6 2 */
-    if (rd32(bin) == 0xbebafecau) {   /* binario universal (iOS 1.1.6): outro executavel, ainda sem suporte no loader */
-      log_printf("IPA 1.1.6 detectado (Mach-O universal, %u bytes): ainda nao suportado por esta fase; use o IPA 1.1.5", sz);
-      { uint32_t na = ((uint32_t)bin[4] << 24) | ((uint32_t)bin[5] << 16) | ((uint32_t)bin[6] << 8) | bin[7];   /* cabecalho fat: campos big-endian */
-        for (uint32_t i = 0; i < na && i < 8; i++) { const uint8_t *q = bin + 8 + 20 * i;
-          uint32_t v[5]; for (int j = 0; j < 5; j++) v[j] = ((uint32_t)q[4 * j] << 24) | ((uint32_t)q[4 * j + 1] << 16) | ((uint32_t)q[4 * j + 2] << 8) | q[4 * j + 3];
-          log_printf("  fatia %u: cputype=%u subtype=%u (%s) offset=%u tamanho=%u", i, v[0], v[1], v[1] == 9 ? "armv7" : (v[1] == 6 ? "armv6" : "?"), v[2], v[3]); } }
-      free(bin); log_close(); sceKernelDelayThread(2 * 1000 * 1000); sceKernelExitProcess(0); return 0;
-    }
+    if (rd32(bin) == 0xbebafecau) log_printf("IPA 1.1.6 (Mach-O universal, %u bytes): o loader escolhe a fatia armv6", sz);
     free(bin);
   }
   for (int t = 0; t < 3; t++) kuKernelRegisterExceptionHandler(t, on_fault, NULL, NULL);
