@@ -29,3 +29,10 @@ Análise estática das duas IPAs 1.1.6 (têm o mesmo executável; uma tem um arq
 - **Fatia recomendada:** armv7 (Thumb-2), a arquitetura da CPU do Vita, com menos imports auxiliares.
 
 Trabalho necessário: (1) gerar a tabela de rebase (heurística, como na 1.1.5), (2) gerar as tabelas de imports a partir dos dados de bind, (3) achar as entradas do motor e os demais endereços fixos (`ApplicationManager::OnUpdate`, `Engine::Initialize`, vtables dos módulos, patches de texto/OpenFeint/menu), (4) fazer o loader escolher a fatia e usar uma tabela de endereços por versão.
+
+## Etapa 1 (v00.72): carga da fatia armv6
+- O loader escolhe a fatia armv6 (subtype 6) do Mach-O universal; IMG_HI passa a ser lido do binário (0x366000 no armv6), o split texto/dados e o array de initializers vêm das load commands (`__mod_init_func`, 26 entradas).
+- Tabelas geradas por `docs/research/rebase_tool/gen116.py` em `data/ios116/` (rebase_addrs.bin, import_slots.tsv, extern_relocs.tsv).
+- Achado: o código armv6 é PIC (pools de literais com offsets relativos ao pc), então **nenhuma palavra do __TEXT precisa de rebase**; só as seções de __DATA (objc_*, cfstring, const, data, nl_symbol_ptr, mod_init_func) — 64 267 palavras. `__TEXT,__const` e `__gcc_except_tab` não têm ponteiros absolutos.
+- 321 funções Thumb (endereço ímpar em LC_FUNCTION_STARTS) convivem com código ARM.
+- Os patches da 1.1.5 (Open Feint, More Games, gancho árabe) e os endereços do motor ficam desligados na 1.1.6; a execução para depois dos initializers.
