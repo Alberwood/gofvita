@@ -104,11 +104,43 @@ void config_init(void) {
   log_printf("[cfg] idioma=%s (%s) controles=%s debug=%d", g_cfg.lang, exists(p) ? "arquivo ok" : "arquivo NAO encontrado, usando ingles", g_cfg.ctrl ? "fisico" : "touch", g_cfg.debug);
 }
 
+/* 1.1.6: GameText::setLanguage le exatamente 692 textos (1.1.5: 675); se o arquivo tiver menos, o jogo descarta a lista inteira e todo
+   getText() devolve nulo (crash ao montar a primeira tela). Os .lang de 675 textos sao completados com os 17 ultimos do gb.lang original. */
+extern int g_ios_v116;
+#define LANG_N116 692
+static size_t lang_count(const unsigned char *d, size_t n, size_t *off675) {
+  size_t i = 0, c = 0; if (off675) *off675 = n;
+  while (i + 2 <= n) { if (off675 && c == 675) *off675 = i; size_t l = ((size_t)d[i] << 8) | d[i + 1]; if (i + 2 + l > n) break; i += 2 + l; c++; }
+  return c;
+}
+static const char *lang_pad116(const char *p) {
+  static char out[96]; static char done_for[96];
+  if (!strcmp(done_for, p)) return out;
+  FILE *f = fopen(p, "rb"); if (!f) return p;
+  fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+  unsigned char *d = malloc(n + 8); if (!d) { fclose(f); return p; }
+  if (fread(d, 1, n, f) != (size_t)n) { fclose(f); free(d); return p; } fclose(f);
+  size_t c = lang_count(d, n, NULL);
+  if (c >= LANG_N116) { free(d); return p; }
+  FILE *g = fopen("ux0:data/gof/app/gb.lang", "rb"); if (!g) { free(d); log_printf("[cfg] 1.1.6: gb.lang original ausente, nao da para completar %s", p); return p; }
+  fseek(g, 0, SEEK_END); long gn = ftell(g); fseek(g, 0, SEEK_SET);
+  unsigned char *e = malloc(gn + 8); if (!e || fread(e, 1, gn, g) != (size_t)gn) { fclose(g); free(d); free(e); return p; } fclose(g);
+  size_t off; size_t ec = lang_count(e, gn, &off);
+  if (ec != LANG_N116) { free(d); free(e); log_printf("[cfg] 1.1.6: gb.lang original tem %u textos (esperado %d)", (unsigned)ec, LANG_N116); return p; }
+  sceIoMkdir("ux0:data/gof/cache", 0777);
+  const char *b = strrchr(p, '/'); b = b ? b + 1 : p;
+  snprintf(out, sizeof out, "ux0:data/gof/cache/v116_%s", b);
+  FILE *o = fopen(out, "wb"); if (!o) { free(d); free(e); return p; }
+  fwrite(d, 1, n, o); fwrite(e + off, 1, gn - off, o); fclose(o);
+  log_printf("[cfg] 1.1.6: %s tem %u textos; completado para %d em %s (+%u textos do ingles)", p, (unsigned)c, LANG_N116, out, (unsigned)(LANG_N116 - c));
+  free(d); free(e); snprintf(done_for, sizeof done_for, "%s", p); return out;
+}
+
 const char *config_lang_path(const char *orig) {
   size_t L = strlen(orig);
   { const char *fm = fontmod_redirect(orig); if (fm != orig) return fm; }
   if (L < 8 || strcmp(orig + L - 8, "/gb.lang")) return orig;
   static char p[96]; snprintf(p, sizeof p, LANG_DIR "/%s.lang", g_cfg.lang);
-  static int logged; if (exists(p)) { if (!logged) { logged = 1; log_printf("[cfg] %s -> %s", orig, p); } return p; }
+  static int logged; if (exists(p)) { if (!logged) { logged = 1; log_printf("[cfg] %s -> %s", orig, p); } return g_ios_v116 ? lang_pad116(p) : p; }
   return orig;
 }
