@@ -39,7 +39,14 @@ static int inited, flip_x = 1;
 static float cx = GW / 2, cy = GH / 2;
 static int cross_down, prev_btn;
 static int tlog, flog; static uint32_t g_am_cur;
-extern int g_ios_v116;   /* 1.1.6: sem enderecos do jogo mapeados (opcoes, rodape, modulos, acelerometro) */
+extern int g_ios_v116;   /* 1.1.6 (armv6): rodape/opcoes/diagnosticos de missao nao mapeados; o resto usa a tabela V abaixo */
+/* enderecos/offsets do jogo por versao (vptr = __ZTV+8 do binario original, + D = rebase) */
+static struct { uint32_t vt_game, vt_title, vt_menu, st_off, mod_off, sw_weapon, cur_slot; } V;
+static void vinit(void) {
+  static int done; if (done) return; done = 1; const uint32_t D = 0x8FFFF000u;
+  if (!g_ios_v116) { V.vt_game = 0x16bf04u + D; V.vt_title = 0x16c134u + D; V.vt_menu = 0x16c020u + D; V.st_off = 0x38; V.mod_off = 0x5c; V.sw_weapon = 0x54055u + D; V.cur_slot = 0x53c9fu + D; }
+  else { V.vt_game = 0x35ecc8u + D; V.vt_title = 0x35ef18u + D; V.vt_menu = 0x35edf8u + D; V.st_off = 0x94; V.mod_off = 0xb8; V.sw_weapon = 0x90e3cu + D; V.cur_slot = 0x90e80u + D; }
+}
 /* diagnostico do rodape (botoes Voltar etc.): le o Layout do jogo (global em 0x16b0e0 -> ponteiro -> ponteiro) e mostra o retangulo */
 static void footer_dump(int gx, int gy) {
   if (flog >= 120 || g_ios_v116) return;
@@ -106,7 +113,7 @@ void input_set_engine(uint32_t eng) { g_eng = eng; }
    Eixos iOS em paisagem (home a esquerda): x = -y_vita, y = x_vita, z = z_vita. Unidade: g. */
 
 static void feed_accel(uint32_t am) {
-  if (!g_eng || g_ios_v116) return;
+  if (!g_eng) return;
   SceMotionState ms; memset(&ms, 0, sizeof ms);
   if (sceMotionGetState(&ms) < 0) return;
   double raw[3] = { -ms.acceleration.y, ms.acceleration.x, zsign * ms.acceleration.z };
@@ -114,7 +121,7 @@ static void feed_accel(uint32_t am) {
   /* opcoes do jogo: *(0x16b100) aponta para a estrutura (+4 = "Inverted Controls", +5 = "Enable Touch");
      a inversao no acelerometro e aplicada em input_post_update() */
   {
-    uint32_t op = *(volatile uint32_t *)(uintptr_t)0x9016a100u;
+    uint32_t op = g_ios_v116 ? 0 : *(volatile uint32_t *)(uintptr_t)0x9016a100u;
     if (op > 0x80000000u && op < 0xa0000000u) {
       g_inv = *(volatile uint8_t *)(uintptr_t)(op + 4); g_touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
       if (g_inv != g_inv_prev || g_touch != g_touch_prev) {
@@ -185,25 +192,25 @@ static int diag_t0;
 /* Trocar de arma sem passar pelo toque: repete o que MGame::OnTouchBegin faz quando Hud::touchBegin devolve o elemento "arma" (bit 4):
    PlayerEgo::switchWeapon + MGame+0x68 = getCurrentSlot. Respeita as mesmas condicoes (pausa/tutorial, Hud::canSwitchWeapon, espera de 1000 ms). */
 static void weapon_switch_direct(void) {
-  const uint32_t D = 0x8FFFF000u;
-  if (!g_am_cur) return;
-  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c);
+
+  vinit(); if (!g_am_cur) return;
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + V.mod_off);
   if (mod < 0x81000000u || mod > 0xa0000000u) return;
-  if (*(volatile uint32_t *)(uintptr_t)mod != 0x16bf04u + D) return;                  /* so no MGame */
+  if (*(volatile uint32_t *)(uintptr_t)mod != V.vt_game) return;                  /* so no MGame */
   for (int o = 0x52; o <= 0x55; o++) if (*(volatile uint8_t *)(uintptr_t)(mod + o)) return;
   uint32_t pl = *(volatile uint32_t *)(uintptr_t)(mod + 0x14), hud = *(volatile uint32_t *)(uintptr_t)(mod + 0x1c);
   if (pl < 0x81000000u || pl > 0xa0000000u || hud < 0x81000000u || hud > 0xa0000000u) return;
   volatile uint8_t *can = (volatile uint8_t *)(uintptr_t)(hud + 0xfb); volatile int32_t *cd = (volatile int32_t *)(uintptr_t)(hud + 0x134);
   if (!*can || *cd > 0) { log_printf("[arma] ignorado: podeTrocar=%d espera=%d", *can, (int)*cd); return; }
   *cd = 1000;
-  gcall(0x54055u + D, pl, 0, 0, 0);                                                    /* PlayerEgo::switchWeapon */
-  uint32_t slot = gcall(0x53c9fu + D, pl, 0, 0, 0);                                    /* PlayerEgo::getCurrentSlot */
+  gcall(V.sw_weapon, pl, 0, 0, 0);                                                    /* PlayerEgo::switchWeapon */
+  uint32_t slot = gcall(V.cur_slot, pl, 0, 0, 0);                                    /* PlayerEgo::getCurrentSlot */
   *(volatile uint32_t *)(uintptr_t)(mod + 0x68) = slot;
   log_printf("[arma] troca fisica: espaco atual=%u", slot);
 }
 /* diagnostico da missao: nivel (indice do switch de createCampaignMission) e minas (PlayerMine) existentes */
 static void diag_mission(void) {
-  const uint32_t D = 0x8FFFF000u;
+  const uint32_t D = 0x8FFFF000u; if (g_ios_v116) return;
   uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D);
   uint32_t lvl = 0xFFFFFFFFu, st = 0, ms = 0;
   if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
@@ -328,21 +335,20 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 static int game_screen(const char **why) {
   /* Modulos reconhecidos pela identidade da vtable (endereco do __ZTV+8 no binario original). A versao anterior varria 48 palavras
      da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
-  const uint32_t D = 0x8FFFF000u, VT_GAME = 0x16bf04u + D, VT_TITLE = 0x16c134u + D, VT_MENU = 0x16c020u + D;   /* MMainMenu */
+  vinit(); const uint32_t VT_GAME = V.vt_game, VT_TITLE = V.vt_title, VT_MENU = V.vt_menu;   /* MMainMenu */
   *why = "?"; g_main_menu = 0; g_menu_root = 0;
-  if (g_ios_v116) { *why = "1.1.6"; return 1; }   /* modulos da 1.1.6 ainda nao identificados: tratado como menu (so toque/cursor) */
   if (!g_am_cur) return 0;
-  uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x38);          /* 6 = executando; outros = iniciando/carregando */
+  uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + V.st_off);          /* 6 = executando; outros = iniciando/carregando */
   if (st != 6) { *why = "carregando"; return 0; }
-  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + 0x5c);
+  uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + V.mod_off);
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
-  g_main_menu = (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
+  g_main_menu = g_ios_v116 ? 0 : (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
   if (vt == VT_MENU) {   /* MMainMenu: +0x14 = MenuWindow, MenuWindow+0x24 = menu atual (0 = inicial; Opcoes, Ajuda etc. usam outros numeros) */
     uint32_t mw = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
     if (mw >= 0x81000000u && mw < 0xa0000000u) {
-      uint32_t mn = *(volatile uint32_t *)(uintptr_t)(mw + 0x24); g_menu_root = (mn == 0);
+      uint32_t mn = *(volatile uint32_t *)(uintptr_t)(mw + 0x24); g_menu_root = g_ios_v116 ? 0 : (mn == 0);
       static uint32_t lmn = 0xFFFFFFFFu; if (mn != lmn) { lmn = mn; log_printf("[menu] tela atual do menu = %u%s", mn, mn == 0 ? " (inicial)" : ""); }
     }
   }
