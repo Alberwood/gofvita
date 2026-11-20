@@ -55,3 +55,6 @@ Achados lendo os métodos ObjC de `AppView` (nomes preservados nas listas de mé
 - v00.73 (log): Engine::Engine, InitGL, Initialize e SetOnDestroyApp funcionaram; frame 0 e o início do carregamento (main_menu.aei, nebulas.aei) rodaram. Crash no `OnUpdate`: `String(GameText::getText(list, 0x219/0x23f))` recebeu nulo.
 - Causa: `GameText::setLanguage` da 1.1.6 lê exatamente **692** textos (1.1.5: 675). Os `.lang` do projeto têm 675 → leitura incompleta → lista descartada → `getText` (0xe7a0: `[list+8]` = contagem, `[list+4]` = array) devolve nulo para tudo. O valor 0x2b4 (=692) aparece em r2 no registro do crash.
 - v00.74: em modo 1.1.6, `config_lang_path` completa o `.lang` escolhido com os 17 últimos textos do `gb.lang` original (inglês) num arquivo em `ux0:data/gof/cache/v116_<idioma>.lang`. Tradução dos 17 textos: pendente.
+
+## v00.75: 17 textos novos traduzidos
+Os 17 textos do fim do `gb.lang` 1.1.6 (ganhar créditos por vídeo/redes sociais, compra de créditos, mensagens de erro) vêm de `data/tail116_<idioma>.lang` (gerados por `tools/gen_tail116.py`) para pt, pt-pt, pl, ru, zh-cn, zh-tw e ar; de/es/fr/it já vêm completos nos `.lang` da própria IPA. Os `.lang` do projeto continuam com 675 textos (compatíveis com a 1.1.5).
