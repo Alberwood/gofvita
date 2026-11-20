@@ -15,7 +15,8 @@ def sleb(d,i):
     return r,i
 class Img:
     def __init__(s,path,subtype=6):
-        b=open(path,'rb').read(); n=struct.unpack('>I',b[4:8])[0]
+        b=open(path,'rb').read(); n=struct.unpack('>I',b[4:8])[0] if b[:4]==b'\xca\xfe\xba\xbe' else 0
+        if n==0: s.m=b
         for i in range(n):
             ct,cs,off,size,al=struct.unpack('>5I',b[8+20*i:28+20*i])
             if cs==subtype: s.m=b[off:off+size]
