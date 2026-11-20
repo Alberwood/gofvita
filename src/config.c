@@ -127,12 +127,20 @@ static const char *lang_pad116(const char *p) {
   unsigned char *e = malloc(gn + 8); if (!e || fread(e, 1, gn, g) != (size_t)gn) { fclose(g); free(d); free(e); return p; } fclose(g);
   size_t off; size_t ec = lang_count(e, gn, &off);
   if (ec != LANG_N116) { free(d); free(e); log_printf("[cfg] 1.1.6: gb.lang original tem %u textos (esperado %d)", (unsigned)ec, LANG_N116); return p; }
+  /* traducao dos 17 textos novos (data/tail116_<idioma>.lang); sem ela usa o ingles do gb.lang */
+  unsigned char *tl = NULL; long tn = 0;
+  { char tp[96]; const char *bn = strrchr(p, '/'); bn = bn ? bn + 1 : p; size_t bl = strlen(bn); if (bl > 5) bl -= 5;
+    snprintf(tp, sizeof tp, "app0:data/tail116_%.*s.lang", (int)bl, bn);
+    FILE *tf = fopen(tp, "rb");
+    if (tf) { fseek(tf, 0, SEEK_END); tn = ftell(tf); fseek(tf, 0, SEEK_SET); tl = malloc(tn + 8);
+      if (!tl || fread(tl, 1, tn, tf) != (size_t)tn || lang_count(tl, tn, NULL) != LANG_N116 - 675) { free(tl); tl = NULL; log_printf("[cfg] 1.1.6: %s invalido, usando ingles", tp); }
+      fclose(tf); } }
   sceIoMkdir("ux0:data/gof/cache", 0777);
   const char *b = strrchr(p, '/'); b = b ? b + 1 : p;
   snprintf(out, sizeof out, "ux0:data/gof/cache/v116_%s", b);
   FILE *o = fopen(out, "wb"); if (!o) { free(d); free(e); return p; }
-  fwrite(d, 1, n, o); fwrite(e + off, 1, gn - off, o); fclose(o);
-  log_printf("[cfg] 1.1.6: %s tem %u textos; completado para %d em %s (+%u textos do ingles)", p, (unsigned)c, LANG_N116, out, (unsigned)(LANG_N116 - c));
+  fwrite(d, 1, n, o); if (tl) fwrite(tl, 1, tn, o); else fwrite(e + off, 1, gn - off, o); fclose(o); int tr116 = tl != NULL; free(tl);
+  log_printf("[cfg] 1.1.6: %s tem %u textos; completado para %d em %s (+%u textos, %s)", p, (unsigned)c, LANG_N116, out, (unsigned)(LANG_N116 - c), tr116 ? "traduzidos" : "ingles");
   free(d); free(e); snprintf(done_for, sizeof done_for, "%s", p); return out;
 }
 
