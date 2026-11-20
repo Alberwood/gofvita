@@ -58,3 +58,15 @@ Achados lendo os métodos ObjC de `AppView` (nomes preservados nas listas de mé
 
 ## v00.75: 17 textos novos traduzidos
 Os 17 textos do fim do `gb.lang` 1.1.6 (ganhar créditos por vídeo/redes sociais, compra de créditos, mensagens de erro) vêm de `data/tail116_<idioma>.lang` (gerados por `tools/gen_tail116.py`) para pt, pt-pt, pl, ru, zh-cn, zh-tw e ar; de/es/fr/it já vêm completos nos `.lang` da própria IPA. Os `.lang` do projeto continuam com 675 textos (compatíveis com a 1.1.5).
+
+## v00.76: controles físicos e módulos na 1.1.6
+Mapeado por leitura de `MGame::OnTouchBegin`, `OnUpdate` do ApplicationManager, `drawView` e `accelerometer:didAccelerate:`:
+| Item | 1.1.5 | 1.1.6 armv6 |
+|---|---|---|
+| ApplicationManager: estado / módulo atual | +0x38 / +0x5c | **+0x94 / +0xb8** (classe base cresceu 0x5c) |
+| vptr MGame / MMainMenu / MTitle / MStation | 0x16bf04 / 0x16c020 / 0x16c134 / 0x16c0d8 | 0x35ecc8 / 0x35edf8 / 0x35ef18 / 0x35eeb8 (via typeinfo `5MGame`… → `__ZTV`+8; script `vt.py`) |
+| PlayerEgo::switchWeapon / getCurrentSlot | 0x54055 / 0x53c9f | 0x90e3c / 0x90e80 (ARM) |
+| MGame: pausa +0x52..0x55, jogador +0x14, HUD +0x1c, slot +0x68 | igual | **igual** |
+| Hud: podeTrocar +0xfb, espera +0x134 | igual | **igual** |
+| Engine: aceleração crua +0x44/0x4c/0x54, filtrada +0x5c/0x64/0x6c, flag +0x78, byte ativo `*(*(eng+0x40))` | igual | **igual** |
+Opções (inverter/toque) eram só registradas em log (sem efeito) e ficam desligadas na 1.1.6; rodapé e diagnósticos de missão também.
