@@ -8,7 +8,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "Galaxy on Fire")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.74")
+set(VITA_VERSION "00.75")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
@@ -33,6 +33,13 @@ vita_create_vpk(GoFVita00.vpk ${VITA_TITLEID} eboot.bin
   FILE data/rebase_addrs.bin data/rebase_addrs.bin
   FILE data/import_slots.tsv data/import_slots.tsv
   FILE data/extern_relocs.tsv data/extern_relocs.tsv
+  FILE data/tail116_pt.lang data/tail116_pt.lang
+  FILE data/tail116_pl.lang data/tail116_pl.lang
+  FILE data/tail116_pt-pt.lang data/tail116_pt-pt.lang
+  FILE data/tail116_ru.lang data/tail116_ru.lang
+  FILE data/tail116_ar.lang data/tail116_ar.lang
+  FILE data/tail116_zh-cn.lang data/tail116_zh-cn.lang
+  FILE data/tail116_zh-tw.lang data/tail116_zh-tw.lang
   FILE data/ios116/rebase_addrs.bin data/ios116/rebase_addrs.bin
   FILE data/ios116/import_slots.tsv data/ios116/import_slots.tsv
   FILE data/ios116/extern_relocs.tsv data/ios116/extern_relocs.tsv
