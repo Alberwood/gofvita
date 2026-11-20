@@ -343,7 +343,7 @@ static int game_screen(const char **why) {
   uint32_t mod = *(volatile uint32_t *)(uintptr_t)(g_am_cur + V.mod_off);
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
-  if (vt < 0x81000000u || vt > 0x90300000u) { *why = "sem vtable"; return 0; }
+  if (vt < 0x81000000u || vt > 0x90400000u) { *why = "sem vtable"; return 0; }
   g_main_menu = g_ios_v116 ? 0 : (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
   if (vt == VT_MENU) {   /* MMainMenu: +0x14 = MenuWindow, MenuWindow+0x24 = menu atual (0 = inicial; Opcoes, Ajuda etc. usam outros numeros) */
     uint32_t mw = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
