@@ -70,3 +70,6 @@ Mapeado por leitura de `MGame::OnTouchBegin`, `OnUpdate` do ApplicationManager, 
 | Hud: podeTrocar +0xfb, espera +0x134 | igual | **igual** |
 | Engine: aceleração crua +0x44/0x4c/0x54, filtrada +0x5c/0x64/0x6c, flag +0x78, byte ativo `*(*(eng+0x40))` | igual | **igual** |
 Opções (inverter/toque) eram só registradas em log (sem efeito) e ficam desligadas na 1.1.6; rodapé e diagnósticos de missão também.
+
+## v00.77: correção do limite de vtable
+Na v00.76 `game_screen()` rejeitava toda vtable acima de 0x90300000 (limite da 1.1.5); as da 1.1.6 ficam em ~0x9035exxx → retorno "sem vtable" → cursor oculto, HUD físico sem filtro e, com o acelerômetro (analógico sem uso), modo de voo nunca ativado (botões físicos mortos). Limite passou a 0x90400000.
