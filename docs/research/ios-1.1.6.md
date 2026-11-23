@@ -73,3 +73,9 @@ Opções (inverter/toque) eram só registradas em log (sem efeito) e ficam desli
 
 ## v00.77: correção do limite de vtable
 Na v00.76 `game_screen()` rejeitava toda vtable acima de 0x90300000 (limite da 1.1.5); as da 1.1.6 ficam em ~0x9035exxx → retorno "sem vtable" → cursor oculto, HUD físico sem filtro e, com o acelerômetro (analógico sem uso), modo de voo nunca ativado (botões físicos mortos). Limite passou a 0x90400000.
+
+## v00.78: menu inicial da 1.1.6
+- Selo "Galaxy on Fire 2 Supernova Out Now!": as regiões do atlas `main_menu.aei` continuam 156x114 (205/206); só a arte mudou. O filtro por tamanho da 1.1.5 vale; foi religado (`g_main_menu` agora também na 1.1.6).
+- Texto "Open Feint": `MenuWindow::draw` (0x6e9b0), `bl DrawString` em 0x6eed0 → NOP.
+- "More Games": tabela de botões por menu em 0x2e27c4 (menu 0 = 5 → 4). O rótulo do 5º botão ainda não foi localizado.
+- Número do menu atual (`MenuWindow+0x24`) é lido e registrado em `[menu]`; o bloqueio de toque da área do ícone segue desligado na 1.1.6 até confirmar o layout de MMainMenu.
