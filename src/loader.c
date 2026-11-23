@@ -330,6 +330,16 @@ int loader_run(const char *ipa_path) {
      2) o rotulo do 5o botao e desenhado por um "bl 0x41d4c" em 0x3f8b0 (DrawString + salto para o fim de MenuWindow::draw); vira um "b.w 0x423dc",
         que pula so o desenho do texto. As 4 primeiras posicoes e a posicao vertical do bloco (tabela 0x15ad20, mesmo valor para 4 e 5 itens) nao mudam.
      So se os bytes forem os esperados (outra versao do binario nao e alterada). */
+  /* 1.1.6 (armv6): "Open Feint" (DrawString em 0x6eed0 de MenuWindow::draw, mesmos argumentos da 1.1.5) vira NOP; item "More Games": tabela de botoes por
+     menu (0x2e27c4, menu 0 = 5) passa a 4. O selo GoF2/Supernova e o icone do OpenFeint sao escondidos pelo filtro por tamanho em gl_shims.c.
+     So se os bytes forem os esperados. O rotulo do 5o botao ainda nao foi localizado nesta versao: se sobrar texto, vem da analise seguinte. */
+  if (g_v116) {
+    uint8_t *cnt = img + (0x2e27c4u - IMG_LO), *pp = img + (0x6eed0u - IMG_LO);
+    if (pp[0] == 0x5f && pp[1] == 0x8d && pp[2] == 0xfe && pp[3] == 0xeb) { pp[0] = 0x00; pp[1] = 0x00; pp[2] = 0xa0; pp[3] = 0xe1; log_printf("[patch] texto Open Feint desligado (0x6eed0)"); }
+    else log_printf("[patch] 1.1.6: 0x6eed0 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]);
+    if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3]) { cnt[0] = 4; log_printf("[patch] 1.1.6: item More Games removido do menu inicial (0x2e27c4)"); }
+    else log_printf("[patch] 1.1.6: tabela de botoes diferente do esperado (%02x): More Games mantido", cnt[0]);
+  }
   if (!g_v116) { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
       cnt[0] = 4; pp[0] = 0x02; pp[1] = 0xf0; pp[2] = 0x94; pp[3] = 0xbd; log_printf("[patch] item More Games removido do menu inicial (0x15ace0, 0x3f8b0)"); }
