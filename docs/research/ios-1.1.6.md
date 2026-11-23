@@ -79,3 +79,7 @@ Na v00.76 `game_screen()` rejeitava toda vtable acima de 0x90300000 (limite da 1
 - Texto "Open Feint": `MenuWindow::draw` (0x6e9b0), `bl DrawString` em 0x6eed0 → NOP.
 - "More Games": tabela de botões por menu em 0x2e27c4 (menu 0 = 5 → 4). O rótulo do 5º botão ainda não foi localizado.
 - Número do menu atual (`MenuWindow+0x24`) é lido e registrado em `[menu]`; o bloqueio de toque da área do ícone segue desligado na 1.1.6 até confirmar o layout de MMainMenu.
+
+## v00.79: rótulo "More Games" e bloqueio de toque
+- Teste da v00.78: selo/OpenFeint (ícone e texto) sumiram em todas as telas; o botão sumiu, mas o texto "Mais jogos" continuou. O rótulo (getText 576) é desenhado em 0x6f1d0..0x6f23c; `b 0x6f7a8` (0x6f23c) → `DrawString` compartilhado em 0x71564, seguido de `ldr r8,[sp,#0x54]; b 0x72024`. Patch: `b 0x71568` (pula só o DrawString).
+- O log da v00.78 mostrou `[menu] tela atual do menu = 0 (inicial)` / 9 / 1 → o layout de MMainMenu (+0x14 MenuWindow, +0x24 menu atual) é o mesmo da 1.1.5; o bloqueio de toque das áreas do OpenFeint/selo foi ligado na 1.1.6 (o clique nas áreas ainda respondia com som).
