@@ -348,7 +348,7 @@ static int game_screen(const char **why) {
   if (vt == VT_MENU) {   /* MMainMenu: +0x14 = MenuWindow, MenuWindow+0x24 = menu atual (0 = inicial; Opcoes, Ajuda etc. usam outros numeros) */
     uint32_t mw = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
     if (mw >= 0x81000000u && mw < 0xa0000000u) {
-      uint32_t mn = *(volatile uint32_t *)(uintptr_t)(mw + 0x24); g_menu_root = g_ios_v116 ? 0 : (mn == 0);   /* 1.1.6: so registra o numero do menu (layout de MMainMenu nao confirmado); bloqueio de toque segue desligado */
+      uint32_t mn = *(volatile uint32_t *)(uintptr_t)(mw + 0x24); g_menu_root = (mn == 0);   /* layout confirmado nas duas versoes (1.1.6: log mostra 0 no menu inicial) */
       static uint32_t lmn = 0xFFFFFFFFu; if (mn != lmn) { lmn = mn; log_printf("[menu] tela atual do menu = %u%s", mn, mn == 0 ? " (inicial)" : ""); }
     }
   }

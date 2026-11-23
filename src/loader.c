@@ -334,7 +334,10 @@ int loader_run(const char *ipa_path) {
      menu (0x2e27c4, menu 0 = 5) passa a 4. O selo GoF2/Supernova e o icone do OpenFeint sao escondidos pelo filtro por tamanho em gl_shims.c.
      So se os bytes forem os esperados. O rotulo do 5o botao ainda nao foi localizado nesta versao: se sobrar texto, vem da analise seguinte. */
   if (g_v116) {
-    uint8_t *cnt = img + (0x2e27c4u - IMG_LO), *pp = img + (0x6eed0u - IMG_LO);
+    uint8_t *cnt = img + (0x2e27c4u - IMG_LO), *pp = img + (0x6eed0u - IMG_LO), *lb = img + (0x6f23cu - IMG_LO);
+    /* rotulo do 5o botao (texto 576): 0x6f23c = "b 0x6f7a8" (vai para o DrawString compartilhado em 0x71564); passa a "b 0x71568" (so o que vem depois do desenho) */
+    if (lb[0] == 0x59 && lb[1] == 0x01 && lb[2] == 0x00 && lb[3] == 0xea) { lb[0] = 0xc9; lb[1] = 0x08; lb[2] = 0x00; lb[3] = 0xea; log_printf("[patch] 1.1.6: rotulo More Games desligado (0x6f23c)"); }
+    else log_printf("[patch] 1.1.6: 0x6f23c diferente do esperado (%02x%02x%02x%02x): rotulo mantido", lb[0], lb[1], lb[2], lb[3]);
     if (pp[0] == 0x5f && pp[1] == 0x8d && pp[2] == 0xfe && pp[3] == 0xeb) { pp[0] = 0x00; pp[1] = 0x00; pp[2] = 0xa0; pp[3] = 0xe1; log_printf("[patch] texto Open Feint desligado (0x6eed0)"); }
     else log_printf("[patch] 1.1.6: 0x6eed0 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3]) { cnt[0] = 4; log_printf("[patch] 1.1.6: item More Games removido do menu inicial (0x2e27c4)"); }
