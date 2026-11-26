@@ -108,6 +108,7 @@ __attribute__((naked, target("arm"))) uint32_t gcall(uint32_t fn, uint32_t a, ui
 /* Fonte propria (chines/arabe): o atlas de glifos e uma textura nova. Registra o recurso de textura (id 0x7F0) na PaintCanvas, cria a textura
    e aponta a fonte (ImageFont+8) para ela. A tabela de glifos ja vem do main_menu.aei servido por fontmod. */
 static uint32_t g_fontx_h = 0xFFFFFFFFu, g_fontx_cv, g_fontx_gen;
+static uint32_t g_fx_setres, g_fx_texcr, g_fx_thumb;   /* enderecos (originais) de PaintCanvas::SetResourceList / TextureCreate(canvas,id,&saida) e 1 se forem Thumb */
 extern volatile int g_fontx_dead;                   /* gl_shims.c: o jogo apagou a textura da fonte (troca de fase de carga) */
 extern unsigned g_fontx_watch;
 /* cria um recurso de textura novo (id proprio a cada vez) e a textura da fonte; o motor pode esvaziar a lista de recursos ao recarregar */
@@ -117,9 +118,9 @@ static int fontx_make(uint32_t cv) {
   *box = (uint32_t)(uintptr_t)strdup(fontmod_atlas_path());
   res[0] = id; res[1] = 2; res[2] = 0xFFFFFFFFu; res[3] = (uint32_t)(uintptr_t)box;     /* id, tipo textura, identificador de textura (-1), dados {caminho} */
   uint32_t arr = (uint32_t)(uintptr_t)res;
-  gcall((uint32_t)(((uintptr_t)0xcb26 + DELTA) | 1u), cv, (uint32_t)(uintptr_t)&arr, 1, 0);      /* PaintCanvas::SetResourceList */
+  gcall((uint32_t)(((uintptr_t)g_fx_setres + DELTA) | g_fx_thumb), cv, (uint32_t)(uintptr_t)&arr, 1, 0);      /* PaintCanvas::SetResourceList */
   uint32_t out = 0xFFFFFFFFu;
-  gcall((uint32_t)(((uintptr_t)0xc9c8 + DELTA) | 1u), cv, id, (uint32_t)(uintptr_t)&out, 0);     /* PaintCanvas::TextureCreate */
+  gcall((uint32_t)(((uintptr_t)g_fx_texcr + DELTA) | g_fx_thumb), cv, id, (uint32_t)(uintptr_t)&out, 0);     /* PaintCanvas::TextureCreate */
   uint32_t h = res[2];
   log_printf("[fonte] textura da fonte (recurso %x): id %08x (saida %08x)", id, h, out);
   if (h == 0xFFFFFFFFu) return -1;
@@ -130,6 +131,9 @@ static void fontx_install(uint32_t eng) {
   uint32_t am = rd32((const uint8_t *)(uintptr_t)(eng + 0x40));
   uint32_t cv = am ? rd32((const uint8_t *)(uintptr_t)am) : 0;
   if (!cv) { log_printf("[fonte] canvas nao encontrada"); return; }
+  { uint32_t nr = rd32((const uint8_t *)(uintptr_t)(cv + 0x190)), ra = rd32((const uint8_t *)(uintptr_t)(cv + 0x194)), nf = rd32((const uint8_t *)(uintptr_t)(cv + 0x19c));
+    log_printf("[fonte] canvas @%08x: %u recursos @%08x, %u fontes", cv, nr, ra, nf);
+    if (nr == 0 || nr > 4096 || !ra || nf == 0 || nf > 16) { log_printf("[fonte] canvas com campos inesperados: fonte propria desligada"); return; } }
   fontx_make(cv);
 }
 
@@ -158,9 +162,9 @@ uint32_t g_img_hi = 0x1a8000u;
 int g_ios_v116;                    /* 1: IPA 1.1.6 (binario universal; fatia armv6) */
 #define g_v116 g_ios_v116
 /* enderecos do motor por versao (originais, antes do rebase). 1.1.5 = Thumb; 1.1.6 armv6 = ARM (achados no AppView initGLES/drawView/touches*) */
-static const struct advec { uint32_t eng_ctor, initgl, init, setdestroy, cb_init, cb_destroy, onupdate, tbegin, tmove, tend; } AD[2] = {
-  { 0x8cec, 0x8794, 0x8764, 0x8784, 0x19c98, 0x1a34c, 0x6ae6, 0x6aa6, 0x6a66, 0x6a26 },
-  { 0xc328, 0xcb6c, 0xcaec, 0xcb54, 0x2a674, 0x2a570, 0xa5dc, 0xa8c4, 0xa954, 0xa9e4 } };
+static const struct advec { uint32_t eng_ctor, initgl, init, setdestroy, cb_init, cb_destroy, onupdate, tbegin, tmove, tend, setres, texcr, drawstr; } AD[2] = {
+  { 0x8cec, 0x8794, 0x8764, 0x8784, 0x19c98, 0x1a34c, 0x6ae6, 0x6aa6, 0x6a66, 0x6a26, 0xcb26, 0xc9c8, 0xa7cc },
+  { 0xc328, 0xcb6c, 0xcaec, 0xcb54, 0x2a674, 0x2a570, 0xa5dc, 0xa8c4, 0xa954, 0xa9e4, 0x123d0, 0x13428, 0xf69c } };
 static const char *tabpath(const char *n) { static char b[96]; snprintf(b, sizeof b, "app0:data/%s%s", g_v116 ? "ios116/" : "", n); return b; }
 
 int loader_run(const char *ipa_path) {
@@ -191,6 +195,7 @@ int loader_run(const char *ipa_path) {
     g_img_hi = hi;
   }
   log_printf("versao do binario: %s; imagem %x..%x", g_v116 ? "1.1.6 (armv6)" : "1.1.5", IMG_LO, IMG_HI);
+  g_fx_setres = AD[g_v116 ? 1 : 0].setres; g_fx_texcr = AD[g_v116 ? 1 : 0].texcr; g_fx_thumb = g_v116 ? 0u : 1u;
   uint32_t init_addr = 0x16b01cu, init_n = 28, data_va = 0x16b000u;
 
   /* --- segmentos --- */
@@ -286,6 +291,19 @@ int loader_run(const char *ipa_path) {
   }
   /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
      (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
+  if (g_v116 && !strcmp(g_cfg.lang, "ar")) {
+    /* 1.1.6 (ARM): ImageFontDrawString em 0xf69c comeca por "push {r4-r7,lr}; add r7,sp,#12" (f0 40 2d e9 0c 70 8d e2), duas instrucoes sem
+       referencia a PC: copiadas para o trampolim + "ldr pc,[pc,#-4]; .word 0xf69c+8"; a original passa a ser "ldr pc,[pc,#-4]; .word hook". */
+    static const uint8_t ex6[8] = { 0xf0, 0x40, 0x2d, 0xe9, 0x0c, 0x70, 0x8d, 0xe2 };
+    uint32_t fa = AD[1].drawstr; uint8_t *fn = img + (fa - IMG_LO);
+    if (!memcmp(fn, ex6, 8) && TRAMP_SIZE >= 16 && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
+      uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
+      memcpy(t, fn, 8); wr32(t + 8, 0xe51ff004u); wr32(t + 12, fa + 8 + DELTA);
+      g_ar_orig = 0xA0020000u + TRAMP_SIZE * ntramp; ntramp++;
+      wr32(fn, 0xe51ff004u); wr32(fn + 4, (uint32_t)(uintptr_t)ar_hook_drawstring);
+      log_printf("[patch] arabe: ImageFontDrawString (0x%x, ARM) desviada", fa);
+    } else log_printf("[patch] arabe: 0x%x (ImageFontDrawString, ARM) diferente do esperado: nao desviada", fa);
+  }
   if (!g_v116 && !strcmp(g_cfg.lang, "ar")) {
     struct { uint32_t addr; uint8_t expect[8]; uint32_t hook; uint32_t *orig; const char *nome; } hk[1] = {
       { 0xa7ccu, { 0xf0, 0xb5, 0x5e, 0x46, 0x55, 0x46, 0x44, 0x46 }, (uint32_t)(uintptr_t)ar_hook_drawstring, &g_ar_orig, "ImageFontDrawString" } };
@@ -387,7 +405,7 @@ int loader_run(const char *ipa_path) {
   log_printf("Engine::InitGL ...");           gcall(G(ad->initgl), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
   log_printf("Engine::Initialize(OnCreateApplication) ...");
   gcall(G(ad->init), eng, (uint32_t)G(ad->cb_init), 0, 0); log_printf("Engine::Initialize ok");
-  if (!g_v116 && fontmod_atlas_active()) fontx_install(eng);
+  if (fontmod_atlas_active()) fontx_install(eng);
   gcall(G(ad->setdestroy), eng, (uint32_t)G(ad->cb_destroy), 0, 0); log_printf("SetOnDestroyApp ok");
   log_mem("engine criada");
   log_printf("== engine criada ==");
@@ -418,9 +436,9 @@ int loader_run(const char *ipa_path) {
       tramp_trace_on = 0;
       gl_begin_frame();
       gl_trace_frame(fr == 300 || g_want_trace); g_want_trace = 0;
-      if (!g_v116 && fontmod_atlas_active()) fontx_apply();
+      if (fontmod_atlas_active()) fontx_apply();
       gcall((uint32_t)(uintptr_t)OnUpdate, am, vclock, 0, 0);
-      if (!g_v116 && fontmod_atlas_active()) fontx_apply();
+      if (fontmod_atlas_active()) fontx_apply();
       input_post_update(am);
       { PROF_BEGIN; audio_pump(); PROF_END(P_PUMP); }
       if (fr < 5 || fr % 600 == 0) log_printf("frame %d ok", fr);
