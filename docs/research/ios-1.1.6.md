@@ -49,7 +49,7 @@ Achados lendo os métodos ObjC de `AppView` (nomes preservados nas listas de mé
 | callback OnDestroyApp | 0x1a34c | 0x2a570 | slot 0x3007cc |
 | ApplicationManager::OnUpdate(ll) | 0x6ae6 | 0xa5dc | `-[AppView drawView]` (0x1ae18) |
 | OnTouchBegin / Move / End | 0x6aa6/0x6a66/0x6a26 | 0xa8c4 / 0xa954 / 0xa9e4 | `touchesBegan/Moved/Ended` |
-`engine+0x40` continua sendo o ApplicationManager. Ainda sem mapear na 1.1.6: opções (inverter/toque), módulos (vtables), Status/PlayerEgo (créditos, troca de arma), PaintCanvas (fonte própria), ImageFontDrawString (árabe), patches do menu — o loader roda só com toque/cursor.
+`engine+0x40` continua sendo o ApplicationManager. Ainda sem mapear na 1.1.6: opções (inverter/toque), módulos (vtables), Status/PlayerEgo (créditos, troca de arma), patches do menu — o loader roda só com toque/cursor.
 
 ## Resultado da v00.73 e correção (v00.74)
 - v00.73 (log): Engine::Engine, InitGL, Initialize e SetOnDestroyApp funcionaram; frame 0 e o início do carregamento (main_menu.aei, nebulas.aei) rodaram. Crash no `OnUpdate`: `String(GameText::getText(list, 0x219/0x23f))` recebeu nulo.
@@ -87,3 +87,19 @@ Na v00.76 `game_screen()` rejeitava toda vtable acima de 0x90300000 (limite da 1
 ## v00.80: bloqueio de toque por desenho escondido
 - Teste da v00.79: no menu aberto ao voltar do Hangar (e em submenus), tocar onde ficavam o selo/ícone ainda dava som. O bloqueio só valia no menu 0 (`MenuWindow+0x24 == 0`); os toques no canto do selo chegaram ao jogo com o menu = 2.
 - Agora o filtro de `gl_shims.c` guarda a caixa de cada selo/ícone escondido (±4 px) e `gl_menu_blocked()` ignora o toque nessa caixa durante 20 quadros. Vale para as duas versões; onde o desenho não existe (ex.: Voltar no canto do ícone nos submenus) nada é bloqueado.
+
+## v00.83: fonte própria (zh/ar) na 1.1.6
+Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: apaga os arrays em +0x194/+0x1a0), por `FindResource`-like em 0x13388 e comparando com a 1.1.5:
+| Função / campo | 1.1.5 (Thumb) | 1.1.6 (ARM) |
+|---|---|---|
+| `PaintCanvas::SetResourceList(cv, arr, n)` | 0xcb26 | 0x123d0 |
+| `PaintCanvas::TextureCreate(cv, id, &saida)` (3 args; o de 5 args é 0x13388) | 0xc9c8 | 0x13428 |
+| `PaintCanvas::DrawString` | 0xd0fc | 0x12454 |
+| `ImageFontDrawString` | 0xa7cc | 0xf69c |
+| recursos: contagem/dados | +0x190/+0x194 | **igual** |
+| fontes: contagem/vetor; `font+8` textura; `font+0x10` espaçamento | +0x19c/+0x1a0; +8; +0x10 | **igual** |
+| recurso: id (u16 +0), tipo (+4, 2 = textura), handle (+8, -1 = não criada), dados (+0xc → {caminho}) | | **igual** |
+- `main_menu.aei` da 1.1.6 tem o mesmo formato (1024x1024, mesmos 160 códigos; 224 retângulos contra 209): `fontmod` roda sem mudança (teste no host: zh-cn 1342 glifos, ar 300, ru 222, pl 173).
+- Gancho do árabe em ARM: as 8 primeiras bytes de 0xf69c (`f0 40 2d e9 0c 70 8d e2`) vão para um trampolim + `ldr pc,[pc,#-4]`.
+- Textos novos (tail116): `ё` e `赞评阅订/讚訂閱評` não existem nos glifos extraídos do Symbian → trocados por `е` e por palavras com glifos existentes.
+- `[fonte] canvas @… recursos … fontes …` é registrado; se os campos não forem plausíveis a fonte própria fica desligada. Não compilado nem testado.
