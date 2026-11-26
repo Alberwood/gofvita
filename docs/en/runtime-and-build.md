@@ -37,7 +37,7 @@ With Debug **off**, no log or debug file is written.
 
 ## Building
 
-The VPK is built by `.github/workflows/build.yml` (GitHub Actions) in the `vitasdk/vitasdk` container: it installs zlib and `vdpm` dependencies, builds the kubridge stubs, vitaGL and its dependencies (vitaShaRK, math-neon, SceShaccCgExt), fetches minimp3, and then builds with CMake. The linker step is retried with different `GOF_PAD` values because `vita-elf-create` sometimes lacks free space after segment 0 (it depends on the code size).
+The VPK is built by `.github/workflows/build.yml` (GitHub Actions) in the `vitasdk/vitasdk` container: it installs zlib and `vdpm` dependencies, builds the kubridge stubs, vitaGL and its dependencies (vitaShaRK, math-neon, SceShaccCgExt), fetches minimp3, and then builds with CMake. vitaGL is cloned from its main branch; if the newest commit does not compile (upstream breakage), the workflow steps back commit by commit (up to 40) and logs the one it used (`vitaGL commit usado`). The linker step is retried with different `GOF_PAD` values because `vita-elf-create` sometimes lacks free space after segment 0 (it depends on the code size).
 
 - Run it from the **Actions** tab (*Run workflow*) or by pushing a tag. Tags starting with `build` only compile; tags starting with `v` (for example `v00.68`) also publish a Release with `Galaxy on Fire.vpk`.
 - The version shown in the settings screen and in the log is `VITA_VERSION` in `CMakeLists.txt`; the installed app and the VPK are named "Galaxy on Fire".
