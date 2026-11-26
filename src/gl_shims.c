@@ -328,7 +328,14 @@ volatile int g_menu_root;
 /* menu inicial: icone/rotulo do OpenFeint (canto inferior esquerdo) e o selo "Galaxy on Fire 2 Out Now!" (canto superior direito); coords do jogo 480x320 */
 static const struct { int x0, y0, x1, y1; } mb[] = { { 12, 236, 104, 306 }, { 346, 14, 472, 86 } };
 static int menu_root_frame = -1000;   /* ultimo quadro em que o logotipo do menu inicial foi desenhado (so a tela inicial o desenha) */
+/* caixas dos desenhos que o filtro acabou de esconder (selo e icone do OpenFeint): o toque nessas areas e ignorado enquanto o desenho for escondido, em qualquer tela
+   do menu (ex.: menu aberto ao voltar do Hangar). Telas sem esses desenhos (Voltar no canto do icone) nao sao afetadas. */
+static int hid_fb = -1000, hid_fo = -1000, hid_b[4], hid_o[4];
 int gl_menu_blocked(int gx, int gy) {
+  if (g_main_menu) {
+    if (cur_frame_n - hid_fb <= 20 && gx >= hid_b[0] && gx <= hid_b[2] && gy >= hid_b[1] && gy <= hid_b[3]) return 1;
+    if (cur_frame_n - hid_fo <= 20 && gx >= hid_o[0] && gx <= hid_o[2] && gy >= hid_o[1] && gy <= hid_o[3]) return 1;
+  }
   if (!g_main_menu || !g_menu_root || cur_frame_n - menu_root_frame > 30) return 0;   /* so no menu 0: em Opcoes etc. o logotipo tambem aparece e o Voltar fica sobre a area do icone */
   for (unsigned i = 0; i < sizeof mb / sizeof *mb; i++) if (gx >= mb[i].x0 && gx <= mb[i].x1 && gy >= mb[i].y0 && gy <= mb[i].y1) return 1;
   return 0;
@@ -385,6 +392,8 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
     int badge = fabsf(qw - 156.f) < 3.f && fabsf(qh - 114.f) < 3.f;                              /* selo "Galaxy on Fire 2 Out Now!" (156x114) */
     int ofico = fabsf(qw - 63.f) < 3.f && fabsf(qh - 63.f) < 3.f && fabsf(cx2 - 56.f) < 8.f && fabsf(cy2 - 260.f) < 8.f;   /* icone do OpenFeint */
     int hide = badge || ofico;
+    if (badge) { hid_fb = cur_frame_n; hid_b[0] = (int)(cx2 - qw / 2 - 4); hid_b[1] = (int)(cy2 - qh / 2 - 4); hid_b[2] = (int)(cx2 + qw / 2 + 4); hid_b[3] = (int)(cy2 + qh / 2 + 4); }
+    if (ofico) { hid_fo = cur_frame_n; hid_o[0] = (int)(cx2 - qw / 2 - 4); hid_o[1] = (int)(cy2 - qh / 2 - 4); hid_o[2] = (int)(cx2 + qw / 2 + 4); hid_o[3] = (int)(cy2 + qh / 2 + 4); }
     static int menu_log_n, menu_last_frame; if (cur_frame_n - menu_last_frame > 120) menu_log_n = 0; menu_last_frame = cur_frame_n;   /* o limite vale por visita ao menu */
     if (!tile && menu_log_n < 90) { menu_log_n++; log_printf("[menu] q=%d centro=(%.0f,%.0f) tam=(%.0fx%.0f) tex=%u (%ux%u) -> %s", cur_frame_n, cx2, cy2, qw, qh, cur_tex, cur_tex < TDIM_N ? tdim[cur_tex].w : 0, cur_tex < TDIM_N ? tdim[cur_tex].h : 0, hide ? "oculto" : "mantido"); }
     return hide ? 1 : 0;
