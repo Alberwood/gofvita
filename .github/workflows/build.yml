@@ -37,16 +37,25 @@ jobs:
           make -C /tmp/shark install CC="arm-vita-eabi-gcc -std=gnu11"
           git clone --depth 1 https://github.com/Rinnegatamante/math-neon /tmp/mathneon
           make -C /tmp/mathneon install CC="arm-vita-eabi-gcc -std=gnu11"
-          # vitaGL: o HEAD da branch principal as vezes quebra (ex.: v00.80: "tex_idx undeclared" em shared.h). Tenta o HEAD e, se nao compilar,
-          # recua commit a commit (ate 40) ate achar um que compile. O commit usado aparece no log ("vitaGL commit usado").
-          git clone --depth 40 https://github.com/Rinnegatamante/vitaGL /tmp/vitagl
+          # vitaGL: o HEAD da branch principal as vezes quebra. Em 25/11/2026: 8f53fee nao compila (tex_idx undeclared em shared.h) e 9da8357
+          # compila mas NAO linka (removeu unsafe_allocator_counter e gpu_alloc_mapped_aligned_unsafe_for_cpu, que vgl.c ainda usa).
+          # Por isso o build parte de um commit fixo e conhecido (VITAGL_REF = 788c61d, ultimo com essas definicoes) e, se ele nao compilar ou
+          # a biblioteca instalada tiver simbolos internos sem definicao, recua commit a commit (ate 40). Para testar o HEAD, troque VITAGL_REF por HEAD.
+          VITAGL_REF=788c61d
+          git clone --depth 120 https://github.com/Rinnegatamante/vitaGL /tmp/vitagl
           ok=0
-          for c in $(git -C /tmp/vitagl rev-list -n 40 HEAD); do
+          for c in $(git -C /tmp/vitagl rev-list -n 40 "$VITAGL_REF"); do
             git -C /tmp/vitagl checkout -q -f "$c"
             git -C /tmp/vitagl clean -fdxq
             echo "=== vitaGL: tentando $c"
             if make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 CC="arm-vita-eabi-gcc -std=gnu11" install; then
-              echo "vitaGL commit usado: $c"; ok=1; break
+              # confere se a biblioteca e coerente: simbolos "gl*/vgl*/gpu_*/unsafe_*" que ela usa e ela mesma nao define
+              lib=$VITASDK/arm-vita-eabi/lib/libvitaGL.a
+              arm-vita-eabi-nm -g --defined-only "$lib" 2>/dev/null | awk 'NF>=3{print $3}' | sort -u > /tmp/vgl_def.txt
+              arm-vita-eabi-nm -g -u "$lib" 2>/dev/null | awk 'NF>=2{print $NF}' | grep -E '^(gl|vgl|gpu_|unsafe_)' | sort -u > /tmp/vgl_und.txt
+              miss=$(comm -13 /tmp/vgl_def.txt /tmp/vgl_und.txt)
+              if [ -z "$miss" ]; then echo "vitaGL commit usado: $c"; ok=1; break; fi
+              echo "vitaGL $c compila mas tem simbolos sem definicao: $miss"
             fi
           done
           [ "$ok" = 1 ]
