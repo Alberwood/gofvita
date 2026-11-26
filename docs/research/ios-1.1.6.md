@@ -83,3 +83,7 @@ Na v00.76 `game_screen()` rejeitava toda vtable acima de 0x90300000 (limite da 1
 ## v00.79: rótulo "More Games" e bloqueio de toque
 - Teste da v00.78: selo/OpenFeint (ícone e texto) sumiram em todas as telas; o botão sumiu, mas o texto "Mais jogos" continuou. O rótulo (getText 576) é desenhado em 0x6f1d0..0x6f23c; `b 0x6f7a8` (0x6f23c) → `DrawString` compartilhado em 0x71564, seguido de `ldr r8,[sp,#0x54]; b 0x72024`. Patch: `b 0x71568` (pula só o DrawString).
 - O log da v00.78 mostrou `[menu] tela atual do menu = 0 (inicial)` / 9 / 1 → o layout de MMainMenu (+0x14 MenuWindow, +0x24 menu atual) é o mesmo da 1.1.5; o bloqueio de toque das áreas do OpenFeint/selo foi ligado na 1.1.6 (o clique nas áreas ainda respondia com som).
+
+## v00.80: bloqueio de toque por desenho escondido
+- Teste da v00.79: no menu aberto ao voltar do Hangar (e em submenus), tocar onde ficavam o selo/ícone ainda dava som. O bloqueio só valia no menu 0 (`MenuWindow+0x24 == 0`); os toques no canto do selo chegaram ao jogo com o menu = 2.
+- Agora o filtro de `gl_shims.c` guarda a caixa de cada selo/ícone escondido (±4 px) e `gl_menu_blocked()` ignora o toque nessa caixa durante 20 quadros. Vale para as duas versões; onde o desenho não existe (ex.: Voltar no canto do ícone nos submenus) nada é bloqueado.
