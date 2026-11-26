@@ -37,8 +37,19 @@ jobs:
           make -C /tmp/shark install CC="arm-vita-eabi-gcc -std=gnu11"
           git clone --depth 1 https://github.com/Rinnegatamante/math-neon /tmp/mathneon
           make -C /tmp/mathneon install CC="arm-vita-eabi-gcc -std=gnu11"
-          git clone --depth 1 https://github.com/Rinnegatamante/vitaGL /tmp/vitagl
-          make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 CC="arm-vita-eabi-gcc -std=gnu11" install
+          # vitaGL: o HEAD da branch principal as vezes quebra (ex.: v00.80: "tex_idx undeclared" em shared.h). Tenta o HEAD e, se nao compilar,
+          # recua commit a commit (ate 40) ate achar um que compile. O commit usado aparece no log ("vitaGL commit usado").
+          git clone --depth 40 https://github.com/Rinnegatamante/vitaGL /tmp/vitagl
+          ok=0
+          for c in $(git -C /tmp/vitagl rev-list -n 40 HEAD); do
+            git -C /tmp/vitagl checkout -q -f "$c"
+            git -C /tmp/vitagl clean -fdxq
+            echo "=== vitaGL: tentando $c"
+            if make -C /tmp/vitagl NO_DEBUG=1 NO_SPLASHSCREEN=1 CC="arm-vita-eabi-gcc -std=gnu11" install; then
+              echo "vitaGL commit usado: $c"; ok=1; break
+            fi
+          done
+          [ "$ok" = 1 ]
           ls $VITASDK/arm-vita-eabi/lib | grep -iE "vitagl|shark|mathneon|ShaccCgExt"
 
       - name: 2c - minimp3
