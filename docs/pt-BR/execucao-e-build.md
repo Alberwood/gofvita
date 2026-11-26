@@ -37,7 +37,7 @@ O **modo toque** usa os controles na tela do jogo. O **modo físico** os esconde
 
 ## Compilação
 
-O VPK é gerado por `.github/workflows/build.yml` (GitHub Actions) no contêiner `vitasdk/vitasdk`: instala zlib e dependências do `vdpm`, compila os stubs do kubridge, o vitaGL e suas dependências (vitaShaRK, math-neon, SceShaccCgExt), baixa o minimp3 e então compila com CMake. A etapa de link é repetida com diferentes valores de `GOF_PAD`, porque o `vita-elf-create` às vezes não tem espaço livre após o segmento 0 (depende do tamanho do código).
+O VPK é gerado por `.github/workflows/build.yml` (GitHub Actions) no contêiner `vitasdk/vitasdk`: instala zlib e dependências do `vdpm`, compila os stubs do kubridge, o vitaGL e suas dependências (vitaShaRK, math-neon, SceShaccCgExt), baixa o minimp3 e então compila com CMake. O vitaGL é clonado da branch principal; se o commit mais novo não compilar (quebra do projeto original), o workflow recua commit a commit (até 40) e registra o usado (`vitaGL commit usado`). A etapa de link é repetida com diferentes valores de `GOF_PAD`, porque o `vita-elf-create` às vezes não tem espaço livre após o segmento 0 (depende do tamanho do código).
 
 - Execute pela aba **Actions** (*Run workflow*) ou enviando uma tag. Tags começando com `build` só compilam; tags começando com `v` (por exemplo `v00.68`) também publicam um Release com `Galaxy on Fire.vpk`.
 - A versão exibida na tela de configuração e no log é `VITA_VERSION` no `CMakeLists.txt`; o app instalado e o VPK se chamam "Galaxy on Fire".
