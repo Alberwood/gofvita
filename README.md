@@ -14,7 +14,7 @@
 > 🇧🇷 Versão em português: [LEIAME.md](LEIAME.md)
 
 This project is a loader that runs the **iOS binary of Galaxy on Fire 3D**
-(IPA, version **1.1.5**) directly on the PS Vita. It provides compatibility
+(IPA, versions **1.1.5** and **1.1.6**) directly on the PS Vita. It provides compatibility
 layers for Objective-C, OpenGL ES 1.1, audio and input, so the original
 ARMv6 executable runs without being rewritten.
 
@@ -32,7 +32,7 @@ piracy.
 Features
 ----------------
 
-- Runs the unmodified iOS executable (IPA 1.1.5) on the Vita.
+- Runs the unmodified iOS executable (IPA 1.1.5 or 1.1.6) on the Vita.
 - Touchscreen, physical buttons and analog stick support.
 - Portuguese translation (based on the Zeebo version), plus all original languages.
 - Configuration screen on the LiveArea (language and control mode).
@@ -87,10 +87,14 @@ and open the game again.
 Game version
 ----------------
 
-- **1.1.5**: the version the loader was developed and tested with.
-- **1.1.6**: not tested yet. The loader uses addresses and fixes specific to the
-  1.1.5 binary, so another version may fail to start or misbehave. Tests with
-  1.1.6 are planned.
+- **1.1.5**: the version the loader was first developed with (Thumb code).
+- **1.1.6**: fully supported (all 13 missions played through, menus, Hangar,
+  map, languages and controls tested). The IPA contains a universal binary; the
+  loader uses its ARMv6 part. The 1.1.6 "earn/buy credits" screens (which depend
+  on online services) are neutralised, so the game behaves like 1.1.5 there: with
+  not enough credits you only get an "insufficient credits" message.
+- The loader detects the version by itself. When you change IPA, delete
+  `ux0:data/gof/app/.done` (or the whole `app` folder) so the new IPA is extracted.
 - The IPA must be the original, decrypted (no FairPlay) iPhone/iPod build, with
   the internal name `Payload/GalaxyOnFire.app/`.
 

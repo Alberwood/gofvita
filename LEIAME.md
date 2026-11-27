@@ -14,7 +14,7 @@
 > 🇺🇸 English version: [README.md](README.md)
 
 Este projeto é um carregador (loader) que executa o **binário iOS do
-Galaxy on Fire 3D** (IPA, versão **1.1.5**) diretamente no PS Vita. Ele oferece
+Galaxy on Fire 3D** (IPA, versões **1.1.5** e **1.1.6**) diretamente no PS Vita. Ele oferece
 camadas de compatibilidade para Objective-C, OpenGL ES 1.1, áudio e entrada,
 de modo que o executável original ARMv6 roda sem ser reescrito.
 
@@ -31,7 +31,7 @@ distribui nenhum arquivo do jogo. Os autores não promovem nem toleram a piratar
 Recursos
 ----------------
 
-- Executa o executável iOS original (IPA 1.1.5) no Vita.
+- Executa o executável iOS original (IPA 1.1.5 ou 1.1.6) no Vita.
 - Suporte a tela sensível ao toque, botões físicos e analógico.
 - Tradução para português (baseada na versão Zeebo), além de todos os idiomas originais.
 - Tela de configuração na LiveArea (idioma e modo de controle).
@@ -87,10 +87,14 @@ próximas aberturas são rápidas. Se a extração for interrompida, apague a pa
 Versão do jogo
 ----------------
 
-- **1.1.5**: versão com a qual o loader foi desenvolvido e testado.
-- **1.1.6**: ainda não testada. O loader usa endereços e ajustes específicos do
-  binário 1.1.5; outra versão pode falhar ao iniciar ou se comportar de forma
-  estranha. Os testes com a 1.1.6 estão previstos.
+- **1.1.5**: primeira versão com a qual o loader foi desenvolvido (código Thumb).
+- **1.1.6**: suporte completo (as 13 missões jogadas, menus, Hangar, mapa,
+  idiomas e controles testados). A IPA traz um binário universal; o loader usa a
+  parte ARMv6. As telas de "ganhar/comprar créditos" da 1.1.6 (que dependem de
+  serviços online) foram neutralizadas, e o jogo se comporta como a 1.1.5: sem
+  créditos suficientes aparece apenas a mensagem "Créditos insuficientes".
+- O loader detecta a versão sozinho. Ao trocar de IPA, apague
+  `ux0:data/gof/app/.done` (ou a pasta `app`) para que a nova IPA seja extraída.
 - O IPA deve ser o original, descriptografado (sem FairPlay), para iPhone/iPod,
   com o nome interno `Payload/GalaxyOnFire.app/`.
 
