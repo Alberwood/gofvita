@@ -402,6 +402,14 @@ int loader_run(const char *ipa_path) {
       else log_printf("[patch] 1.1.6: 0x882c0 diferente do esperado (%08x): quadro Creditos mantido", rd32(c1));
       if (rd32(c2) == 0x1a00002au) { wr32(c2, 0xea00002au); log_printf("[patch] 1.1.6: dica de compra de creditos do Hangar removida (0x87394)"); }
       else log_printf("[patch] 1.1.6: 0x87394 diferente do esperado (%08x): dica mantida", rd32(c2)); }
+    /* Outros pontos que abrem a janela "Ganhar creditos" (0x45b30) ao tocar no quadro Creditos, todos com o mesmo teste de area (0x44bf0):
+       0x26bf0 (auxiliar 0x26b28, usado pelas abas Nave/Carga/Loja: "bne 0x26c10" -> "b"), 0x79cd0 (Hangar/loja, "bne 0x79d04" -> "b": cobre tambem o toque
+       do lado direito de Cancelar Venda) e 0x7eeb4 (Info do destino no mapa: "bne 0x7f700", que abre a janela, vira nop). */
+    { uint8_t *d1 = img + (0x26bf0u - IMG_LO), *d2 = img + (0x79cd0u - IMG_LO), *d3 = img + (0x7eeb4u - IMG_LO);
+      if (rd32(d1) == 0x1a000006u && rd32(d2) == 0x1a00000bu && rd32(d3) == 0x1a000211u) {
+        wr32(d1, 0xea000006u); wr32(d2, 0xea00000bu); wr32(d3, 0xe1a00000u);
+        log_printf("[patch] 1.1.6: quadro Creditos sem acao nas abas do Hangar, na loja e no mapa (0x26bf0/0x79cd0/0x7eeb4)");
+      } else log_printf("[patch] 1.1.6: 0x26bf0/0x79cd0/0x7eeb4 diferentes do esperado (%08x %08x %08x): quadro Creditos mantido", rd32(d1), rd32(d2), rd32(d3)); }
     /* Mapa galactico, "Viajar" sem saldo (MMap, 0x7edd8): mesma troca. Mensagem = texto 117 + separador (add r1,sp,#64 -> #56 em 0x7f150), set(...,false)
        (0x7f154), sem botoes Aceitar/Cancelar (0x7f1ac vira "b 0x7f240") e sem a marca +0x21d (0x7f248 -> nop; a marca +0x35 continua). */
     { uint8_t *n1 = img + (0x7f150u - IMG_LO), *n2 = img + (0x7f154u - IMG_LO), *n3 = img + (0x7f1acu - IMG_LO), *n4 = img + (0x7f248u - IMG_LO);
