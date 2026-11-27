@@ -123,7 +123,7 @@ static void feed_accel(uint32_t am) {
   /* opcoes do jogo: *(0x16b100) aponta para a estrutura (+4 = "Inverted Controls", +5 = "Enable Touch");
      a inversao no acelerometro e aplicada em input_post_update() */
   {
-    uint32_t op = g_ios_v116 ? 0 : *(volatile uint32_t *)(uintptr_t)0x9016a100u;
+    uint32_t op = *(volatile uint32_t *)(uintptr_t)(g_ios_v116 ? 0x90364498u : 0x9016a100u);   /* 1.1.6: global do RecordHandler (Globals::init, 0x3fcc4) */
     if (op > 0x80000000u && op < 0xa0000000u) {
       g_inv = *(volatile uint8_t *)(uintptr_t)(op + 4); g_touch = *(volatile uint8_t *)(uintptr_t)(op + 5);
       if (g_inv != g_inv_prev || g_touch != g_touch_prev) {
@@ -245,15 +245,24 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
   feed_accel(am);
   if ((b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_TRIANGLE)) g_want_shot = 1;
   /* ajuda de teste (so com a Depuracao ligada): L+R+SELECT soma 50000 creditos (Status::changeCredits) */
-  if (!g_ios_v116 && g_cfg.debug && (b & SCE_CTRL_LTRIGGER) && (b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_SELECT)) {
+  if (g_cfg.debug && (b & SCE_CTRL_LTRIGGER) && (b & SCE_CTRL_RTRIGGER) && (pressed & SCE_CTRL_SELECT)) {
     const uint32_t D = 0x8FFFF000u;
-    uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D), st = 0;
-    if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
-    if (st >= 0x81000000u && st < 0xa0000000u) {
-      int before = *(volatile int *)(uintptr_t)st;
-      gcall(0x5e09bu + D, st, 50000, 0, 0);
-      log_printf("[cheat] creditos %d -> %d", before, *(volatile int *)(uintptr_t)st);
-    } else log_printf("[cheat] Status indisponivel (slot=%08x)", slot);
+    uint32_t st = 0;
+    if (g_ios_v116) { st = *(volatile uint32_t *)(uintptr_t)(0x36446cu + D); /* 1.1.6: global do Status (Globals::init, 0x3fbd8); creditos em +0 */
+      if (st >= 0x81000000u && st < 0xa0000000u && !(st & 3)) {
+        int before = *(volatile int *)(uintptr_t)st;
+        if (before >= 0 && before < 900000000) { *(volatile int *)(uintptr_t)st = before + 50000; log_printf("[cheat] 1.1.6 creditos %d -> %d (Status=%08x)", before, *(volatile int *)(uintptr_t)st, st); }
+        else log_printf("[cheat] 1.1.6 valor implausivel %d em %08x: ignorado", before, st);
+      } else log_printf("[cheat] 1.1.6 Status indisponivel (%08x)", st);
+    } else {
+      uint32_t slot = *(volatile uint32_t *)(uintptr_t)(0x16b0c0u + D);
+      if (slot >= 0x81000000u && slot < 0xa0000000u) st = *(volatile uint32_t *)(uintptr_t)slot;
+      if (st >= 0x81000000u && st < 0xa0000000u) {
+        int before = *(volatile int *)(uintptr_t)st;
+        gcall(0x5e09bu + D, st, 50000, 0, 0);
+        log_printf("[cheat] creditos %d -> %d", before, *(volatile int *)(uintptr_t)st);
+      } else log_printf("[cheat] Status indisponivel (slot=%08x)", slot);
+    }
   }
 
   float ax = (pad.lx - 128) / 128.0f, ay = (pad.ly - 128) / 128.0f;

@@ -417,6 +417,13 @@ int loader_run(const char *ipa_path) {
         wr32(n1, 0xe28d1038u); wr32(n2, 0xe3a02000u); wr32(n3, 0xea000023u); wr32(n4, 0xe1a00000u);
         log_printf("[patch] 1.1.6: Viajar sem saldo como na 1.1.5 (0x7f150/54/0x7f1ac/0x7f248)");
       } else log_printf("[patch] 1.1.6: mapa 0x7f150.. diferente do esperado (%08x %08x %08x %08x): dialogo de compra mantido", rd32(n1), rd32(n2), rd32(n3), rd32(n4)); }
+    /* Hangar/Loja: o quadro Creditos testava o toque antes da janela Compra/Cancelar Venda (0x44bf0 em 0x77d74 e 0x77f64) e consumia o lado direito
+       do botao Cancelar Venda. Os dois "bne" viram nop: o toque segue para ChoiceWindow::touch (0x1ec38). */
+    { uint8_t *c1 = img + (0x77d7cu - IMG_LO), *c2 = img + (0x77f6cu - IMG_LO);
+      if (rd32(c1) == 0x1a00005du && rd32(c2) == 0x1a00007fu) {
+        wr32(c1, 0xe1a00000u); wr32(c2, 0xe1a00000u);
+        log_printf("[patch] 1.1.6: Cancelar Venda sem conflito com o quadro Creditos (0x77d7c/0x77f6c)");
+      } else log_printf("[patch] 1.1.6: 0x77d7c/0x77f6c diferentes do esperado (%08x %08x): Cancelar Venda mantido", rd32(c1), rd32(c2)); }
   }
   if (!g_v116) { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
