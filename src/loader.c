@@ -467,6 +467,10 @@ int loader_run(const char *ipa_path) {
   log_printf("Engine obj @%08x; chamando Engine::Engine() ...", eng);
   gcall(G(ad->eng_ctor), eng, 0, 0, 0);                       log_printf("Engine::Engine ok");
   log_printf("Engine::InitGL ...");           gcall(G(ad->initgl), eng, 0, 0, 0); log_printf("Engine::InitGL ok"); log_mem("apos InitGL");
+  /* tela Sobre/Creditos: "Version: " + Engine+0x7c. O jogo original preenche esse String em -[AppView initGLES] com CFBundleVersion (Info.plist);
+     como o loader chama o motor direto, o campo ficava vazio ("Versao:" sem numero). AbyssEngine::String::String(const char*) = 0x6292 (1.1.5) / 0x74a0 (1.1.6). */
+  { static const char *ver115 = "1.1.5", *ver116 = "1.1.6"; const char *vs = g_v116 ? ver116 : ver115;
+    gcall(G(g_v116 ? 0x74a0u : 0x6292u), eng + 0x7c, (uint32_t)(uintptr_t)vs, 0, 0); log_printf("[versao] Engine+0x7c = \"%s\"", vs); }
   log_printf("Engine::Initialize(OnCreateApplication) ...");
   gcall(G(ad->init), eng, (uint32_t)G(ad->cb_init), 0, 0); log_printf("Engine::Initialize ok");
   if (fontmod_atlas_active()) fontx_install(eng);

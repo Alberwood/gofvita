@@ -424,7 +424,7 @@ extern int g_ios_v116;
 static int16_t seam_tc[256 * 4]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
 static int seam_begin(GLenum m, GLsizei n, GLenum t, const void *i) {
   seam_on = 0;
-  if (!g_ios_v116 || cap_b71 || !cap_de1 || !arr_tc || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  if (cap_b71 || !cap_de1 || !arr_tc || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
   float mv[16]; glGetFloatv(0x0BA6, mv);
   if (fabsf(mv[0] * 65536.f - 256.f) > 2.f || fabsf(mv[5] * 65536.f - 256.f) > 2.f) return 0;
   const uint16_t *ix = (const uint16_t *)i; int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
@@ -432,7 +432,19 @@ static int seam_begin(GLenum m, GLsizei n, GLenum t, const void *i) {
   if (mx >= 256) return 0;
   float x0 = 1e9f, x1 = -1e9f;
   for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vx = v[0] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; }
-  float qw = (x1 - x0) * 256.f; if (qw < 112.f || qw > 128.f) return 0;
+  float qw = (x1 - x0) * 256.f;
+  { /* diagnostico (so com Depuracao): desenhos 2D com textura >= 40 px, sem repetir; serve para achar a linha da barra de carregamento */
+    static uint32_t seen[256]; static int nseen;
+    if (g_cfg.debug && qw >= 40.f && nseen < 256) {
+      float y0 = 1e9f, y1 = -1e9f; for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vy = v[1] / 65536.f; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
+      float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f, qh = (y1 - y0) * 256.f;
+      uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(int)cx2 * 31u ^ (uint32_t)(int)cy2 * 7u; int dup = 0;
+      for (int k = 0; k < nseen; k++) if (seen[k] == h) { dup = 1; break; }
+      if (!dup) { seen[nseen++] = h; int umn = 32767, umx = -32768, vmn = 32767, vmx = -32768;
+        for (int k = 0; k < 6; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (u[0] < umn) umn = u[0]; if (u[0] > umx) umx = u[0]; if (u[1] < vmn) vmn = u[1]; if (u[1] > vmx) vmx = u[1]; }
+        log_printf("[2d] q=%d tex=%u (%ux%u) centro=(%.0f,%.0f) tam=(%.0fx%.0f) u=%d..%d v=%d..%d", cur_frame_n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, cx2, cy2, qw, qh, umn, umx, vmn, vmx); } }
+  }
+  if (!g_ios_v116 || qw < 112.f || qw > 128.f) return 0;
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
   int umin = 32767, umax = -32768;
