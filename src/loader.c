@@ -384,6 +384,14 @@ int loader_run(const char *ipa_path) {
     else log_printf("[patch] 1.1.6: 0x6eed0 diferente do esperado (%02x%02x%02x%02x): texto Open Feint mantido", pp[0], pp[1], pp[2], pp[3]);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3]) { cnt[0] = 4; log_printf("[patch] 1.1.6: item More Games removido do menu inicial (0x2e27c4)"); }
     else log_printf("[patch] 1.1.6: tabela de botoes diferente do esperado (%02x): More Games mantido", cnt[0]);
+    /* Loja do Hangar sem saldo: a 1.1.5 mostra so "Not enough credits." (ChoiceWindow::set(texto 117), um botao). A 1.1.6 acrescenta "Deseja comprar creditos?"
+       (texto 687), os botoes Aceitar/Cancelar Venda e a marca +0x84 (compra pendente, abre "Ganhar creditos"). Em 0x78184: a mensagem passa a usar so as duas
+       primeiras partes (add r1,sp,#224 -> #216 em 0x79098), o trecho dos botoes e pulado (0x790f4 vira "b 0x7918c") e a marca +0x84 nao e gravada (0x79194 -> nop). */
+    { uint8_t *m1 = img + (0x79098u - IMG_LO), *m2 = img + (0x790f4u - IMG_LO), *m3 = img + (0x79194u - IMG_LO);
+      if (rd32(m1) == 0xe28d10e0u && rd32(m2) == 0xe59f0eb4u && rd32(m3) == 0xe5cb0084u) {
+        wr32(m1, 0xe28d10d8u); wr32(m2, 0xea000024u); wr32(m3, 0xe1a00000u);
+        log_printf("[patch] 1.1.6: loja sem saldo como na 1.1.5 (so 'creditos insuficientes'; 0x79098/0x790f4/0x79194)");
+      } else log_printf("[patch] 1.1.6: 0x79098/0x790f4/0x79194 diferentes do esperado (%08x %08x %08x): dialogo de compra mantido", rd32(m1), rd32(m2), rd32(m3)); }
   }
   if (!g_v116) { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
