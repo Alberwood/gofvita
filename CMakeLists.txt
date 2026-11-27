@@ -8,7 +8,7 @@ include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "Galaxy on Fire")
 set(VITA_TITLEID "GOFVITA00")
-set(VITA_VERSION "00.86")
+set(VITA_VERSION "00.87")
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-q -O2 -g -std=gnu11")
 include_directories(/tmp/minimp3)
