@@ -394,6 +394,14 @@ int loader_run(const char *ipa_path) {
         wr32(m1, 0xe28d10d8u); wr32(m2, 0xea000024u); wr32(m3, 0xe1a00000u); wr32(m4, 0xe3a02000u);
         log_printf("[patch] 1.1.6: loja sem saldo como na 1.1.5 (so 'creditos insuficientes', botao unico; 0x79098/9c/0x790f4/0x79194)");
       } else log_printf("[patch] 1.1.6: loja 0x79098/9c/0x790f4/0x79194 diferentes do esperado (%08x %08x %08x %08x): dialogo de compra mantido", rd32(m1), rd32(m4), rd32(m2), rd32(m3)); }
+    /* MStation::OnTouchEnd (0x87fd4): o quadro "Creditos" do Hangar (teste de area em 0x882b8) abre a janela "Ganhar creditos" (0x45b30). O desvio condicional
+       em 0x882c0 ("bne 0x8833c" = nao acertou a area) vira incondicional. (O bloqueio por area de tela da v00.85 impedia o Aceitar da aba Missoes.)
+       A dica 685 ("...botao do canto inferior direito...") exibida ao abrir o Hangar: o "bne 0x87444" de 0x87394 (pula a dica) tambem vira incondicional. */
+    { uint8_t *c1 = img + (0x882c0u - IMG_LO), *c2 = img + (0x87394u - IMG_LO);
+      if (rd32(c1) == 0x1a00001du) { wr32(c1, 0xea00001du); log_printf("[patch] 1.1.6: quadro Creditos do Hangar sem acao (0x882c0)"); }
+      else log_printf("[patch] 1.1.6: 0x882c0 diferente do esperado (%08x): quadro Creditos mantido", rd32(c1));
+      if (rd32(c2) == 0x1a00002au) { wr32(c2, 0xea00002au); log_printf("[patch] 1.1.6: dica de compra de creditos do Hangar removida (0x87394)"); }
+      else log_printf("[patch] 1.1.6: 0x87394 diferente do esperado (%08x): dica mantida", rd32(c2)); }
     /* Mapa galactico, "Viajar" sem saldo (MMap, 0x7edd8): mesma troca. Mensagem = texto 117 + separador (add r1,sp,#64 -> #56 em 0x7f150), set(...,false)
        (0x7f154), sem botoes Aceitar/Cancelar (0x7f1ac vira "b 0x7f240") e sem a marca +0x21d (0x7f248 -> nop; a marca +0x35 continua). */
     { uint8_t *n1 = img + (0x7f150u - IMG_LO), *n2 = img + (0x7f154u - IMG_LO), *n3 = img + (0x7f1acu - IMG_LO), *n4 = img + (0x7f248u - IMG_LO);

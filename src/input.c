@@ -84,17 +84,7 @@ static void to_game(int tx, int ty, int *gx, int *gy) {
 }
 static void flipc(int *x, int *y) { (void)y; if (flip_x) *x = GW - 1 - *x; }
 
-/* 1.1.6: no Hangar (MStation) o quadro de "Creditos" do canto inferior direito abre a compra/obtencao de creditos (StoreKit, videos e redes sociais),
-   que nao existe no Vita: toques nesse quadro (tela 960x544: x 515..812, y 408..470) sao ignorados. */
-static volatile int g_station;
-static int station_credits_blocked(int gx, int gy) {
-  if (!g_station) return 0;
-  float sx = gl_is_stretched() ? gx * 960.0f / GW : PX_OFF + gx * PX_W / (float)GW, sy = gy * 544.0f / GH;
-  int hit = sx >= 515 && sx <= 812 && sy >= 408 && sy <= 470;
-  if (hit) { static int n; if (n < 20) { n++; log_printf("[creditos] toque no quadro de creditos do Hangar ignorado (jogo %d,%d)", gx, gy); } }
-  return hit;
-}
-static int tbloq(int gx, int gy) { return gl_menu_blocked(gx, gy) || station_credits_blocked(gx, gy); }
+static int tbloq(int gx, int gy) { return gl_menu_blocked(gx, gy); }
 
 static void cfg_save(void) {
   FILE *f = fopen(CFG_PATH, "w"); if (!f) return;
@@ -348,7 +338,7 @@ static int game_screen(const char **why) {
   /* Modulos reconhecidos pela identidade da vtable (endereco do __ZTV+8 no binario original). A versao anterior varria 48 palavras
      da vtable procurando OnUpdate e confundia o Hangar (MStation) com o MTitle, cuja vtable vem logo depois na memoria. */
   vinit(); const uint32_t VT_GAME = V.vt_game, VT_TITLE = V.vt_title, VT_MENU = V.vt_menu;   /* MMainMenu */
-  *why = "?"; g_main_menu = 0; g_menu_root = 0; g_station = 0;
+  *why = "?"; g_main_menu = 0; g_menu_root = 0;
   if (!g_am_cur) return 0;
   uint32_t st = *(volatile uint32_t *)(uintptr_t)(g_am_cur + V.st_off);          /* 6 = executando; outros = iniciando/carregando */
   if (st != 6) { *why = "carregando"; return 0; }
@@ -356,7 +346,6 @@ static int game_screen(const char **why) {
   if (mod < 0x81000000u || mod > 0xa0000000u) { *why = "sem modulo"; return 0; }
   uint32_t vt = *(volatile uint32_t *)(uintptr_t)mod;
   if (vt < 0x81000000u || vt > 0x90400000u) { *why = "sem vtable"; return 0; }
-  if (g_ios_v116) g_station = (vt == 0x35eeb8u + 0x8FFFF000u);   /* MStation (Hangar) */
   g_main_menu = (vt != VT_GAME);              /* selo GoF2 e icone OpenFeint: filtro vale em qualquer modulo fora do voo (ao voltar do Hangar o modulo do menu pode ser outro) */
   if (vt == VT_MENU) {   /* MMainMenu: +0x14 = MenuWindow, MenuWindow+0x24 = menu atual (0 = inicial; Opcoes, Ajuda etc. usam outros numeros) */
     uint32_t mw = *(volatile uint32_t *)(uintptr_t)(mod + 0x14);
