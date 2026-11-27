@@ -103,3 +103,6 @@ Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: ap
 - Gancho do árabe em ARM: as 8 primeiras bytes de 0xf69c (`f0 40 2d e9 0c 70 8d e2`) vão para um trampolim + `ldr pc,[pc,#-4]`.
 - Textos novos (tail116): `ё` e `赞评阅订/讚訂閱評` não existem nos glifos extraídos do Symbian → trocados por `е` e por palavras com glifos existentes.
 - `[fonte] canvas @… recursos … fontes …` é registrado; se os campos não forem plausíveis a fonte própria fica desligada. Não compilado nem testado.
+
+## v00.84: correção da fonte própria
+- Teste da v00.83: a checagem de segurança desligava a fonte própria (`canvas @81a90070: 407 recursos, 0 fontes`). As fontes só são criadas depois de `Engine::Initialize`; `fontx_apply` as encontra a cada quadro. A checagem agora exige só recursos plausíveis. O canvas (`*(am)`) e a lista de recursos estão corretos (407 recursos).
