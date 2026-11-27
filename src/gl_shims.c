@@ -417,6 +417,35 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
   *dx = (float)(hz[best].nx - hz[best].x); *dy = (float)(hz[best].ny - hz[best].y);
   return 2;
 }
+/* 1.1.6: a faixa de moldura (480x62, uma peca na 1.1.5) vem em 4 pedacos de 120 px do atlas. Com a tela ampliada (~1,7x) o filtro bilinear das bordas
+   mistura o texel vizinho do atlas (fora do pedaco) e aparece uma linha escura de ~2 px entre os pedacos. Recuamos meio texel nas bordas U dos pedacos
+   de largura ~120 (so desenhos 2D, quadrados de 6 indices, coordenadas GL_SHORT). */
+extern int g_ios_v116;
+static int16_t seam_tc[256 * 4]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
+static int seam_begin(GLenum m, GLsizei n, GLenum t, const void *i) {
+  seam_on = 0;
+  if (!g_ios_v116 || cap_b71 || !cap_de1 || !arr_tc || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  if (fabsf(mv[0] * 65536.f - 256.f) > 2.f || fabsf(mv[5] * 65536.f - 256.f) > 2.f) return 0;
+  const uint16_t *ix = (const uint16_t *)i; int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
+  uint32_t mx = 0; for (int k = 0; k < 6; k++) if (ix[k] > mx) mx = ix[k];
+  if (mx >= 256) return 0;
+  float x0 = 1e9f, x1 = -1e9f;
+  for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vx = v[0] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; }
+  float qw = (x1 - x0) * 256.f; if (qw < 112.f || qw > 128.f) return 0;
+  float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
+  int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
+  int umin = 32767, umax = -32768;
+  for (int k = 0; k < 6; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (u[0] < umin) umin = u[0]; if (u[0] > umax) umax = u[0]; }
+  if (umax - umin < 4 * half) return 0;
+  for (uint32_t k = 0; k <= mx; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + k * tst); seam_tc[k * 2] = u[0]; seam_tc[k * 2 + 1] = u[1]; }
+  for (int k = 0; k < 6; k++) { int16_t *u = &seam_tc[ix[k] * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (o[0] == umin) u[0] = (int16_t)(umin + half); else if (o[0] == umax) u[0] = (int16_t)(umax - half); }
+  seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
+  glTexCoordPointer(2, 0x1402, 4, seam_tc);
+  if (seam_log_n++ < 6) log_printf("[seam] tex=%u largura=%.0f u=%d..%d recuo=%d", cur_tex, qw, umin, umax, half);
+  seam_on = 1; return 1;
+}
+static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++; bg_add(m, n);
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
@@ -440,7 +469,9 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
   int tmf = texmat_fix_begin();
+  seam_begin(m, n, t, i);
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
+  seam_end();
   texmat_fix_end(tmf);
   if (hf == 2) glPopMatrix();
   if (nrm_off) glEnableClientState(0x8075);
