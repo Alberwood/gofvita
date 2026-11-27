@@ -6,7 +6,7 @@ O projeto é um **loader**: executa o binário ARMv6 original do jogo iOS (`Payl
 
 1. Aumenta os clocks e mostra a splash (`splash.c`, `data/splash.raw`).
 2. Abre o log (`log.c`). A tela de configuração usa log próprio para não sobrescrever o último log do jogo.
-3. Lê a IPA (`ipa.c`, `ux0:data/gof/GalaxyOnFire.ipa`) e confere o cabeçalho Mach-O. Binário universal (fat), como na IPA 1.1.6, é detectado e recusado com uma linha de log.
+3. Lê a IPA (`ipa.c`, `ux0:data/gof/GalaxyOnFire.ipa`) e confere o cabeçalho Mach-O. Binário universal (fat), como na IPA 1.1.6, é detectado: a fatia ARMv6 é extraída e usada (veja `docs/research/ios-1.1.6.md`).
 4. Só na primeira execução: extrai a IPA em `ux0:data/gof/app`; o arquivo `.done` marca a conclusão.
 5. `config_init()` (`config.c`): lê `config.txt`, copia os `.lang` embutidos e escolhe o idioma. Se o app foi aberto com o parâmetro `-config` (botão Configurações da LiveArea), mostra a tela de configuração (`config_ui.c`) e retorna.
 6. Inicia o vitaGL e chama `loader_run()`.

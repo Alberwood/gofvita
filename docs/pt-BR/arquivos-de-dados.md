@@ -2,7 +2,7 @@
 
 Todos os arquivos de `data/` vão empacotados no VPK (`app0:data/...`).
 
-## Tabelas do loader (derivadas do executável 1.1.5)
+## Tabelas do loader (derivadas do executável 1.1.5; `data/ios116/` tem as equivalentes da 1.1.6)
 
 | Arquivo | O que é |
 |---|---|
@@ -10,13 +10,14 @@ Todos os arquivos de `data/` vão empacotados no VPK (`app0:data/...`).
 | `import_slots.tsv` | Slots de ponteiro preenchidos pelo ligador dinâmico: endereço, seção, nome do símbolo. `(local/abs)` marca slots que não são imports. |
 | `extern_relocs.tsv` | Relocações externas (por exemplo referências a classes Objective-C): endereço, seção, símbolo, addend. |
 
-Dados errados aqui costumam derrubar o jogo bem cedo ou corromper uma funcionalidade isolada; esses arquivos só valem para a IPA 1.1.5.
+Dados errados aqui costumam derrubar o jogo bem cedo ou corromper uma funcionalidade isolada; cada conjunto só vale para a sua versão da IPA (`data/` para a 1.1.5, `data/ios116/` para a 1.1.6, que não tem informação de rebase e só precisa rebasear as palavras de dados).
 
 ## Arquivos de idioma
 
 | Arquivo | O que é |
 |---|---|
 | `pt.lang`, `pt-pt.lang`, `pl.lang`, `ru.lang`, `zh-cn.lang`, `zh-tw.lang`, `ar.lang` | Substitutos do `gb.lang` do jogo, com as mesmas 675 entradas na mesma ordem do arquivo do iOS 1.1.5. Inglês, alemão, espanhol, francês e italiano vêm da própria IPA. Formato em [Idiomas e fontes](idiomas-e-fontes.md). |
+| `tail116_<idioma>.lang` | Os 17 textos que a 1.1.6 acrescentou ao `gb.lang` (índices 675..691, créditos e links sociais), traduzidos para pt, pt-pt, pl, ru, zh-cn, zh-tw e ar; gerados por `tools/gen_tail116.py`. |
 | `glyphs_pl.bin` | Glifos latinos acentuados usados por português e português europeu (método antigo de "slots livres"). |
 | `glyphs_plx.bin`, `glyphs_ru.bin` | Glifos que faltam na fonte do iOS para polonês e russo. |
 | `glyphs_zhs.bin`, `glyphs_zht.bin` | Glifos chineses (simplificado e tradicional), células 20x20. |
