@@ -154,3 +154,8 @@ v00.92 changes:
 
 - About screen: "Version: " + `Engine+0x7c` (MenuWindow::initialize: 0x42814 on 1.1.5, 0x6853c on 1.1.6: getText(24) + String("Version: ") + GetEngine()+0x7c). The original sets that String in `-[AppView initGLES]` from `CFBundleVersion`; the loader calls the engine directly, so the field stayed empty. The loader now builds it with `AbyssEngine::String::String(const char*)` (0x6292 Thumb on 1.1.5, 0x74a0 on 1.1.6) right after `Engine::InitGL` (log `[versao]`). Text is "1.1.5"/"1.1.6" according to the detected binary.
 - Loading bar seam (both versions, photo from the user): a dark vertical line where two pieces of the bar frame meet (~game x=282). Debug builds now log distinct 2D quads >= 40 px as `[2d] q= tex= centro= tam= u= v=` to identify the pieces; the half-texel inset is not applied to them yet.
+
+## v00.95
+
+- v00.94 log (1.1.6): `[seam]` fired only for the four 120x62 bottom quads (`DrawElements`, 6 indices, `tex=1`, centres y=289); the seams on the top strip (screen y 0..~90 at x=276/480/684) stayed. The top strip was not in the `[2d]` list at all, so it is either mirrored (modelview scale -1, rejected by the old `mv[5]=+1` test) or drawn with `glDrawArrays`. The loading screen quads (the bar frame) were not listed either; the only large loading draws logged were the moving 62x62 flare (`main_texture` atlas, u=513..575 v=64..126), so the bar frame is also probably `glDrawArrays` or non-6-index.
+- `seam_begin` now accepts mirrored matrices (|scale| = 1), `glDrawArrays` (6 vertices as triangles, or 4 as strip) as well as `glDrawElements`, and the debug `[2d]` log records mode, count, matrix scale and UV box for both paths.
