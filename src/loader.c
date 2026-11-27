@@ -387,11 +387,20 @@ int loader_run(const char *ipa_path) {
     /* Loja do Hangar sem saldo: a 1.1.5 mostra so "Not enough credits." (ChoiceWindow::set(texto 117), um botao). A 1.1.6 acrescenta "Deseja comprar creditos?"
        (texto 687), os botoes Aceitar/Cancelar Venda e a marca +0x84 (compra pendente, abre "Ganhar creditos"). Em 0x78184: a mensagem passa a usar so as duas
        primeiras partes (add r1,sp,#224 -> #216 em 0x79098), o trecho dos botoes e pulado (0x790f4 vira "b 0x7918c") e a marca +0x84 nao e gravada (0x79194 -> nop). */
-    { uint8_t *m1 = img + (0x79098u - IMG_LO), *m2 = img + (0x790f4u - IMG_LO), *m3 = img + (0x79194u - IMG_LO);
-      if (rd32(m1) == 0xe28d10e0u && rd32(m2) == 0xe59f0eb4u && rd32(m3) == 0xe5cb0084u) {
-        wr32(m1, 0xe28d10d8u); wr32(m2, 0xea000024u); wr32(m3, 0xe1a00000u);
-        log_printf("[patch] 1.1.6: loja sem saldo como na 1.1.5 (so 'creditos insuficientes'; 0x79098/0x790f4/0x79194)");
-      } else log_printf("[patch] 1.1.6: 0x79098/0x790f4/0x79194 diferentes do esperado (%08x %08x %08x): dialogo de compra mantido", rd32(m1), rd32(m2), rd32(m3)); }
+    /* ChoiceWindow::set(String, bool): a 1.1.5 usa set(String) = set(String, false) (so um botao). O 2o argumento "mov r2,#1" (0x7909c) passa a 0: com 1 o botao
+       Aceitar era tratado como confirmacao de compra (v00.87: o jogo fechou ao tocar nele, item nulo em 0x786f4). */
+    { uint8_t *m1 = img + (0x79098u - IMG_LO), *m2 = img + (0x790f4u - IMG_LO), *m3 = img + (0x79194u - IMG_LO), *m4 = img + (0x7909cu - IMG_LO);
+      if (rd32(m1) == 0xe28d10e0u && rd32(m2) == 0xe59f0eb4u && rd32(m3) == 0xe5cb0084u && rd32(m4) == 0xe3a02001u) {
+        wr32(m1, 0xe28d10d8u); wr32(m2, 0xea000024u); wr32(m3, 0xe1a00000u); wr32(m4, 0xe3a02000u);
+        log_printf("[patch] 1.1.6: loja sem saldo como na 1.1.5 (so 'creditos insuficientes', botao unico; 0x79098/9c/0x790f4/0x79194)");
+      } else log_printf("[patch] 1.1.6: loja 0x79098/9c/0x790f4/0x79194 diferentes do esperado (%08x %08x %08x %08x): dialogo de compra mantido", rd32(m1), rd32(m4), rd32(m2), rd32(m3)); }
+    /* Mapa galactico, "Viajar" sem saldo (MMap, 0x7edd8): mesma troca. Mensagem = texto 117 + separador (add r1,sp,#64 -> #56 em 0x7f150), set(...,false)
+       (0x7f154), sem botoes Aceitar/Cancelar (0x7f1ac vira "b 0x7f240") e sem a marca +0x21d (0x7f248 -> nop; a marca +0x35 continua). */
+    { uint8_t *n1 = img + (0x7f150u - IMG_LO), *n2 = img + (0x7f154u - IMG_LO), *n3 = img + (0x7f1acu - IMG_LO), *n4 = img + (0x7f248u - IMG_LO);
+      if (rd32(n1) == 0xe28d1040u && rd32(n2) == 0xe3a02001u && rd32(n3) == 0xe59f05d0u && rd32(n4) == 0xe5c6021du) {
+        wr32(n1, 0xe28d1038u); wr32(n2, 0xe3a02000u); wr32(n3, 0xea000023u); wr32(n4, 0xe1a00000u);
+        log_printf("[patch] 1.1.6: Viajar sem saldo como na 1.1.5 (0x7f150/54/0x7f1ac/0x7f248)");
+      } else log_printf("[patch] 1.1.6: mapa 0x7f150.. diferente do esperado (%08x %08x %08x %08x): dialogo de compra mantido", rd32(n1), rd32(n2), rd32(n3), rd32(n4)); }
   }
   if (!g_v116) { uint8_t *cnt = img + (0x15ace0u - IMG_LO), *pp = img + (0x3f8b0u - IMG_LO);
     if (cnt[0] == 5 && !cnt[1] && !cnt[2] && !cnt[3] && pp[0] == 0x02 && pp[1] == 0xf0 && pp[2] == 0x4c && pp[3] == 0xfa) {
