@@ -6,7 +6,7 @@ The project is a **loader**: it runs the original ARMv6 executable of the iOS ga
 
 1. Raise the clocks and show the splash screen (`splash.c`, `data/splash.raw`).
 2. Open the log (`log.c`). The settings screen uses its own log so it does not overwrite the last game log.
-3. Read the IPA (`ipa.c`, `ux0:data/gof/GalaxyOnFire.ipa`) and check the Mach-O header. A universal (fat) binary, as in IPA 1.1.6, is detected and refused with a log line.
+3. Read the IPA (`ipa.c`, `ux0:data/gof/GalaxyOnFire.ipa`) and check the Mach-O header. A universal (fat) binary, as in IPA 1.1.6, is detected: the ARMv6 slice is extracted and used (see `docs/research/ios-1.1.6.md`).
 4. First run only: extract the IPA into `ux0:data/gof/app`; a `.done` file marks completion.
 5. `config_init()` (`config.c`): read `config.txt`, copy the bundled `.lang` files, pick the language. If the app was opened with the `-config` parameter (the LiveArea Settings button), show the settings screen (`config_ui.c`) and return.
 6. Start vitaGL, then `loader_run()`.
