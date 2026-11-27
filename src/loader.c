@@ -158,6 +158,18 @@ static void fontx_apply(void) {
   }
 }
 
+/* 1.1.6, so com Depuracao: GameText::getText (0xe7a0) registra os pedidos dos 17 textos novos (indices 675..691: obter creditos / compra) com o
+   endereco de quem chamou, para localizar no binario as telas de compra que o Vita nao tem. Cada par (indice, chamador) e registrado uma vez. */
+static uint32_t g_gt_orig;
+static const char *gt_hook(uint32_t gt, int idx) {
+  if (idx >= 675 && idx <= 691) {
+    static uint32_t seen[64][2]; static int ns;
+    uint32_t ra = (uint32_t)(uintptr_t)__builtin_return_address(0) - 0x8FFFF000u; int f = 0;
+    for (int i = 0; i < ns; i++) if (seen[i][0] == (uint32_t)idx && seen[i][1] == ra) f = 1;
+    if (!f && ns < 64) { seen[ns][0] = (uint32_t)idx; seen[ns][1] = ra; ns++; log_printf("[texto] getText(%d) chamado de 0x%x", idx, ra); }
+  }
+  return ((const char *(*)(uint32_t, int))(uintptr_t)g_gt_orig)(gt, idx);
+}
 uint32_t g_img_hi = 0x1a8000u;
 int g_ios_v116;                    /* 1: IPA 1.1.6 (binario universal; fatia armv6) */
 #define g_v116 g_ios_v116
@@ -291,6 +303,18 @@ int loader_run(const char *ipa_path) {
   }
   /* arabe: ImageFontDrawString (0xa7cc) passa a chamar ar_hook_drawstring, que liga as letras e inverte a ordem; a original roda por um trampolim
      (as 4 primeiras instrucoes thumb, 8 bytes, copiadas + "ldr.w pc,[pc,#0]" de volta para 0xa7cc+8). So com idioma arabe e se os 8 bytes forem os esperados. */
+  if (g_v116 && g_cfg.debug) {
+    /* getText: "ldr r2,[r0,#8]; cmp r2,r1" (08 20 90 e5 01 00 52 e1), sem referencia a PC: copiadas para o trampolim + "ldr pc,[pc,#-4]" */
+    static const uint8_t exg[8] = { 0x08, 0x20, 0x90, 0xe5, 0x01, 0x00, 0x52, 0xe1 };
+    uint8_t *fn = img + (0xe7a0u - IMG_LO);
+    if (!memcmp(fn, exg, 8) && (ntramp + 1) * TRAMP_SIZE <= 0x10000) {
+      uint8_t *t = trampbuf + TRAMP_SIZE * ntramp;
+      memcpy(t, fn, 8); wr32(t + 8, 0xe51ff004u); wr32(t + 12, 0xe7a0u + 8 + DELTA);
+      g_gt_orig = 0xA0020000u + TRAMP_SIZE * ntramp; ntramp++;
+      wr32(fn, 0xe51ff004u); wr32(fn + 4, (uint32_t)(uintptr_t)gt_hook);
+      log_printf("[patch] 1.1.6: registro de getText (0xe7a0) ligado");
+    } else log_printf("[patch] 1.1.6: getText 0xe7a0 diferente do esperado: registro desligado");
+  }
   if (g_v116 && !strcmp(g_cfg.lang, "ar")) {
     /* 1.1.6 (ARM): ImageFontDrawString em 0xf69c comeca por "push {r4-r7,lr}; add r7,sp,#12" (f0 40 2d e9 0c 70 8d e2), duas instrucoes sem
        referencia a PC: copiadas para o trampolim + "ldr pc,[pc,#-4]; .word 0xf69c+8"; a original passa a ser "ldr pc,[pc,#-4]; .word hook". */
