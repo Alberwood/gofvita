@@ -133,7 +133,7 @@ static void fontx_install(uint32_t eng) {
   if (!cv) { log_printf("[fonte] canvas nao encontrada"); return; }
   { uint32_t nr = rd32((const uint8_t *)(uintptr_t)(cv + 0x190)), ra = rd32((const uint8_t *)(uintptr_t)(cv + 0x194)), nf = rd32((const uint8_t *)(uintptr_t)(cv + 0x19c));
     log_printf("[fonte] canvas @%08x: %u recursos @%08x, %u fontes", cv, nr, ra, nf);
-    if (nr == 0 || nr > 4096 || !ra || nf == 0 || nf > 16) { log_printf("[fonte] canvas com campos inesperados: fonte propria desligada"); return; } }
+    if (nr == 0 || nr > 4096 || !ra || nf > 16) { log_printf("[fonte] canvas com campos inesperados: fonte propria desligada"); return; } }
   fontx_make(cv);
 }
 
