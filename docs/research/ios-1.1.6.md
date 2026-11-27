@@ -126,3 +126,7 @@ Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: ap
 ## v00.89: Aceitar das Missões e dica de créditos
 - Teste da v00.88: avisos de falta de saldo corretos (loja e mapa). O Aceitar da aba Missões não respondia: o bloqueio de toque por área de tela (x 515..812, y 408..470, v00.85) cobria o botão Aceitar, que fica no mesmo canto. Removido.
 - Em vez disso o clique do quadro "Créditos" é desligado no código: `MStation::OnTouchEnd` (0x87fd4) testa a área em 0x882b8 (`0x44bf0`) e `bne 0x8833c` (0x882c0, não acertou) vira `b`. A dica 685 (carregar save antigo mostrava "Créditos insuficientes. Ganhe créditos jogando as missões."): `bne 0x87444` em 0x87394 vira `b`. Não compilado nem testado.
+
+## v00.90: demais pontos do quadro "Créditos"
+- Teste da v00.89: aceitar missão, quadro Créditos da Info da estação (0x882c0), dica 685 e save antigo ok. Restavam: quadro Créditos nas abas Nave/Carga/Loja, na Info do destino (mapa) e o toque à direita de "Cancelar Venda" (a área do quadro fica sob o diálogo). `0x44bf0(obj, 480-x, y, tipo)` é o teste de retângulo genérico de botão (campos +0x144..+0x150); os pontos que abrem 0x45b30 com (1,1): 0x26c08 (auxiliar 0x26b28, chamado de 0x77ebc/0x780d0/0x78df0), 0x79cfc (0x78184), 0x7f718 (MMap 0x7edd8), 0x88334 (MStation).
+- Patches: 0x26bf0 `bne 0x26c10` → `b`; 0x79cd0 `bne 0x79d04` → `b`; 0x7eeb4 `bne 0x7f700` → nop (nesse ponto o salto é o caso "acertou"). Ainda abrem 0x45b30 (não alterados): 0x41334 (modo 0), 0x47798 (modo 2), 0x479ec (modo 1), 0x47c9c (modo 7). Não compilado nem testado.
