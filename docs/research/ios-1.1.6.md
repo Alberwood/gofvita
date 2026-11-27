@@ -136,3 +136,11 @@ Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: ap
 - Cancelar Venda (Hangar > Loja): the credits widget hit-test (`0x44bf0`, called at 0x77d74 and 0x77f64) consumed begin/move touches before `ChoiceWindow::touch` (0x1ec38). `bne` at 0x77d7c (`1a00005d`) and 0x77f6c (`1a00007f`) replaced with nop (bytes checked, `[patch]` logged). Untested.
 - Globals::init (ARM, ~0x3fb88..): Status = 64-byte object, ctor 0xa2178 (initial credits 0x1388 at +0), stored to global 0x36446c; RecordHandler = 24-byte object (ctor 0x99a0c), global 0x364498. Order matches 1.1.5 (Galaxy, Status, AERandom, Layout, Generator, RecordHandler).
 - Options on 1.1.6 now read from `*(0x90364498)` (+4 invert, +5 touch) assuming the 1.1.5 RecordHandler layout; credits cheat (Debug, L+R+SELECT) adds 50000 directly at Status+0 with range checks. Untested; the assumptions are the global addresses and the layouts.
+
+## Status: full support (v00.92)
+
+All 13 campaign missions were played through on 1.1.6 (v00.91) without problems, including menus, Hangar, galaxy map, all languages with own fonts, physical/accelerometer controls, options and the Debug credits cheat. Remaining unmapped on 1.1.6 (diagnostic only, not needed for play): the footer rectangle snap and the `[missao]`/`[minas]` diagnostics.
+
+v00.92 changes:
+- Virtual stick fed by the Vita analog stick is clamped to the virtual circle (radius 38) and kept at least 44 px from the Turbo button centre (124,290). The analog gate is square (diagonal up to 1.41), which put the synthetic touch ~21 px from Turbo and triggered it once in mission 2 (hypothesis; the log has no per-touch record for synthetic touches).
+- pt (Brazil) tutorial texts 188/192/534 said "SHOP"/"CARGO"/"No Shop pode comprar-se"; now "aba Loja"/"aba Carga"/"Na Loja você pode comprar". pt-pt left as the official text.
