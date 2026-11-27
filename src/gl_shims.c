@@ -422,39 +422,41 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
    de largura ~120 (so desenhos 2D, quadrados de 6 indices, coordenadas GL_SHORT). */
 extern int g_ios_v116;
 static int16_t seam_tc[256 * 4]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
-static int seam_begin(GLenum m, GLsizei n, GLenum t, const void *i) {
+/* m/n: modo e contagem; arrays=1 -> glDrawArrays (vertices first..first+n-1), arrays=0 -> glDrawElements com indices ix (GL_UNSIGNED_SHORT).
+   Aceita quadrados de 6 indices, 6 vertices (triangulos) e tiras de 4 vertices; escala da matriz +-1 (os desenhos espelhados da faixa superior usam -1). */
+static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
   seam_on = 0;
-  if (cap_b71 || !cap_de1 || !arr_tc || m != 4 || n != 6 || t != 0x1403 || !i || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  if (cap_b71 || !cap_de1 || !arr_tc || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  if (!arrays && !ix) return 0;
+  uint32_t vn[6]; uint32_t mx = 0;
+  for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
+  if (!arrays && mx >= 256) return 0;
   float mv[16]; glGetFloatv(0x0BA6, mv);
-  if (fabsf(mv[0] * 65536.f - 256.f) > 2.f || fabsf(mv[5] * 65536.f - 256.f) > 2.f) return 0;
-  const uint16_t *ix = (const uint16_t *)i; int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
-  uint32_t mx = 0; for (int k = 0; k < 6; k++) if (ix[k] > mx) mx = ix[k];
-  if (mx >= 256) return 0;
-  float x0 = 1e9f, x1 = -1e9f;
-  for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vx = v[0] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; }
-  float qw = (x1 - x0) * 256.f;
-  { /* diagnostico (so com Depuracao): desenhos 2D com textura >= 40 px, sem repetir; serve para achar a linha da barra de carregamento */
+  int sx_ok = fabsf(fabsf(mv[0] * 65536.f) - 256.f) <= 2.f, sy_ok = fabsf(fabsf(mv[5] * 65536.f) - 256.f) <= 2.f;
+  int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
+  float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+  for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); float vx = v[0] / 65536.f, vy = v[1] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
+  float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
+  int umin = 32767, umax = -32768, vmin = 32767, vmax = -32768;
+  for (int k = 0; k < n; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst); if (u[0] < umin) umin = u[0]; if (u[0] > umax) umax = u[0]; if (u[1] < vmin) vmin = u[1]; if (u[1] > vmax) vmax = u[1]; }
+  if (g_cfg.debug && qw >= 40.f) { /* diagnostico: desenhos 2D com textura >= 40 px, sem repetir (sem a esfera de 62x62 que se move) */
     static uint32_t seen[256]; static int nseen;
-    if (g_cfg.debug && qw >= 40.f && nseen < 256) {
-      float y0 = 1e9f, y1 = -1e9f; for (int k = 0; k < 6; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + ix[k] * st); float vy = v[1] / 65536.f; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
-      float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f, qh = (y1 - y0) * 256.f;
-      uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(int)cx2 * 31u ^ (uint32_t)(int)cy2 * 7u; int dup = 0;
-      for (int k = 0; k < nseen; k++) if (seen[k] == h) { dup = 1; break; }
-      if (!dup) { seen[nseen++] = h; int umn = 32767, umx = -32768, vmn = 32767, vmx = -32768;
-        for (int k = 0; k < 6; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (u[0] < umn) umn = u[0]; if (u[0] > umx) umx = u[0]; if (u[1] < vmn) vmn = u[1]; if (u[1] > vmx) vmx = u[1]; }
-        log_printf("[2d] q=%d tex=%u (%ux%u) centro=(%.0f,%.0f) tam=(%.0fx%.0f) u=%d..%d v=%d..%d", cur_frame_n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, cx2, cy2, qw, qh, umn, umx, vmn, vmx); } }
+    float cx2 = mv[12] * 65536.f + (x0 + x1) * 128.f, cy2 = mv[13] * 65536.f + (y0 + y1) * 128.f;
+    uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(int)(cx2 / 8) * 31u ^ (uint32_t)(int)(cy2 / 8) * 7u ^ (uint32_t)arrays * 5u ^ (uint32_t)(sx_ok * 2 + sy_ok);
+    int dup = 0; for (int k = 0; k < nseen; k++) if (seen[k] == h) { dup = 1; break; }
+    if (!dup && nseen < 256) { seen[nseen++] = h;
+      log_printf("[2d] q=%d %s m=%x n=%d tex=%u (%ux%u) centro=(%.0f,%.0f) tam=(%.0fx%.0f) mv=(%.2f,%.2f) u=%d..%d v=%d..%d", cur_frame_n, arrays ? "arr" : "elem", m, (int)n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, cx2, cy2, qw, qh, mv[0], mv[5], umin, umax, vmin, vmax); }
   }
-  if (!g_ios_v116 || qw < 112.f || qw > 128.f) return 0;
+  if (!g_ios_v116 || !sx_ok || !sy_ok || qw < 112.f || qw > 128.f) return 0;
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
-  int umin = 32767, umax = -32768;
-  for (int k = 0; k < 6; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (u[0] < umin) umin = u[0]; if (u[0] > umax) umax = u[0]; }
   if (umax - umin < 4 * half) return 0;
-  for (uint32_t k = 0; k <= mx; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + k * tst); seam_tc[k * 2] = u[0]; seam_tc[k * 2 + 1] = u[1]; }
-  for (int k = 0; k < 6; k++) { int16_t *u = &seam_tc[ix[k] * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + ix[k] * tst); if (o[0] == umin) u[0] = (int16_t)(umin + half); else if (o[0] == umax) u[0] = (int16_t)(umax - half); }
+  uint32_t base = arrays ? (uint32_t)first : 0, cnt = arrays ? (uint32_t)n : mx + 1;
+  for (uint32_t k = 0; k < cnt; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + (base + k) * tst); seam_tc[k * 2] = u[0]; seam_tc[k * 2 + 1] = u[1]; }
+  for (int k = 0; k < n; k++) { int16_t *u = &seam_tc[(vn[k] - base) * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst); if (o[0] == umin) u[0] = (int16_t)(umin + half); else if (o[0] == umax) u[0] = (int16_t)(umax - half); }
   seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
-  glTexCoordPointer(2, 0x1402, 4, seam_tc);
-  if (seam_log_n++ < 6) log_printf("[seam] tex=%u largura=%.0f u=%d..%d recuo=%d", cur_tex, qw, umin, umax, half);
+  glTexCoordPointer(2, 0x1402, 4, (const uint8_t *)seam_tc - base * 4);
+  if (seam_log_n++ < 8) log_printf("[seam] %s tex=%u largura=%.0f u=%d..%d recuo=%d", arrays ? "arr" : "elem", cur_tex, qw, umin, umax, half);
   seam_on = 1; return 1;
 }
 static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
@@ -481,7 +483,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
   int tmf = texmat_fix_begin();
-  seam_begin(m, n, t, i);
+  seam_begin(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
   { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
   seam_end();
   texmat_fix_end(tmf);
@@ -490,7 +492,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); glDrawArrays(m, f, n); }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
