@@ -130,3 +130,9 @@ Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: ap
 ## v00.90: demais pontos do quadro "Créditos"
 - Teste da v00.89: aceitar missão, quadro Créditos da Info da estação (0x882c0), dica 685 e save antigo ok. Restavam: quadro Créditos nas abas Nave/Carga/Loja, na Info do destino (mapa) e o toque à direita de "Cancelar Venda" (a área do quadro fica sob o diálogo). `0x44bf0(obj, 480-x, y, tipo)` é o teste de retângulo genérico de botão (campos +0x144..+0x150); os pontos que abrem 0x45b30 com (1,1): 0x26c08 (auxiliar 0x26b28, chamado de 0x77ebc/0x780d0/0x78df0), 0x79cfc (0x78184), 0x7f718 (MMap 0x7edd8), 0x88334 (MStation).
 - Patches: 0x26bf0 `bne 0x26c10` → `b`; 0x79cd0 `bne 0x79d04` → `b`; 0x7eeb4 `bne 0x7f700` → nop (nesse ponto o salto é o caso "acertou"). Ainda abrem 0x45b30 (não alterados): 0x41334 (modo 0), 0x47798 (modo 2), 0x479ec (modo 1), 0x47c9c (modo 7). Não compilado nem testado.
+
+## v00.91
+
+- Cancelar Venda (Hangar > Loja): the credits widget hit-test (`0x44bf0`, called at 0x77d74 and 0x77f64) consumed begin/move touches before `ChoiceWindow::touch` (0x1ec38). `bne` at 0x77d7c (`1a00005d`) and 0x77f6c (`1a00007f`) replaced with nop (bytes checked, `[patch]` logged). Untested.
+- Globals::init (ARM, ~0x3fb88..): Status = 64-byte object, ctor 0xa2178 (initial credits 0x1388 at +0), stored to global 0x36446c; RecordHandler = 24-byte object (ctor 0x99a0c), global 0x364498. Order matches 1.1.5 (Galaxy, Status, AERandom, Layout, Generator, RecordHandler).
+- Options on 1.1.6 now read from `*(0x90364498)` (+4 invert, +5 touch) assuming the 1.1.5 RecordHandler layout; credits cheat (Debug, L+R+SELECT) adds 50000 directly at Status+0 with range checks. Untested; the assumptions are the global addresses and the layouts.
