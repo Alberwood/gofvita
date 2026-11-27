@@ -106,3 +106,8 @@ Endereços no armv6 (ARM), achados pelo destrutor de PaintCanvas (0x11fe8…: ap
 
 ## v00.84: correção da fonte própria
 - Teste da v00.83: a checagem de segurança desligava a fonte própria (`canvas @81a90070: 407 recursos, 0 fontes`). As fontes só são criadas depois de `Engine::Initialize`; `fontx_apply` as encontra a cada quadro. A checagem agora exige só recursos plausíveis. O canvas (`*(am)`) e a lista de recursos estão corretos (407 recursos).
+
+## v00.85: fluxo de créditos (compra / "Ganhar créditos")
+- Os 17 textos novos (índices 675..691 do `.lang`: 681 "Ganhar créditos", 685 dica "toque no botão do canto inferior direito para comprar créditos", 687 "Deseja comprar créditos?", 688 "Cancelar", 689 "Aguarde"…) são pedidos por `GameText::getText` (0xe7a0, folha: `r0` = GameText, `r1` = índice). Usos achados por `mov r1,#169; orr r1,r1,#512`: helper de janela 0x45b30 (10 chamadores em vários módulos), 0x78184 (chamado por 0x8805c, dentro do MStation), vtable do MMap (0x7edd8 / 0x7f7b8, textos 687/688) e 0x869fc (MStation: dica 685, ligada ao byte `opções+5` = Enable Touch). Os `mov rX,#676/680/684/688` em 0x2bd20..0x2f000 são ids de recurso (BuildResourceList), não textos.
+- O quadro "Créditos" do canto inferior direito do Hangar (vtable MStation 0x35eeb8) é o botão de compra: toques nele são ignorados (`[creditos]` no log). O texto 685 foi reescrito nos `.lang` traduzidos (sem mencionar compra); em inglês/de/es/fr/it continua o original.
+- Com Depuração ligada, `[texto] getText(N) chamado de 0x…` registra quem pede cada texto novo, para achar outras entradas do fluxo. Não compilado nem testado.
