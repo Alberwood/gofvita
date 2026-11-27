@@ -290,7 +290,16 @@ int input_frame(uint32_t am, touch_fn begin, touch_fn move, touch_fn end) {
 
   if (flight) {
     float sx = 0, sy = 0;
-    if (stick_on) { sx = ax; sy = ay; }
+    if (stick_on) { sx = ax; sy = ay;
+      /* o analogico do Vita tem limite quadrado (diagonal ate 1,41): fora do circulo do direcional virtual (raio 38) o toque chegava a ~21 px do botao
+         Turbo (124,290) e o jogo o acionava (visto uma vez na missao 2). Limita ao circulo e afasta o ponto de toque do Turbo. */
+      float m = sqrtf(sx * sx + sy * sy); if (m > 1.0f) { sx /= m; sy /= m; }
+      for (int it = 0; it < 12; it++) {
+        float px = STICK_X + sx * STICK_R - btn_pos[VT_TURBO][0], py = STICK_Y + sy * STICK_R - btn_pos[VT_TURBO][1];
+        if (px * px + py * py >= 44.0f * 44.0f) break;
+        sx *= 0.92f; sy *= 0.92f;
+      }
+    }
     int on = (sx != 0 || sy != 0);
     vt_set(VT_STICK, on, STICK_X + (int)(sx * STICK_R), STICK_Y + (int)(sy * STICK_R), am, begin, move, end);
     vt_set(VT_FIRE,    (b & SCE_CTRL_CROSS) != 0,    btn_pos[VT_FIRE][0],    btn_pos[VT_FIRE][1],    am, begin, move, end);
