@@ -159,3 +159,8 @@ v00.92 changes:
 
 - v00.94 log (1.1.6): `[seam]` fired only for the four 120x62 bottom quads (`DrawElements`, 6 indices, `tex=1`, centres y=289); the seams on the top strip (screen y 0..~90 at x=276/480/684) stayed. The top strip was not in the `[2d]` list at all, so it is either mirrored (modelview scale -1, rejected by the old `mv[5]=+1` test) or drawn with `glDrawArrays`. The loading screen quads (the bar frame) were not listed either; the only large loading draws logged were the moving 62x62 flare (`main_texture` atlas, u=513..575 v=64..126), so the bar frame is also probably `glDrawArrays` or non-6-index.
 - `seam_begin` now accepts mirrored matrices (|scale| = 1), `glDrawArrays` (6 vertices as triangles, or 4 as strip) as well as `glDrawElements`, and the debug `[2d]` log records mode, count, matrix scale and UV box for both paths.
+
+## v00.96
+
+- v00.95 confirmed on 1.1.6: the 2D frame seams are gone on both the top and the bottom strip (top strip = mirrored copy of the 120x62 quads, centres y=93, matrix scale -1).
+- Loading bar: from the `[2d]` log (identical on 1.1.5 and 1.1.6) the bar frame is two abutting `glDrawElements` quads on `tex=2` (512x512): 200x62 centred at x=185 (u=12..412, v=766..890) and 89x62 centred at x=330 (u=12..190, v=630..754); they meet at game x=285, where the photographed dark line and step are. The progress segments are 85x50 quads on the same texture. The half-texel U inset now also applies to the two bar pieces (both versions).
