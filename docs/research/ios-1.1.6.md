@@ -164,3 +164,8 @@ v00.92 changes:
 
 - v00.95 confirmed on 1.1.6: the 2D frame seams are gone on both the top and the bottom strip (top strip = mirrored copy of the 120x62 quads, centres y=93, matrix scale -1).
 - Loading bar: from the `[2d]` log (identical on 1.1.5 and 1.1.6) the bar frame is two abutting `glDrawElements` quads on `tex=2` (512x512): 200x62 centred at x=185 (u=12..412, v=766..890) and 89x62 centred at x=330 (u=12..190, v=630..754); they meet at game x=285, where the photographed dark line and step are. The progress segments are 85x50 quads on the same texture. The half-texel U inset now also applies to the two bar pieces (both versions).
+
+## v00.97
+
+- Loading bar line confirmed fixed on 1.1.5 and 1.1.6 (v00.96).
+- Font tone: the native iOS glyphs in `main_menu.aei` are white (RGB 255) but their stroke alpha peaks at 218 (about 85%), while our glyphs for pt-PT/pl/ru (and most of zh-tw) were written with full-stroke alpha 255, so they looked whiter than the native Latin letters. `fontmod` now scales a glyph's alpha to the native peak (x218/255) when at least half of its visible pixels are 255. Native-style antialiased sets (zh-cn, ar: mostly 218/195/122/51) are left untouched.
