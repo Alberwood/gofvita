@@ -447,7 +447,9 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
     if (!dup && nseen < 256) { seen[nseen++] = h;
       log_printf("[2d] q=%d %s m=%x n=%d tex=%u (%ux%u) centro=(%.0f,%.0f) tam=(%.0fx%.0f) mv=(%.2f,%.2f) u=%d..%d v=%d..%d", cur_frame_n, arrays ? "arr" : "elem", m, (int)n, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, cx2, cy2, qw, qh, mv[0], mv[5], umin, umax, vmin, vmax); }
   }
-  if (!g_ios_v116 || !sx_ok || !sy_ok || qw < 112.f || qw > 128.f) return 0;
+  /* barra de carregamento (as duas versoes): moldura em duas pecas lado a lado (tex 2: 200x62 e 89x62, encontro em x=285) - linha escura no encontro */
+  int loadbar = cur_tex == 2 && qh >= 60.f && qh <= 64.f && ((qw >= 198.f && qw <= 202.f) || (qw >= 87.f && qw <= 91.f));
+  if (!sx_ok || !sy_ok || !(loadbar || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) return 0;
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
   if (umax - umin < 4 * half) return 0;
