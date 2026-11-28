@@ -169,3 +169,7 @@ v00.92 changes:
 
 - Loading bar line confirmed fixed on 1.1.5 and 1.1.6 (v00.96).
 - Font tone: the native iOS glyphs in `main_menu.aei` are white (RGB 255) but their stroke alpha peaks at 218 (about 85%), while our glyphs for pt-PT/pl/ru (and most of zh-tw) were written with full-stroke alpha 255, so they looked whiter than the native Latin letters. `fontmod` now scales a glyph's alpha to the native peak (x218/255) when at least half of its visible pixels are 255. Native-style antialiased sets (zh-cn, ar: mostly 218/195/122/51) are left untouched.
+
+## v00.98
+
+- v00.97 test: fonts OK; the loading-bar line returned on 1.1.6. Cause: the `[2d]` log shows the same bar pieces (200x62 u=12..412, 89x62 u=12..190) on `tex=3` instead of `tex=2` — game texture ids change between sessions (ids are reused), and the v00.96 rule matched `cur_tex == 2`. The rule now matches by texture size (512x512) and atlas area (u min 12, u max 412 or 190), independent of the id.
