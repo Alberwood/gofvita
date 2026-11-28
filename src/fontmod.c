@@ -39,6 +39,16 @@ static void mark_text(uint8_t *need, const uint8_t *d, size_t n) {   /* .lang: [
 }
 static int has(const uint8_t *s, unsigned c) { return (s[c >> 3] >> (c & 7)) & 1; }
 
+/* Os glifos nativos do iOS tem tracos com alfa de pico 218 (nao 255): glifos gerados por nos com traco cheio (255 em pelo menos metade
+   dos pixels visiveis) ficavam mais brancos que a fonte original. Eles sao normalizados para o mesmo pico (218). */
+#define GLYPH_PEAK 218u
+static int glyph_full(const uint8_t *al, size_t sz) {
+  size_t nz = 0, full = 0;
+  for (size_t i = 0; i < sz; i++) if (al[i]) { nz++; if (al[i] == 255) full++; }
+  return nz && full * 2 >= nz;
+}
+static unsigned glyph_norm(unsigned a, int on) { return on ? (a * GLYPH_PEAK + 127) / 255 : a; }
+
 int fontmod_build(const char *orig, const char *glyphs, const char *langfile, const char *out) {
   int rc = -1; uint8_t *d = NULL, *g = NULL, *lg = NULL; size_t n = 0, gn = 0, ln = 0;
   uint8_t need[8192]; memset(need, 0, sizeof need);
@@ -84,6 +94,7 @@ int fontmod_build(const char *orig, const char *glyphs, const char *langfile, co
     if (best < 0) { lost++; log_printf("[fonte] sem espaco para U+%04X (largura %u)", code, w); continue; }
     unsigned x = rd16(rects + 8 * best), y = rd16(rects + 8 * best + 2), sw = rd16(rects + 8 * best + 4);
     if (x + sw > W || y + h > H) { lost++; continue; }
+    int norm = glyph_full(al, (size_t)w * h);
     for (unsigned j = 0; j < h; j++) for (unsigned i2 = 0; i2 < sw; i2++) {
       unsigned a = 0;
       if (i2 < gw) {
@@ -91,7 +102,7 @@ int fontmod_build(const char *orig, const char *glyphs, const char *langfile, co
         else { unsigned s0 = i2 * w / gw, s1 = (i2 + 1) * w / gw, t = 0, m = 0; if (s1 <= s0) s1 = s0 + 1;
                for (unsigned q = s0; q < s1 && q < w; q++) { t += al[j * w + q]; m++; } a = m ? t / m : 0; }
       }
-      uint8_t *q = d + pix + (((size_t)(y + j)) * W + x + i2) * 4; q[0] = q[1] = q[2] = 255; q[3] = (uint8_t)a;
+      uint8_t *q = d + pix + (((size_t)(y + j)) * W + x + i2) * 4; q[0] = q[1] = q[2] = 255; q[3] = (uint8_t)glyph_norm(a, norm);
     }
     wr16(codes + 2 * best, code); wr16(rects + 8 * best + 4, gw);
     used[best >> 3] |= (uint8_t)(1u << (best & 7)); placed++;
@@ -172,7 +183,8 @@ int fontmod_build_atlas(const char *orig, const char *glyphs, const char *atlas_
     if (exists || total >= cap) continue;
     if (cx + w + GAP > W) { cx = 2; cy += RH; }
     if (cy + h > H) { lost++; continue; }
-    for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { uint8_t *q = at + (((size_t)(cy + j)) * W + cx + k) * 4; q[0] = q[1] = q[2] = 255; q[3] = al[j * w + k]; }
+    int norm2 = glyph_full(al, (size_t)w * h);
+    for (unsigned j = 0; j < h; j++) for (unsigned k = 0; k < w; k++) { uint8_t *q = at + (((size_t)(cy + j)) * W + cx + k) * 4; q[0] = q[1] = q[2] = 255; q[3] = (uint8_t)glyph_norm(al[j * w + k], norm2); }
     tc[total] = (uint16_t)code; tr[total][0] = (uint16_t)cx; tr[total][1] = (uint16_t)cy; tr[total][2] = (uint16_t)w; tr[total][3] = (uint16_t)h; total++; added++;
     cx += w + GAP;
   }
