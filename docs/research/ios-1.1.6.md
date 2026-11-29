@@ -173,3 +173,8 @@ v00.92 changes:
 ## v00.98
 
 - v00.97 test: fonts OK; the loading-bar line returned on 1.1.6. Cause: the `[2d]` log shows the same bar pieces (200x62 u=12..412, 89x62 u=12..190) on `tex=3` instead of `tex=2` — game texture ids change between sessions (ids are reused), and the v00.96 rule matched `cur_tex == 2`. The rule now matches by texture size (512x512) and atlas area (u min 12, u max 412 or 190), independent of the id.
+
+## v00.99
+
+- v00.98 validated on both versions (loading screens perfect). No code change in this version: it adds `tr/*.tsv`, `tools/lang_tsv.py`, `tools/make_glyphs.py` and the "Adding a language" / "Known open points" sections of `docs/*/languages-and-fonts.md` (the four unpatched callers of the credit window routine 0x45b30 are documented there).
+- (workflow, same v00.99) new step `2d` prints `DEP <name> <commit> <url>` for kubridge, SceShaccCgExt, vitaShaRK, math-neon, minimp3 and vitaGL (also in the run summary), so that the commits of a successful build can be pinned afterwards.
