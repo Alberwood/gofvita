@@ -64,6 +64,12 @@ jobs:
       - name: 2c - minimp3
         run: git clone --depth 1 https://github.com/lieff/minimp3 /tmp/minimp3
 
+      - name: 2d - commits das dependencias (para fixar versoes depois)
+        run: |
+          for d in kubridge sce_ext shark mathneon minimp3 vitagl; do
+            echo "DEP $d $(git -C /tmp/$d rev-parse HEAD) $(git -C /tmp/$d remote get-url origin)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: 3 - build do VPK
         run: |
           # o vita-elf-create as vezes falha por falta de espaco depois do segmento 0 (depende do tamanho do codigo): tenta com enchimentos diferentes
