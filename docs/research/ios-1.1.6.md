@@ -178,3 +178,7 @@ v00.92 changes:
 
 - v00.98 validated on both versions (loading screens perfect). No code change in this version: it adds `tr/*.tsv`, `tools/lang_tsv.py`, `tools/make_glyphs.py` and the "Adding a language" / "Known open points" sections of `docs/*/languages-and-fonts.md` (the four unpatched callers of the credit window routine 0x45b30 are documented there).
 - (workflow, same v00.99) new step `2d` prints `DEP <name> <commit> <url>` for kubridge, SceShaccCgExt, vitaShaRK, math-neon, minimp3 and vitaGL (also in the run summary), so that the commits of a successful build can be pinned afterwards.
+
+## v00.100
+
+- CI dependencies pinned to the commits of the v00.99 build that passed: kubridge 417ddde, SceShaccCgExt d3c83ef, vitaShaRK df24065, math-neon 0faab81, minimp3 48e3a08 (vitaGL was already pinned to 788c61d). They are fetched by hash (`pin` function in `build.yml`); step 2d still prints them. To update one, replace its hash.
