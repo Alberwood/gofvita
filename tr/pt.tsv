@@ -1,0 +1,692 @@
+0	Iniciar novo jogo
+1	Carregar jogo
+2	Salvar jogo
+3	Opções
+4	Ajuda
+5	Sobre
+6	Sair
+7	Som
+8	Idioma
+9	Atirar Auto.
+10	Inverter Controles
+11	Deutsch
+12	English
+13	Français
+14	Español
+15	Türkçe
+16	Italiano
+17	Ligar
+18	Desligar
+19	Pausa
+20	Continuar o jogo
+21	Controles
+22	Créditos
+23	Atirar (auto)\nTrocar de arma\nTurbo\nPausa\nMudar câmara
+24	© 2009 Concebido e desenvolvido pela FISHLABS Entertainment GmbH, com tecnologia ABYSS® Game Engine. Galaxy on Fire™ e ABYSS® são marcas registradas da FISHLABS Entertainment GmbH. Todos os direitos reservados. Mais informações em galaxy-on-fire.com e fishlabs.net.\n\n\nCréditos:\n\n-Diretor do Estúdio-\nChristian Lohr\n\n-Produtor Executivo-\nMichael Schade\n\n-Gerente de Vendas-\nAndreas Stecher\n\n-Diretor Técnico-\nMarc Hehmeyer\n\n-Diretor de Arte-\nMarc Nagel\n\n-Desenvolvedor Principal-\nHans-Christian Kühl\nLars Berger\n\n-Programação Adicional-\nAndreas Lenz\n\n-Design 3D-\nMarco Unger\n\n-Ideia-\nHans-Christian Kühl\nUwe Wütherich\n\n-Arte Adicional-\nJeremias Hohn\nFredrik Ueberle\n\n-Música composta por-\nAnders Köpping\n\n-Agradecimentos Especiais-\nThies Ebell\nDaniel Maslanka\nStefan Görlich\nWaldemar Seng\nDominik Haslinger\nEphraim Hohn\nPeter Iwanowitsch\nMartin Wannowius\nDirk John
+25	- VAZIO -
+26	Deseja mesmo sobrescrever este arquivo?
+27	Jogo salvo.
+28	Deseja carregar o jogo e descartar a sessão atual?
+29	Deseja iniciar um novo jogo e descartar a sessão atual?
+30	Deseja sair?
+31	Jogo carregado.
+32	Icarus
+33	A Icarus é uma nave antiga e desenvolvida pelos Terran. Como batedora, ela possui apenas armas leves e pouca capacidade de carga, mas grande capacidade de manobra.
+34	Wraith
+35	Wraith é um caçador de desenvolvimento niveliano, dotado de armamento leve e pesado e capacidade de carga de porte médio. Caracteriza-se por alta agilidade e excelente equilíbrio.
+36	Gryphon
+37	Concebida inicialmente para missões de longa distância, a Gryphon foi transformada num potente bombardeiro, equipado com armamento pesado. Com a sua blindagem forte e o grande espaço de carga que oferece, este bombardeiro é um dos mais eficientes da Frota Espacial, apesar da sua agilidade reduzida.
+38	Draaken
+39	Bombardeiro pesadamente armado, o Leonid Draaken foi projetado para os combates mais duros. Seu casco enormemente blindado e seu grande compartimento de carga fazem dele uma fortaleza móvel. Como todo bombardeiro, porém, tem baixa manobrabilidade.
+40	Zephyr
+41	Em sua classe, o caça-bombardeiro Terran do tipo Zephyr é totalmente único. Seu armamento pesado e blindagem forte compensam o espaço de carga reduzido e a agilidade moderada.
+42	Centaur
+43	Este caça-bombardeiro modificado dispõe de um arsenal respeitável composto de diversos sistemas de armas e um espaço de carga amplo. Os seus inconvenientes são no entanto sua blindagem mediana e agilidade moderada.
+44	Hawk
+45	Caça padrão da Frota Espacial. Uma nave de baixo custo, utilizada quase sempre em esquadras. Dispõe de espaço de carga pequeno, armamento respeitável, construção leve e por isso muito ágil.
+46	Phantom
+47	Caça Terran modificado da classe Hawk. Partes da blindagem e do espaço de carga foram substituídas por complexos sistemas de armas. Muito fortificado mas também muito vulnerável.
+48	H'soc
+49	Caça Vossk capaz de carregar sistemas de torpedos Vossk de última geração. Como as naves Grey, tem um casco enormemente blindado. Aparece principalmente em grandes esquadrões e, com esse armamento, representa uma séria ameaça.
+50	Vol Noor
+51	O batedor Vol Noor é uma nave da frota Grey. Foi modificada recentemente para pilotos humanóides. Além de sua agilidade, pode-se destacar sua blindagem à base de componentes Grey que excede mesmo a dos pesados bombardeiros Terran. Apesar da dimensão reduzida, dispõe de possibilidades de armamento respeitáveis; o espaço de carga, no entanto, é bastante limitado.
+52	Laser
+53	Plasma
+54	Fóton
+55	Míssil
+56	Térmico
+57	Escudo
+58	Carga
+59	Batedor
+60	Caça
+61	Caça-Bombardeiro
+62	Bombardeiro
+63	Voltar
+64	Galaxy on Fire
+65	Missões
+66	Missões
+67	Espaço
+68	Instruções da Missão
+69	Nome
+70	Habitantes
+71	Dificuldade
+72	Recompensa
+73	Aceitar
+74	Com a compra desta nave, sua nave atual será vendida junto das suas armas e carga.
+75	Preço
+76	Valor residual
+77	Restante
+78	Comprar
+79	População
+80	Nível tecnológico
+81	Comércio
+82	Sim
+83	Não
+84	Custos do voo
+85	Planeta
+86	Estação
+87	Dano
+88	Freq. de tiro
+89	Capacidade
+90	Recarga
+91	Sistemas de armam.
+92	Blindagem
+93	Espaço de carga
+94	Venda
+95	Hangar
+96	Status
+97	Voltar
+98	Menu
+99	NAVE
+100	ARMAS
+101	GERADOR
+102	NAVES
+103	GERADORES
+104	- VAZIO -
+105	Reputação
+106	Tempo de jogo
+107	Vitórias
+108	Mapa
+109	Continuar
+110	Missão
+111	Voltar
+112	Continuar
+113	Iniciar
+114	Nave
+115	Carga
+116	Loja
+117	Créditos insuficientes.
+118	comprado.
+119	vendido.
+120	instalado.
+121	Missão bem sucedida!
+122	Mercury
+123	Laser duplo. Arma padrão dos caçadores Terran. Dispõe de pouco poder de fogo mas a frequência de tiro é alta, ótimo para alvos pequenos e móveis.
+124	Onyx
+125	Aperfeiçoamento da tecnologia de laser Terran. Dispõe de alta concentração de energia e de uma força de penetração respeitável.
+126	Omega
+127	Laser de alta potência baseado na tecnologia de armas Nivelian. A alta densidade óptica da lente de cristal integrada garante uma convergência de energia ideal. Grande poder de fogo e alta cadência de tiro.
+128	Orca
+129	Projétil explosivo de construção Terran com carga explosiva eficiente, mas de pouca velocidade. Apropriado para alvos pesados e estáticos.
+130	Styx
+131	Projétil duplo teleguiado com velocidade final moderada, construído com componentes Grey. Devido à sua elevada agilidade dispõe de pouca carga explosiva. Arma eficiente contra adversários ligeiros e móveis.
+132	Thor
+133	Aperfeiçoamento Terran de projéteis explosivos teleguiados. Possuem velocidade elevada e poder explosivo colossal. Uma das armas mais mortais da Frota Espacial Terran.
+134	Proton
+135	Gerador leve de escudo. Foi concebido para caças e batedores Terran. Resiste a pequenos combates e colisões.
+136	Titan
+137	Defletor de escudo de potência média e auto-regeneração aperfeiçoada. Imprescindível para missões e combates mais longos.
+138	Atlas
+139	Defletor de alto desempenho e auto-regeneração rápida. Aplicável em bombardeiros e caça-bombardeiros.
+140	Xenon
+141	Canhão duplo de fótons. Arma de longo alcance e alta eficiência. Demora muito para carregar, como todas as armas de fótons.
+142	Argon
+143	Canhão de fótons com focalização de energia em um único cano. A disposição de várias lentes aumenta o poder de penetração, mas também o tempo de recarga.
+144	Iridium
+145	Canhão duplo de fótons. É um aperfeiçoamento do canhão Xenon e portanto a arma laser mais moderna e eficiente. Reúne grande alcance e eficiência jamais vistos. Porém, a grande acumulação de energia necessária acarreta um recarga demorada.
+146	Helios
+147	Canhão de partículas térmicas. É temido pelo alto poder de dispersão e pela altíssima frequência de tiro. Arma de tiro rápido a curta distância com preços acessíveis.
+148	Nemesis
+149	Aperfeiçoamento do canhão térmico Helios. Melhor poder de penetração graças a nano-partículas altamente energéticas.
+150	Hydra
+151	Terceira geração dos canhões térmicos com nano-partículas ainda mais evoluídas. Máximo poder de fogo e alta frequência de tiro.
+152	Eletrônicos
+153	Componentes eletrônicos. Muito procurados nos Planetas de baixo nível tecnológico.
+154	Medicina
+155	Aparelhos de medicina e produtos farmacêuticos atingem preços elevados nas zonas subdesenvolvidas da Galáxia.
+156	Gemas
+157	Artigos de luxo atingem preços elevadíssimos em quase todas as bases estelares.
+158	Células de Energia
+159	Células de energia encontram-se entre fontes de energia mais utilizadas na Galáxia. São muito procuradas pelas bases estelares com maior grau de desenvolvimento.
+160	Nanotec
+161	A nanotecnologia propaga-se cada vez mais por toda a Galáxia. É interessante sobretudo para as regiões com altos padrões tecnológicos.
+162	Químicos
+163	Produtos químicos são uma matéria-prima muito procurada em todas as bases das estrelas. Procura mais intensa nas zonas tecnicamente desenvolvidas.
+164	Lixo Org.
+165	Matéria-prima imprescindível nas regiões da Galáxia altamente desenvolvidas.
+166	Vulcan
+167	Canhão duplo rápido com alta frequência de tiro, características presentes em todas as armas plasma de origem Terran e consequentemente superiores à tecnologia laser convencional.
+168	Meteor
+169	Canhão duplo de plasma com alto poder de acumulação de energia. Propriedades mais eficientes graças a componentes especiais Leonid.
+170	Anubis
+171	Canhão duplo de plasma modificado, com poder máximo de acumulação de energia, frequência de tiro e alcance constantemente elevados. Arma preferida das Forças Especiais Terran.
+172	Noum'ssk
+173	Arma dos Vossk semelhante à tecnologia de plasma Terran e uma das armas de tiro rápido mais utilizadas no Império Vossk.
+174	Ngook
+175	Equivalente aos lasers Terran com nível de energia e frequência de tiro equiparáveis. Armamento padrão dos caças Vossk.
+176	Ghe'msk
+177	Projétil explosivo. Inovação da frota Vossk com carga explosiva não-sintetizada até recentemente. Bons tempos de recarga e poder explosivo devastador, mas há poucos desses em circulação.
+178	No quarto milênio, os Terran encontram-se em guerra interplanetária contra os Vossk.
+179	Além deles, existem outras raças extraterrestres na Galáxia; alguns aliados e outros ainda praticamente desconhecidos...
+180	Estação espacial Eden Prime, 3587 D.C.
+181	Chegada do Cruzador de Batalha Terran SS Ulysses.
+182	A bordo encontra-se Keith T. Maxwell. Depois de ter saído da Frota Espacial Terran com todas as honras, o Almirante G. Smith concedeu-lhe uma nave própria.
+183	A partir de agora, Keith levará uma vida de legionário...
+184	Bem-vindo a Eden Prime, Sr. Maxwell. Eu sou a Tenente Christine Hammond.
+185	Encantado! Como tenho a honra de uma recepção tão agradável?
+186	O Almirante Smith ordenou que eu lhe instruísse em como lidar com sua nova nave. Venha comigo para os hangares.
+187	É essa? Que bela lata...
+188	Icarus, um Batedor Classe II, Sr. Maxwell. Poderá comprar outras naves, armas e equipamento na aba Loja sempre que quiser.
+189	Se eu tiver Créditos suficientes...
+190	Existem muitos empregos para ex-pilotos da Frota Terran e o pagamento é quase sempre bom. Sobretudo quando se trata de missões perigosas...
+191	Espero que sim. E quanto aos espólios?
+192	Já que perguntou... Você poderá vender espólios adquiridos no espaço na aba Carga.
+193	Ok. Acho que não vou ter problemas.
+194	Ótimo. Então podemos fazer um voo experimental.
+195	Já estava na hora. Vamos ver do que essa gracinha é capaz...
+196	Ok, Ten. Hammond, vamos lá.
+197	Certo, siga-me até o waypoint. E me chame de Christine.
+198	Os waypoints são essas marcas amarelas na sua tela.
+199	Sua nave perderá energia do escudo em toda colisão e ataque sofrido. Quando a energia acaba, a coisa fica feia.
+200	Muito bem. Vamos até o próximo waypoint. E cuidado com os asteróides.
+201	Sua nave pode ter várias armas diferentes.
+202	Aperte o botão piscando abaixo para alternar entre as armas instaladas.
+203	Aperte o botão de tiro para disparar a arma atual. Toque duas vezes no botão para ativar o tiro automático.
+204	Aliados são identificados por uma marca verde. Suas armas são programadas para não causá-los qualquer dano.
+205	Para o último waypoint! A propósito, você pode apertar o botão de turbo para acelerar por um tempo.
+206	Está vendo os alvos marcados em vermelho? Abata todos. A energia restante aparece logo abaixo do inimigo.
+207	Esse era o último. Terminamos por aqui?
+208	Sim, volte para a estação. Desejo o melhor para você e espero te ver inteiro de novo.
+209	Se você preferir voar sem inverter os controles de direção, você pode mudar essa configuração a qualquer momento no menu de Opções.
+210	Se sua nave tiver mísseis, você pode dispará-los apertando o botão abaixo. Não é preciso trocar de arma.
+211	Ah, sim, e qualquer objeto que estiver localizado fora do seu campo de visão será mostrado no limite da tela.
+212	Isso acontece para que você possa sempre ter um bom campo de visão.
+213	Sr. Maxwell, mas que surpresa! Quanto tempo.
+214	Vlad Borsikov, o homem mais ridículo da Frota Espacial. Nunca gostei dele...
+215	Tenho aqui o trabalho ideal para você. Limpe os destroços que estão voando pelo nosso corredor espacial.
+216	Eu não acho que...
+217	Você precisa terminar antes do próximo comboio vir para a Estação. Depois, receberá uma recompensa.
+218	Espero que haja melhores trabalhos em breve.
+219	Tem dois minutos, Maxwell. Não me decepcione!
+220	Uau, fantástico, como se você fosse feito para esse trabalho. Os seus Créditos já estão à sua espera.
+221	Sr. Maxwell?
+222	Excelente, isso está cada vez melhor. Que palhaço é este...
+223	Com sua licença, sou Bolar Nobloon. Pode levar-me a Phoebos?
+224	Aonde? Phoebos? Aquele lugar está infestado de Vossks.
+225	É importante, pago 2.800 Créditos.
+226	Agora sim, estamos negociando. Quando quer ir?
+227	Agora mesmo! Tenho pressa. Temos que chegar lá antes do meu negócio se tornar impossível.
+228	Vamos Sr. Maxwell, os Waypoints nos levarão a Phoebos.
+229	Hmm... mas que pontos vermelhos são esses no radar?
+230	Rendam-se ao Império Vossk!
+231	Chamamos isso de encrenca, Bolar.
+232	Pode abrir o olho, Bolar. Já chegamos.
+233	Foi por pouco. Terríveis, esses Vossks. Vou recomendá-lo.
+234	Ok, agora preciso beber alguma coisa, até a próxima...
+235	Não sei se podemos nos meter com todos eles... fuja se precisar!
+236	Não temos mais tempo! Use também o turbo!
+237	Que bom voltar a ver alguém com 2 pernas e uma cabeça. Talvez possamos fazer negócio...
+238	Depende do que for. Com quem tenho a honra?
+239	John Washington. Doc para os amigos.
+240	OK Doc. O que é que há?
+241	Necessito de uma escolta para acompanhar a minha nave até Tortuga. Pago 3000 Créditos. Mas no caminho poderemos ter complicações.
+242	Tortuga, o ninho de piratas. Isso exige um acréscimo pela periculosidade. Digamos 4500?
+243	Tudo bem. Também garanta que não haverão testemunhas.
+244	Cara suspeito. É mais um desses fornecimentos de armas aos Outlaws...
+245	A carga tem que chegar sem falta. Confio em você.
+246	Caçadores Vossk!! Ajude-me, Maxwell!
+247	Não entre em pânico Doc, tenho tudo sob controle.
+248	Se conheço minha sorte, esses certamente que não foram os últimos...
+249	Se você conhecesse a minha sorte, nunca teria me contratado.
+250	Alguém queria muito a nossa carga, Washington.
+251	Você faz o seu trabalho e eu faço o meu...
+252	Psst... ei Keith!
+253	Christine! O que você está fazendo neste esconderijo de piratas? Lugar estranho para férias.
+254	Keith, ninguém em Tortuga deverá saber que eu estou na Frota Espacial. Ordem do Almirante Smith.
+255	Parece ser muito importante. Ok, o que está acontecendo?
+256	Temos ordem para caçar um comboio de armas dos Vossk em Vega 15. O fornecimento tem que ser impedido sem falta, senão haverá um massacre.
+257	Quer dizer que estou contratado?
+258	A nossa esquadra ainda precisa de um piloto experiente. Prepare sua nave para decolar.
+259	OK Keith, não temos muito tempo, siga-nos!
+260	Tenente Hammond, quem é este Maxwell? Ele tem experiência de combate?
+261	Experiência suficiente para saber como se muda para o canal de rádio privado.
+262	Uh...oh... desculpe Sr.!
+263	Oh, isto vai ser engraçado...
+264	Ali, os tenho no monitor. Concentrar primeiro o fogo na escolta, os cargueiros a seguir.
+265	Positivo.
+266	Um cargueiro foi destruído. Muito bem, continue assim!
+267	Bom trabalho, Keith! O Almirante Smith vai ficar satisfeito.
+268	Foi um prazer, Christine.
+269	Sr. Maxwell, aqui é Brent Snocom, oficial de segurança da Frota Espacial.
+270	Sobre aquela garota de ontem a noite, eu juro que posso explicar, Snocom...
+271	Que garota?
+272	Ehh... o quê? Não sei do que está falando.
+273	Você acaba de dizer algo de uma moça.
+274	Eu? Não, não era eu.
+275	...
+276	Bom... tem alguma coisa para mim?
+277	Estamos lidando com um espião, Corsair Lockwood. Ele está foragido em uma de nossas naves.
+278	Entendo...
+279	Por isso que lhe procuramos. A nave não pode cair em mãos inimigas. Destrua-a se necessário.
+280	Já estou a caminho...
+281	Lockwood foi localizado num campo de asteróides próximo.
+282	Ali está ele...
+283	Lockwood, renda-se e ninguém morre hoje.
+284	Hahahaaa! Se me quiserem, terão que vir me buscar.
+285	Alto! Parem! Eu me rendo!
+286	Você deveria estar agradecido por eu ter salvo sua vida e matado o traidor.
+287	O homem tinha acabado de se render, Comandante...
+288	A sua missão era destruir a nave, Maxwell.
+289	Esquisito. Parece que não se tratava só da nave...
+290	Muito prazer em vê-lo, Sr. Maxwell. Chamam-me de Mkkt Bkkt.
+291	Não estou surpreso.
+292	Como?\nSeja como for. Quero pedir-lhe que leve as minhas naves sãs e salvas a Isinor 12. Há mercadorias muito sensíveis a bordo.
+293	Compreendo, o Bando dos Octópodos... Lotados até o pescoço de mercadorias roubadas outra vez.
+294	Está enganado. É tudo completamente legal e absolutamente inofensivo...
+295	Os seus negócios não me interessam desde que eu não tenha problemas com as autoridades...
+296	Parece estar tudo calmo, são Créditos fáceis de ganhar...
+297	Sr. Maxwell, estou detectando sinais das naves Vossk. Elas estão se aproximando rapidamente.
+298	Droga, isto não vai ser nenhuma brincadeira, são caças Vossk e um cruzador...
+299	Trate de salvar pelo menos uma das minhas naves!
+300	Conseguimos! Sr. Maxwell, parabéns.
+301	Hmm... os Vossk cada vez estão mais agressivos. Algo está para acontecer.
+302	Keith, localizamos o cruzador de um comandante dos Vossk. Está desativado.
+303	E daí? Quer que eu o repare ou o quê?
+304	Pelo contrário, a minha esquadra de caça precisa de reforço para capturar a nave dos Vossk. Queremos o comandante vivo.
+305	Um cruzador... o armamento é forte?
+306	Canhões detonadores de fótons. Temos que eliminar todos para entrar na nave.
+307	Se for só isso... vamos lá.
+308	Keith, vamos tentar atrair o fogo para nós. Elimine os canhões fixos. Boa sorte...
+309	Que gigantesco, bem posso precisar de sorte...
+310	Fantástico, a nave é nossa.
+311	Maxwell, fala com Feknor dos Grey. A sua fama é honrosa. Talvez seja o homem indicado para uma missão difícil...
+312	Sou o seu cara. Qual é o problema?
+313	Garanta que minhas quatro naves cheguem a Opos. O trajeto do comboio atravessa território Vossk.
+314	Oh-oh, isso não vai sair nada barato!
+315	Pago-lhe 4.000 Créditos por cada nave que chegar a Opos. Pode estar ciente de que vai haver combate.
+316	Seriam 16.000 Créditos. Paga antecipadamente?
+317	Espero que as suas habilidades sejam pelo menos tão boas como a metade das suas promessas...
+318	Prepare-se, tenho naves inimigas no monitor.
+319	Espere aí... Estes não são Vossks!
+320	São naves Terran modificadas. Eles estão atacando!
+321	Bom trabalho, Maxwell. Mas quem eram os agressores?
+322	Parece que nos metemos com um bando de piratas. Incomum em território Vossk. Esses Outlaws parecem estar em acordo com eles.
+323	Maxwell, aqui é o Almirante Smith. Prazer em vê-lo novamente. Precisamos da sua ajuda.
+324	Ultimamente tenho ouvido isso muitas vezes. O meu preço subiu.
+325	Acha que pode barganhar comigo, é?
+326	Acho e devo. Vamos ver quanto é que a coisa vale pros Vossk.
+327	...\nVocê mudou, Maxwell. E não foi para melhor.
+328	Não se assuste Almirante, eu não mudaria de lado tão facilmente...
+329	Espero que não. Não crie mais inimigos que os que já tem.
+330	...\nEm que posso ajudar, Almirante?
+331	A Estação vizinha dos nossos aliados Nivelianos está sendo pesadamente atacada por unidades Vossk. Precisamos de cada homem disponível.
+332	Já esperava há muito por um grande ataque...
+333	Agora você tem um. Há várias esquadras de caças e cruzadores em ação. Não perca tempo.
+334	Sr. Maxwell, aqui é Botom Krant, Comandante da Estação Niveliana.
+335	Não vamos aguentar muito mais tempo. Concentre-se nos cruzadores. As armas deles são o maior perigo para nós.
+336	Vou fazer o que posso.
+337	Ei, Keith, que surpresa! Eu cuido dos caças.
+338	Christine! Prazer em vê-la. Se cuida.
+339	Acabou. Nivelian está muito agradecido.
+340	Por hora, demos uma lição nos Vossk. Mas eles não são o único perigo. Ainda temos os Outlaws.
+341	Até agora é certo que eles cooperam com os Vossk.  Mas eu acho que ainda há mais alguma coisa...
+342	Terran, aqui é Nartok Brek, Chefe de Clã dos Vossk. Ninguém deve saber da nossa conversa. Posso ter sua palavra de honra?
+343	Por que acha que eu não devo denunciar você agora ao oficial de segurança?
+344	Ouça primeiro o que tenho a dizer, antes de fazer alguma coisa que mais tarde possa se arrepender.
+345	Bom, o que quer de mim?
+346	Um dos nossos comandantes conspira com um oficial Terran e as naves piratas que vocês chamam Outlaws.
+347	Então é verdade... continue, Nartok.
+348	Por esta ação desonrada, temos que eliminá-lo. Um terran é o melhor indicado para esta ação. O melhor local para uma emboscada é no nevoeiro Yarapu.
+349	Vou estudar o assunto.
+350	Carreguei as coordenadas para o esconderijo do cruzador. Boa sorte!
+351	Pronto, missão concluída.
+352	Obrigado, Terran. A propósito, o traidor nas suas fileiras é um velho conhecido seu.
+353	Uma agente da frota espacial, a Tenente Hammond, já está no rastro dele. Ela vai entrar em contato contigo. Adeus.
+354	Hmm... escolta. Também teria sido fácil demais...
+355	Keith, Vlad Bosikov é o cabeça dos Outlaws e o responsável pelos assaltos aos transportes.
+356	Eu sabia. Mais um motivo para odiá-lo!
+357	Como comandante da frota espacial, não tinha dificuldade para encobrir as manobras. Foi ele que encarregou o Lockwood daquela vez com o roubo dos segredos militares.
+358	Compreendo. E ele vendeu os segredos aos Vossk mas agora não tem mais amigos entre eles.
+359	Ele ainda tem seu bando de piratas. Refugiaram-se numa estação Outlaw.
+360	Bom, vejo que trouxe reforços.
+361	Sim, mas a Estação está protegida por um campo de minas. Antes de atacarmos, o campo tem que ser limpo.
+362	Ok, no que devo prestar atenção?
+363	As minas são ativadas quando você se aproximar. Aí sim você poderá destruí-las. Se não as acertar, elas explodem...
+364	Parece uma missão suicida. Conte comigo!
+365	Defesa desativada...
+366	Muito bom, Keith! Busque-nos no próximo Waypoint, aí acabamos com eles.
+367	Aqui estão vocês! Ótimo, podemos começar!
+368	Nada se mexe mais. Fico pensando onde o Vlad pode estar.
+369	Tenente Hammond, ficaremos aqui e protegeremos este setor.
+370	OK. Vamos Keith, Vlad não pode estar longe.
+371	Tenho algo no meu monitor. É ele!
+372	Cubra-me!
+373	Christine, espera...
+374	A pequena e ambiciosa agente Hammond. Quem voa alto demais queima as asas...
+375	Não!! Christine!!!
+376	A gente se vê, Maxwell...
+377	Vlad... Agora você vai se ver comigo...
+378	Maxwell... sinto muito o que se passou com Christine. Uma grande perda para a Frota Espacial.
+379	A Frota Espacial... o que é que me interessa a Frota Espacial!
+380	Compreendo a sua dor, Maxwell. Já perdi muitos pilotos bons...
+381	Para você, Christine era somente um soldado como qualquer outro...
+382	Maxwell, por favor...
+383	Agora eu não preciso de compaixão, Almirante. Só diga onde Vlad está!
+384	Detectamos Vlad e seus demais Outlaws perto de Novaterra. Este bando tem que ser eliminado. As nossas esquadras podem contar contigo?
+385	Pode acreditar que sim...
+386	Mantenha estes Outlaws afastados de nós, Maxwell! Enquanto isso tentaremos localizar Vlad.
+387	Localizamos Vlad! Todas as unidades: preparem-se para o ataque!
+388	Desculpe-me Almirante, mas isto é um assunto pessoal... Vlad é meu!
+389	...\nCompreendo. Maxwell... boa sorte!
+390	Finalmente nos encontramos de novo, Maxwell! Esta galáxia é pequena demais para nós dois!
+391	Poupe seus esforços, Borsikov! Você já era!
+392	Isso é pela Christine! Que aquele maldito morra...
+393	Maxwell, você prestou um grande serviço à Frota Espacial. Gostaria de poder contar com o seu talento aqui.
+394	Com todo o respeito, Almirante, mas eu prefiro decidir o meu caminho sozinho.
+395	Eu também não esperava outra coisa de você.
+396	Agora, na continuação do seu percurso pela Galáxia, você precisará de uma propulsão hiper-espacial.
+397	Assim terá todos os quadrantes à sua disposição. Boa sorte, Maxwell. E tenha cuidado!
+398	Fim de Jogo
+399	Agora o quadro de missões e o mapa estelar estão abertos a você.
+400	Repetir a missão?
+401	foi abatido.
+402	O comboio foi destruído.
+403	Acabou o tempo.
+404	Terran
+405	Vossk
+406	Occular
+407	Multipod
+408	Leonid
+409	Grey
+410	Niveliano
+411	Ceti
+412	Cyborg
+413	Outlaw
+414	Tipo
+415	Nível
+416	Desconhec.
+417	Capaz
+418	Respeitado
+419	Admirado
+420	Famigerado
+421	Temido
+422	Heróico
+423	Glorioso
+424	Lendário
+425	Cliente
+426	Representante de vendas
+427	Comerciante de órgãos
+428	Comerciante de armas
+429	Traficante
+430	Comerciante de escravos
+431	Ator
+432	Músico
+433	Cobrador de impostos
+434	Turista
+435	Repórter
+436	Livreiro
+437	Chulo
+438	Homicida
+439	Oficial
+440	Inspetor
+441	Funcionário público
+442	Xamã
+443	Chefe de clã
+444	Chulo
+445	Comerciante de drogas
+446	Espólio
+447	Sem espólios
+448	Espaço de carga cheio
+449	Sua nave não tem equipamento para este tipo de armas.
+450	Uma arma deste tipo já está montada. Venda-a primeiro!
+451	Já possui um gerador de escudo. Venda-o primeiro!
+452	Vingança
+453	Piratas
+454	Combate
+455	Mandado de captura
+456	Lixo espacial
+457	Campo Minado
+458	Asteróides
+459	Escolta
+460	Interceptação
+461	Passageiro
+462	Entrega
+463	Captura
+464	Homicídio encomendado. Um trabalho lucrativo mas duvidoso. A dificuldade está sobretudo em localizar a nave procurada.
+465	Localizar e destruir todas as naves piratas no setor. Atacam quase sempre em formação e são muito agressivas.
+466	Localizar e destruir todas as unidades de combate adversárias no setor. Perigo elevado devido ao eventual surgimento de cruzadores Vossk.
+467	Localizar e liquidar desertores e criminosos procurados. A dificuldade está sobretudo em localizar a nave procurada.
+468	Limpar os destroços e sucata de um corredor espacial dentro de um período de tempo limitado. Deve contar-se com piratas no setor.
+469	Limpar um campo minado. Deve contar-se com piratas no setor.
+470	Destruir asteróides dentro de um período de tempo limitado. O pagamento depende da quota de abatimento.
+471	Escoltar um comboio por território inimigo. Pelo menos uma nave deve chegar intacta ao destino.
+472	Caçar e destruir um comboio. Deve contar-se com escolta formada de caças.
+473	Transporte de passageiros por território inimigo. A prioridade máxima é chegar ao destino. Às vezes, há um limite de tempo.
+474	Entrega de pacote passando por território inimigo. A prioridade máxima é chegar ao destino no período de tempo predefinido, se houver um.
+475	Eliminar os canhões de bordo de uma nave de batalha. Deve contar-se com escolta formada de caças.
+476	Não há missões disponíveis
+477	Muito obrigado Sr. Maxwell. Os seus Créditos serão creditados imediatamente.
+478	Bom trabalho! Vou recomendá-lo.
+479	Como vejo, você conseguiu. Parabéns, Sr. Maxwell!
+480	Excelente. Devíamos fazer negócios mais vezes.
+481	Até que enfim, alguém que entende do negócio. Muito bom!
+482	Bom dia Sr. Maxwell, vou ajudá-lo nesta missão.
+483	Keith Maxwell? É uma honra lutar ao seu lado. Vamos acabar com eles!
+484	Ofereço-me como reforço, Sr.!
+485	Sr. Maxwell, pode contar comigo!
+486	Juntos somos mais fortes. Pode contar com o seu parceiro, Sr. Maxwell.
+487	Cumpra a missão bem e rapidamente, e será bem pago.
+488	Boa sorte Sr. Maxwell. Aguardo as boas notícias.
+489	Então mostre o que sabe.
+490	Tempo é dinheiro, Sr. Maxwell. Mostre o que sabe.
+491	Aqui estamos! Daqui em diante, você está sozinho. Boa sorte!
+492	Ver
+493	Info
+494	Lealdade
+495	Dinh. de suborno
+496	descoberto
+497	Patife
+498	Sem dados
+499	Mantenha esse cara longe de mim! Você tem as coordenadas.
+500	Acordou hoje com vontade de acabar com alguns piratas? Siga os Waypoints!
+501	Todas as naves deste setor devem ser destruídas!
+502	No último Waypoint está um criminoso à espreita. Acabe com ele!
+503	Ahh, o homem da coleta de lixo. Vamos!
+504	Minas são perigosas. Todas precisam ser destruídas!
+505	Agora você pode ficar rico! Há um bônus em cada asteróide.
+506	Siga pelos Waypoints até alcançar o comboio e destrua-o!
+507	Este comboio tem que chegar ao destino sem falta!
+508	Vamos Maxwell, tenho que sair já daqui. Leve-nos sãos e salvos para o último Waypoint.
+509	Alguns itens desta carga precisam chegar em seu destino totalmente sem arranhões.
+510	Destrua todos os canhões de bordo. Só depois disso poderei capturar a nave.
+511	Muito bem, Maxwell! Talvez você se torne um piloto algum dia.
+512	Nada mau para um humano. Talvez tenha novo trabalho para você em breve.
+513	Isso durou uma eternidade. Não importa, o que conta é o resultado!
+514	Aqui estão os Créditos. E agora deixe-me em paz!
+515	Dessa vez foi quase! Na próxima vez farei uma dedução!
+516	Anda, Maxwell! Tempo é dinheiro...
+517	Por que é que escolhi um piloto tão incapaz...
+518	Ei gatinha, o que acha de... oh, canal de rádio errado.
+519	Oh, em que é que eu me meti? Isso demora uma eternidade...
+520	Maxwell, isso ainda acaba hoje ou tenho que arranjar outro piloto?
+521	Maxwell, você me decepcionou. Parece que não vale o seu dinheiro!
+522	Rápido! Não te pago pra ficar passeando por aí...
+523	Olá Maxwell... ainda acordado?
+524	Ei, Maxwell, o que você está fazendo? Não te paguei pra dar uma voltinha...
+525	Mas eu preciso disto!?
+526	Pergunto-me se o dinheiro valeu todo esse estresse...
+527	O cara é pior que todos os Vossk deste setor juntos!
+528	É bom ter mais cuidado ao escolher clientes na próxima...
+529	Com um cara destes, tenho sorte em ainda estar vivo...
+530	Depois de cada missão, o jogo é salvo automaticamente.\nOs resultados do jogo podem ser carregados e guardados através do MENU.
+531	Só há hangar para equipar sua nave nas estações de comércio.
+532	Aqui você pode ver a sua nave com todas as armas e escudos instalados.
+533	O preço das mercadorias é determinado pelo nível tecnológico da Estação.
+534	Na Loja você pode comprar naves, armas e escudos.
+535	Aqui você encontra as missões atualmente disponíveis. Missões mais difíceis dão mais Créditos.
+536	Voos para outros quadrantes custam muitos Créditos. No entanto, lá poderá ganhar mais e há sempre surpresas à sua espera...
+537	Carregando. Por favor, aguarde.
+538	Ação Imediata
+539	Campanha nova
+540	Pular
+541	Nada mal, você explorou 10% da galáxia inteira.
+542	Você está chegando lá, pois já explorou 25% da galáxia.
+543	Legal! Você já explorou 50% da galáxia. Muito bem!
+544	Você sabe por onde andar! 75% da galáxia foi explorado.
+545	Inacreditável! Você conseguiu! 100%!! Você explorou a galáxia inteira. Agora em diante, você poderá viajar de graça!
+546	Você atingiu um novo nível. Nível
+547	A gangue Octopod ficaria orgulhosa de você. Você já conseguiu 100.000 créditos.
+548	Incrível! Com 500.000 Créditos você nunca mais vai precisar se preocupar com dinheiro.
+549	1.000.000 Créditos? Enquanto você for rico assim, você poderá negociar com todas as estações e planetas.
+550	Parabéns! Sua reputação está aumentando. Seu novo ranking é
+551	VENDER TUDO
+552	Modos de Jogo
+553	Campanha:\n\nSendo Keith T. Maxwell, você começará sua carreira como um mercenário, ganhando dinheiro através de missões oferecidas a você por diferentes facções. Seus clientes são os criminosos mais procurados, homens de negócios, a Aliança Terran e o Império Vossk. Use suas recompensas ou venda seus espólios para comprar naves melhores, armas  e equipamentos mais sofisticados e viaje para quadrantes desconhecidos.
+554	Esquerda
+555	Direita
+556	Cima
+557	Baixo
+558	Atirar
+559	Tiro Automático
+560	Trocar arma
+561	Turbo
+562	Mudar câmera
+563	Atenção: o jogo não poderá ser salvo. Não há espaço suficiente em disco.
+564	Música
+565	Efeitos Sonoros
+566	Volume
+567	Você não tem nenhuma arma equipadas. Você realmente quer deixar o hangar agora?
+568	Quer pular?
+569	Pressione
+570	ou
+571	para pular
+572	Trocar
+573	Menu Principal
+574	Desconhec.
+575	Salvando...
+576	Mais jogos
+577	Som
+578	O botão GRANDE é para atirar!
+579	Cancelar Venda
+580	Ligar Som?
+581	Quadrante
+582	Sistema
+583	Você deseja mesmo vender?
+584	Comprar Nave
+585	Você encontrou os seguintes itens nos destroços:
+586	Preço
+587	Classe da Nave
+588	Gerador do Escudo
+589	Turbo Carregado
+590	Escolha um campo para salvar. O último campo está reservado para a Retomada Rápida.
+591	Escolha um dos jogos gravados da lista.
+592	Não há um jogo gravado.
+593	Não há um jogo salvo nesse campo. Por favor, escolha outro campo ou inicie um novo jogo.
+594	RETOMADA RÁPIDA
+595	Controles de toque
+596	Controles do acelerômetro
+597	Girar
+598	Inclinação
+599	Layout da tela
+600	Casco
+601	Direcional virtual
+602	Atirar
+603	Seleção de Arma
+604	Tempo de missão
+605	Ao desmarcar 'Ativar toque', o direcional virtual é desligado e o controle por acelerômetro é ativado.
+606	Ativar toque
+607	Sensibilidade (toque)
+608	Sensibilidade (acel.)
+609	Calibrar (acel.)
+610	Carregar / Salvar o Jogo
+611	Segure o aparelho na posição desejada para jogar e pressione OK para calibrar o acelerômetro.
+612	Missões
+613	Continuar
+614	OK
+615	Viajar
+616	Não temos mais tempo! Use também o turbo!
+617	Maxwell, fala com Feknor dos Grey. A sua fama é honrosa. Talvez seja o homem indicado para uma missão difícil...
+618	Créditos restantes
+619	Míssil Pronto
+620	Retomada Rápida
+621	Não há nada na retomada rápida, comece uma nova campanha. Boa Sorte!
+622	Nesse modo você deve sobreviver a uma investida infinita de naves inimigas. A força de uma nave inimiga é indicada pela cor do seu marcador. Quanto tempo você vai durar?
+623	In this mode you will encounter enemy waves with increasing strength. Every killed enemy will grant you score points. Try to beat each wave within the given time limit to receive a score bonus.
+624	Novo recorde!
+625	Wave
+626	Bônus de tempo
+627	Arma melhorada!
+628	Míssil desbloqueado!
+629	Bom!
+630	Muito Bom!
+631	Ótimo!
+632	Inacreditável!
+633	Insira seu nome
+634	Colocação
+635	Recorde
+636	Pontuação
+637	Piloto de Testes
+638	Novato
+639	Mercenário
+640	Soldado
+641	Cavalo de Guerra
+642	Guerreiro de Elite
+643	Veterano
+644	Herói
+645	Lorde da Guerra
+646	Lenda
+647	Fim da versão lite!\nNa versão completa você encontrará:\n\n- A história completa\n- Centenas de planetas e estações para explorar\n- Modo sobrevivência com recordes\n- Muitas naves e equipamentos diferentes\n- Incontáveis horas de diversão
+648	Processando o Arquivo. Por favor, aguarde...
+649	Preparando Aproximação. Por favor, aguarde...
+650	Recorde
+651	Fácil
+652	Normal
+653	Difícil
+654	Força dos inimigos:
+655	Modo Sobrevivência
+656	Modo Investida
+657	Agilidade
+658	Sua posição
+659	Painel
+660	Ligar Orientação
+661	Toque
+662	Acelerômetro
+663	Você ainda não possui um motor de hiperespaço.
+664	Sua reputação é muito baixa.
+665	Você atingiu o limite de pontos.
+666	Míssil
+667	Carregar
+668	Guardar
+669	Como este jogo exige muito dos gráficos, recomendamos reiniciar o aparelho para limpar a memória antes de jogar. Divirta-se!
+670	Mira
+671	Comprar versão completa
+672	Baixar agora
+673	Talvez depois
+674	Vá à loja de aplicativos e baixe a continuação.
+675	Assistir a um vídeo
+676	Curtir o GoF no Facebook
+677	Curtir a Fishlabs no Facebook
+678	Inscrever-se no canal do YouTube
+679	Seguir-nos no Twitter
+680	Dar 5 estrelas na avaliação
+681	Ganhar créditos
+682	Grátis
+683	indisponível no momento
+684	já ganho
+685	Créditos insuficientes. Ganhe créditos jogando as missões.
+686	Obrigado! Seus créditos foram transferidos para sua conta. O jogo foi salvo.
+687	Ganhe créditos completando missões.
+688	Cancelar
+689	Aguarde.
+690	Compra cancelada
+691	Ocorreu um erro. Tente novamente mais tarde.

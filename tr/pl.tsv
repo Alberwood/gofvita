@@ -1,0 +1,692 @@
+0	Nowa gra
+1	Wczytaj grę
+2	Zapisz grę
+3	Opcje
+4	Pomoc
+5	O grze
+6	Wyjdź
+7	Audio
+8	Język
+9	Autoogień
+10	Odwróć ster.
+11	Deutsch
+12	English
+13	Français
+14	Español
+15	Türkçe
+16	Italiano
+17	Wł.
+18	Wył.
+19	Pauza
+20	Kontynuuj grę
+21	Sterowanie
+22	Kredyty
+23	Ogień (auto)\nZmiana broni\nForsaż\nPauza\nZmiana kamery
+24	© 2005-2010 Zaprojektowane i opracowane przez FISHLABS Entertainment GmbH, na silniku ABYSS® Game Engine. Galaxy on Fire™ i ABYSS® są zastrzeżonymi znakami towarowymi FISHLABS Entertainment GmbH. Wszelkie prawa zastrzeżone. Więcej informacji: www.galaxy-on-fire.com i www.fishlabs.net.\n\n\nAutorzy:\n\n-Dyrektor studia-\nChristian Lohr\n\n-Producent wykonawczy-\nMichael Schade\n\n-Kierownik sprzedaży-\nAndreas Stecher\n\n-Dyrektor techniczny-\nMarc Hehmeyer\n\n-Dyrektor artystyczny-\nMarc Nagel\n\n-Główny programista-\nHans-Christian Kühl\nLars Berger\n\n-Dodatkowe programowanie-\nAndreas Lenz\n\n-Projekt 3D-\nMarco Unger\n\n-Pomysł-\nHans-Christian Kühl\nUwe Wütherich\n\n-Dodatkowa grafika-\nJeremias Hohn\nFredrik Ueberle\n\n-Muzyka-\nAnders Köpping\n\n-Podziękowania-\nThies Ebell\nDaniel Maslanka\nStefan Görlich\nWaldemar Seng\nDominik Haslinger\nEphraim Hohn\nPeter Iwanowitsch\nMartin Wannowius\nDirk John
+25	- BRAK -
+26	Nadpisać tę grę?
+27	Gra zapisana.
+28	Wczytać grę i odrzucić bieżącą?
+29	Zacząć nową grę i odrzucić bieżącą?
+30	Na pewno wyjść?
+31	Gra wczytana.
+32	Icarus
+33	Icarus to starszy statek zaprojektowany przez Terran. Jako zwiadowca ma lekkie uzbrojenie i małą ładownię, ale jest bardzo zwrotny.
+34	Wraith
+35	Wraith, konstrukcja Nivelian, ma doskonale wyważone lekkie i ciężkie uzbrojenie, średnią ładownię i bardzo dużą zwrotność.
+36	Gryphon
+37	Gryphon, zaprojektowany do dalekich misji, otrzymał ciężkie uzbrojenie i stał się potężnym bombowcem. Ma gruby pancerz i dużą ładownię, ale słabo manewruje.
+38	Draaken
+39	Ciężko uzbrojony bombowiec Leonid Draaken stworzono do najcięższych walk. Gruby pancerz i duża ładownia czynią go ruchomą fortecą, lecz manewruje słabo.
+40	Zephyr
+41	W swojej klasie kanonierka Zephyr nie ma sobie równych. Ciężkie uzbrojenie i pancerz rekompensują małą ładownię i średnią zwrotność.
+42	Centaur
+43	Ta zmodyfikowana kanonierka ma pokaźny arsenał i przestronną ładownię. Wadą są przeciętny pancerz i umiarkowana zwrotność.
+44	Hawk
+45	Standardowy myśliwiec floty Terran. Tani w produkcji, używany głównie w eskadrach. Mała ładownia, solidne uzbrojenie, lekka konstrukcja i świetna zwrotność.
+46	Phantom
+47	Zmodyfikowany myśliwiec Terran klasy Hawk. Część pancerza i ładowni usunięto pod rozbudowane uzbrojenie. Bardzo mocny, ale i bardzo podatny na zniszczenie.
+48	H'soc
+49	Myśliwiec Vossk z nowoczesnymi torpedami. Podobnie jak statki Grey ma bardzo gruby pancerz. Pojawia się w dużych eskadrach i stanowi poważne zagrożenie.
+50	Vol Noor
+51	Zwiadowca Vol Noor z floty Grey został niedawno dostosowany do ludzkich pilotów. Jest zwrotny, a jego pancerz z podzespołów Grey przewyższa nawet ciężkie bombowce Terran. Mimo małych rozmiarów ma niezłe uzbrojenie, lecz ładownia jest mała.
+52	Laser
+53	Plazma
+54	Foton
+55	Rakieta
+56	Termo
+57	Tarcza
+58	Towar
+59	Zwiad.
+60	Myśl.
+61	Kanonierka
+62	Bombowiec
+63	Wstecz
+64	Galaxy on Fire
+65	Misje
+66	Misje
+67	Kosmos
+68	Odprawa
+69	Nazwa
+70	Mieszkańcy
+71	Trudność
+72	Nagroda
+73	Przyjmij
+74	Kupno tego statku oznacza sprzedaż obecnego z całą bronią i ładunkiem.
+75	Cena
+76	Saldo
+77	Reszta
+78	Kup
+79	Ludność
+80	Poziom tech.
+81	Handel
+82	Tak
+83	Nie
+84	Koszt lotu
+85	Planeta
+86	Stacja
+87	Obraż.
+88	Szybkostrz.
+89	Pojemność
+90	Ładowanie
+91	Uzbrojenie
+92	Pancerz
+93	Ładownia
+94	Sprzed.
+95	Hangar
+96	Status
+97	Wstecz
+98	Menu
+99	STATEK
+100	BROŃ
+101	GENERATOR
+102	STATKI
+103	GENERATORY
+104	- BRAK -
+105	Reputacja
+106	Czas gry
+107	Zestrz.
+108	Mapa
+109	Dalej
+110	Misja
+111	Wstecz
+112	Dalej
+113	Start
+114	Statek
+115	Towar
+116	Sklep
+117	Za mało kredytów.
+118	kupiono.
+119	sprzedano.
+120	zamont.
+121	Misja wykonana!
+122	Mercury
+123	Laser elektronowy, standardowa broń myśliwców Terran. Niezbyt mocny, ale szybkostrzelny, dobry na małe, ruchome cele.
+124	Onyx
+125	Ulepszony laser Terran z rezonatorem optycznym. Duża koncentracja energii i niezła siła przebicia.
+126	Omega
+127	Laser dużej mocy oparty na technologii Nivelian. Kryształowa soczewka zapewnia idealne skupienie energii. Duża siła ognia i szybkostrzelność.
+128	Orca
+129	Rakieta wybuchowa Terran z silnym ładunkiem, lecz wolna. Dobra na duże, nieruchome cele.
+130	Styx
+131	Samonaprowadzający pocisk bliźniaczy z części Grey, średnio szybki. Mały ładunek dla większej zwrotności. Skuteczny przeciw lekkim, ruchliwym wrogom.
+132	Thor
+133	Ulepszony samonaprowadzający pocisk Terran. Większa prędkość i ogromna siła wybuchu. Jedna z najgroźniejszych broni floty Terran.
+134	Proton
+135	Lekki generator tarczy dla myśliwców i zwiadowców Terran. Wytrzymuje lekkie walki i zderzenia.
+136	Titan
+137	Tarcza średniej mocy z lepszą autoregeneracją. Niezbędna w dłuższych misjach i walkach.
+138	Atlas
+139	Wydajna tarcza z szybką autoregeneracją. Standard w bombowcach i kanonierkach.
+140	Xenon
+141	Podwójne działo fotonowe. Duży zasięg i skuteczność, ale jak każda broń fotonowa długo się ładuje.
+142	Argon
+143	Działo fotonowe z jedną lufą. Układ soczewek zwiększa siłę przebicia, ale wydłuża ładowanie.
+144	Iridium
+145	Podwójne działo fotonowe, ulepszony Xenon i najnowocześniejsza broń wiązkowa. Niespotykany zasięg i skuteczność, lecz ogromna ilość energii wydłuża ładowanie.
+146	Helios
+147	Działo cząsteczek termicznych. Znane z szerokiego rozrzutu i ogromnej szybkostrzelności. Tania broń do walki z bliska.
+148	Nemesis
+149	Ulepszone działo termiczne Helios. Większa siła przebicia dzięki silnie naładowanym nanocząstkom.
+150	Hydra
+151	Termiczne działo trzeciej generacji z ulepszonymi nanocząstkami. Maksymalna siła ognia i szybkostrzelność.
+152	Elektronika
+153	Podzespoły elektroniczne. Szukane na planetach o niskiej technologii.
+154	Leki
+155	Sprzęt medyczny i leki osiągają najwyższe ceny na słabo rozwiniętych obszarach galaktyki.
+156	Klejnoty
+157	Towary luksusowe osiągają najwyższe ceny niemal na wszystkich stacjach.
+158	Ogniwa
+159	Ogniwa energii to jedno z najpowszechniejszych źródeł zasilania w galaktyce. Duży popyt na bardziej rozwiniętych stacjach.
+160	Nanotech
+161	Nanotechnologia szybko rozprzestrzenia się po galaktyce. Interesuje głównie regiony o wysokim poziomie technologii.
+162	Chemia
+163	Chemikalia to surowiec poszukiwany na wszystkich stacjach, zwłaszcza w rozwiniętych technicznie rejonach.
+164	Odpady
+165	Niezbędny surowiec dla wysoko rozwiniętych regionów galaktyki.
+166	Vulcan
+167	Lekkie podwójne działo o dużej szybkostrzelności, typowe dla plazmowej broni Terran i lepsze od zwykłych laserów.
+168	Meteor
+169	Podwójne działo plazmowe z większym zasobem energii. Lepsze dzięki specjalnym częściom Leonid.
+170	Anubis
+171	Zmodyfikowane podwójne działo plazmowe z maksymalną energią, stałą szybkostrzelnością i zasięgiem. Ulubiona broń elitarnych oddziałów Terran.
+172	Noum'ssk
+173	Broń Vossk podobna do plazmy Terran, jedna z najpowszechniejszych szybkostrzelnych broni w Imperium Vossk.
+174	Ngook
+175	Odpowiednik laserów Terran o podobnej energii i szybkostrzelności. Standardowa broń myśliwców Vossk.
+176	Ghe'msk
+177	Pocisk wybuchowy. Nowość floty Vossk z dotąd niesyntetyzowanym ładunkiem. Szybko się przeładowuje i niszczy wszystko, ale jest rzadki.
+178	W czwartym tysiącleciu Terranie toczą wojnę międzyplanetarną z Vossk.
+179	Oprócz Vossk w galaktyce żyją inne obce rasy, jedne w sojuszach, inne prawie nieznane...
+180	Stacja Eden Prime, 3587 r.
+181	Przybycie krążownika Terran SS Ulysses.
+182	Na pokładzie Keith T. Maxwell. Po honorowym odejściu z floty admirał Smith daje mu własny statek.
+183	Od teraz Keith będzie żył jak najemnik...
+184	Witaj w Eden Prime, panie Maxwell. Jestem por. Christine Hammond.
+185	Miło mi. Czym zasłużyłem na takie powitanie?
+186	Admirał Smith kazał pokazać panu nowy statek. Proszę za mną do hangarów.
+187	To ten? Ładna blaszanka...
+188	Icarus, zwiadowca klasy II. Inne statki i sprzęt kupisz w SKLEPIE w każdej chwili.
+189	Jeśli starczy kredytów...
+190	Dla byłych pilotów floty jest mnóstwo zleceń, zwykle dobrze płatnych. Zwłaszcza samobójczych...
+191	Mam nadzieję. A co z łupami?
+192	Skoro pytasz... ładunek z kosmosu sprzedasz w dziale ŁADUNEK.
+193	Dobra. Jakoś sobie poradzę.
+194	Świetnie. To teraz lot próbny.
+195	Najwyższy czas. Zobaczmy, co ta maleńka potrafi...
+196	Dobrze, por. Hammond, ruszamy.
+197	Dobrze, za mną do pierwszego punktu. I mów mi Christine.
+198	Punkty trasy to żółte znaczniki na ekranie.
+199	Każde zderzenie lub trafienie osłabia tarczę. Gdy się skończy, będzie źle.
+200	Dobrze. Do następnego punktu. Uważaj na asteroidy!
+201	Statek może mieć kilka rodzajów broni.
+202	Miga przycisk poniżej: przełącza zainstalowane bronie.
+203	Przycisk ognia strzela z bieżącej broni. Dotknij dwa razy, by włączyć ogień automatyczny.
+204	Sojusznicy są zielone. Twoja broń ich nie zrani.
+205	Ostatni punkt! Przycisk dopalacza chwilowo przyspiesza statek.
+206	Widzisz czerwone cele? Zestrzel je wszystkie. Ich energia jest pod nimi.
+207	To był ostatni. Skończyliśmy?
+208	Tak, wracaj na stację. Życzę powodzenia i do zobaczenia w jednym kawałku.
+209	Jeśli wolisz bez odwróconego sterowania, zmienisz to w Opcjach.
+210	Jeśli masz rakiety, odpalisz je przyciskiem poniżej bez zmiany broni.
+211	A, obiekty poza polem widzenia są pokazane na brzegu ekranu.
+212	Dzięki temu zawsze masz dobry ogląd sytuacji.
+213	Maxwell, co za niespodzianka! Ile lat!
+214	Vlad Borsikov, najgorszy typ we flocie. Nigdy go nie znosiłem...
+215	Mam dla ciebie idealną robotę: oczyść nasz korytarz z latających wraków.
+216	Nie sądzę...
+217	Zrób to przed następnym konwojem, a dostaniesz nagrodę.
+218	Oby wkrótce trafiły się lepsze zlecenia.
+219	Masz dwie minuty, Maxwell. Nie zawiedź mnie!
+220	Świetnie, jakbyś się do tego urodził. Kredyty czekają.
+221	Panie Maxwell?
+222	Wspaniale, coraz lepiej. Co to za klaun...
+223	Jestem Bolar Nobloon. Zawieziesz mnie na Phoebos?
+224	Co? Phoebos? Tam roi się od Vossk.
+225	To ważne. Dam 2800 kredytów.
+226	No to rozmawiamy. Kiedy lecimy?
+227	Teraz! Spieszę się. Musimy zdążyć, zanim interes przepadnie.
+228	Chodźmy, Maxwell, punkty zaprowadzą nas na Phoebos.
+229	Hm... co to za czerwone punkty na radarze?
+230	Poddać się Imperium Vossk!
+231	To się nazywa kłopoty, Bolar.
+232	Otwórz oko, Bolar. Jesteśmy.
+233	Było blisko. Straszni ci Vossk. Polecę cię.
+234	Przyda mi się drink. Do następnego razu...
+235	Nie wiem, czy damy radę wszystkim... uciekaj, jeśli trzeba!
+236	Mało czasu! Użyj też dopalacza!
+237	Miło znów zobaczyć kogoś z dwiema nogami i głową. Może ubijemy interes...
+238	Zależy. Z kim mam przyjemność?
+239	John Washington. Mów mi Doc.
+240	Dobra, Doc. Co jest?
+241	Potrzebuję eskorty dla mojego statku do Tortugi. Płacę 3000 kredytów. Po drodze mogą być kłopoty.
+242	Tortuga, kryjówka piratów. Ryzyko kosztuje. Powiedzmy 4500?
+243	Zgoda. Ale zadbaj, żeby nie było świadków.
+244	Podejrzany typ. Pewnie znów dostawa broni dla banitów...
+245	Ładunek musi dotrzeć. Liczę na ciebie.
+246	Myśliwce Vossk!! Pomóż mi, Maxwell!
+247	Spokojnie, Doc, mam wszystko pod kontrolą.
+248	Znam swoje szczęście, to nie były ostatnie...
+249	Gdybyś znał moje szczęście, nigdy byś mnie nie wynajął.
+250	Ktoś bardzo chciał naszego ładunku, Washington.
+251	Ty rób swoje, ja zrobię swoje...
+252	Psst... hej, Keith!
+253	Christine! Co robisz w kryjówce piratów? Dziwne miejsce na urlop.
+254	Keith, nikt na Tortudze nie może wiedzieć, że jestem z floty. Rozkaz admirała Smitha.
+255	Brzmi poważnie. Co tu się dzieje?
+256	Mamy przechwycić konwój z bronią Vossk koło Vega 15. Dostawę trzeba zatrzymać, bo będzie masakra.
+257	Czyli jestem przyjęty?
+258	Brakuje nam doświadczonego pilota. Przygotuj się do startu.
+259	Dobra, Keith, mało czasu. Za nami!
+260	Por. Hammond, kto to jest ten Maxwell? Walczył kiedyś?
+261	Dość, by umieć przełączyć się na prywatny kanał.
+262	Eee... przepraszam, sir!
+263	To zapowiada się zabawnie...
+264	Mam ich na ekranie. Ogień na eskortę, transportowce później.
+265	Przyjąłem.
+266	Transportowiec zniszczony. Tak trzymaj!
+267	Dobra robota, Keith! Admirał Smith będzie zadowolony.
+268	Przyjemność, Christine.
+269	Panie Maxwell, tu Brent Snocom, oficer bezpieczeństwa floty.
+270	Co do tej dziewczyny z zeszłej nocy, mogę wyjaśnić, Snocom...
+271	Jaka?
+272	Eee... co? Nie wiem, o czym mówisz.
+273	Mówiłeś coś o kobiecie.
+274	Ja? Nie, nie ja.
+275	...
+276	No więc... masz coś dla mnie?
+277	Mamy szpiega, Corsair Lockwood. Ucieka naszym tajnym statkiem.
+278	Rozumiem...
+279	Dlatego zwracamy się do ciebie. Statek nie może wpaść w ręce wroga. Zniszcz go, jeśli trzeba.
+280	Już lecę...
+281	Ostatnio Lockwooda widziano na pobliskim polu asteroid.
+282	Jest tam...
+283	Lockwood, poddaj się, a nikt nie zginie.
+284	Ha! Jak mnie chcecie, przyjdźcie po mnie.
+285	Stop! Stop! Poddaję się!
+286	Dziękuj, że uratowałem ci życie i zabiłem zdrajcę.
+287	Ten człowiek właśnie się poddał, komandorze...
+288	Rozkaz brzmiał: zniszczyć statek, Maxwell.
+289	Dziwne. Chyba nie chodziło tylko o statek...
+290	Miło pana widzieć, panie Maxwell. Nazywają mnie Mkkt Bkkt.
+291	Wcale się nie dziwię.
+292	Co?\nZresztą. Proszę o eskortę moich statków do Isinor 12. Wiozą bardzo wrażliwe towary.
+293	Rozumiem, banda Octopodów... znów pełna kradzionych towarów.
+294	Mylisz się; wszystko jest legalne i bez zarzutu...
+295	Dobra, twoje interesy mnie nie obchodzą, byle władze nie robiły problemów...
+296	Wszystko spokojnie, łatwy zarobek...
+297	Panie Maxwell, wykrywam sygnały statków Vossk. Zbliżają się szybko.
+298	Cholera, robi się ostro: myśliwce Vossk i krążownik...
+299	Dopilnuj, żeby przynajmniej jeden mój statek dotarł!
+300	Udało się! Gratulacje!
+301	Hmm... Vossk są coraz agresywniejsi. Coś się szykuje.
+302	Keith, namierzyliśmy krążownik dowódcy Vossk. Jest unieruchomiony.
+303	No i? Mam go naprawić?
+304	Wręcz przeciwnie. Moja eskadra potrzebuje wsparcia przy zdobyciu statku. Chcemy dowódcę żywego.
+305	Krążownik... jak mocno uzbrojony?
+306	Działa fotonowe. Trzeba zniszczyć wszystkie, by wejść na pokład.
+307	To wszystko? Zaczynajmy.
+308	Keith, spróbujemy odciągnąć ogień. Wyeliminuj działa stałe. Powodzenia...
+309	Ale kolos. Przyda się szczęście...
+310	Świetnie, statek jest nasz.
+311	Maxwell, tu Feknor z Grey. Słyszałem o tobie wiele dobrego. Może nadasz się do trudnej roboty...
+312	Jestem twój. O co chodzi?
+313	Dopilnuj, by moje cztery statki dotarły do Opos. Trasa konwoju biegnie przez terytorium Vossk.
+314	Oho, to będzie drogie!
+315	Zapłacę 4000 kredytów za każdy statek, który dotrze do Opos. Walka jest pewna.
+316	Czyli 16 000 kredytów. Płacisz z góry?
+317	Mam nadzieję, że latasz choć w połowie tak dobrze, jak obiecujesz...
+318	Przygotuj się, mam wrogie statki na ekranie.
+319	Czekaj... To nie Vossk!
+320	To zmodyfikowane statki Terran. Atakują!
+321	Dobra robota, Maxwell. Ale kim byli napastnicy?
+322	Wygląda na bandę piratów. To nietypowe na terytorium Vossk. Ci banici chyba z nimi współpracują.
+323	Maxwell, tu admirał Smith. Miło cię znów słyszeć. Potrzebujemy pomocy.
+324	Ostatnio często to słyszę. Moje stawki wzrosły.
+325	Myślisz, że możesz się targować?
+326	Tak sądzę. Zobaczymy, ile to warte dla Vossk.
+327	...\nZmieniłeś się, Maxwell. Na gorsze.
+328	Spokojnie, admirale, nie zmienię łatwo stron...
+329	Mam nadzieję. Nie przysparzaj sobie więcej wrogów.
+330	...\nW czym mogę pomóc, admirale?
+331	Sąsiednia stacja sojuszników Nivelian jest atakowana przez silne siły Vossk. Potrzebujemy każdego.
+332	Długo czekałem na wielki atak...
+333	Masz go. Wysłano kilka eskadr i krążowników. Nie traćcie czasu.
+334	Panie Maxwell, tu Botom Krant, dowódca stacji Nivelian.
+335	Nie utrzymamy się długo. Skup się na krążownikach, ich broń to dla nas największe zagrożenie.
+336	Zrobię, co w mojej mocy.
+337	Hej Keith, miła niespodzianka! Biorę myśliwce.
+338	Christine! Miło cię widzieć. Uważaj.
+339	Załatwione. Nivelian są ci wdzięczni.
+340	Dostali nauczkę, ale to nie jedyne zagrożenie; myślę o banitach.
+341	Dotąd wiadomo, że współpracują z Vossk. Ale podejrzewam, że to coś więcej...
+342	Terranie, tu Nartok Brek, wódz klanu Vossk. Nikt nie może znać naszej rozmowy. Dajesz słowo honoru?
+343	Czemu miałbym od razu nie zgłosić cię oficerowi bezpieczeństwa?
+344	Wysłuchaj mnie, zanim zrobisz coś, czego pożałujesz.
+345	Dobrze, czego chcesz?
+346	Jeden z naszych dowódców spiskuje z oficerem Terran i piratami, których zwiecie banitami.
+347	Więc to prawda... mów dalej, Nartok.
+348	Za ten haniebny czyn musimy go zgładzić. Terranin to dobry wybór. Najlepsza zasadzka jest w mgławicy Yarapu.
+349	Zajmę się tą sprawą.
+350	Wgrałem współrzędne kryjówki krążownika. Powodzenia!
+351	No, załatwione.
+352	Dziękuję, Terranie. A zdrajca w waszych szeregach to twój dawny znajomy.
+353	Agentka floty, por. Hammond, już go tropi. Skontaktuje się z tobą. Żegnaj.
+354	Hmm... eskorta. Byłoby za łatwo...
+355	Keith, Vlad Borsikov to szef banitów. Atakował transporty.
+356	Tak myślałem. Kolejny powód do nienawiści!
+357	Jako dowódca z łatwością zacierał ślady. To on zlecił Lockwoodowi kradzież tajemnic wojskowych.
+358	Rozumiem. Sprzedał łupy Vossk, ale już nie ma tam przyjaciół.
+359	Ma jeszcze bandę piratów. Zabarykadowali się na stacji banitów.
+360	Dobrze, widzę, że masz wsparcie.
+361	Tak, ale stację chroni pole minowe. Trzeba je oczyścić przed atakiem.
+362	Dobra, na co mam uważać?
+363	Miny aktywują się, gdy się zbliżysz. Dopiero wtedy da się je zestrzelić. Jak nie trafisz, wybuchną...
+364	Brzmi jak misja samobójcza. Wchodzę!
+365	Obrona wyłączona...
+366	Świetnie, Keith! Zabierz nas przy następnym punkcie, resztę zrobimy razem.
+367	Jesteście! Dobrze, możemy zaczynać!
+368	Nic się już nie rusza. Ciekawe, gdzie podział się Vlad.
+369	Por. Hammond, zostaniemy tu i zabezpieczymy sektor.
+370	Dobrze. Chodźmy, Keith, Vlad nie mógł uciec daleko.
+371	Coś mam na ekranie. To on!
+372	Osłaniaj!
+373	Christine, czekaj...
+374	Ambitna agentka Hammond. Kto leci zbyt wysoko, może spalić skrzydła...
+375	Nie!! Christine!!!
+376	Do zobaczenia, Maxwell...
+377	Vlad... Teraz za to zapłacisz...
+378	Maxwell... przykro mi z powodu Christine. Wielka strata dla floty.
+379	Flota... Co mnie obchodzi flota!
+380	Rozumiem twój ból, Maxwell. Straciłem wielu dobrych pilotów...
+381	Dla ciebie Christine była zwykłym żołnierzem...
+382	Maxwell, proszę...
+383	Nie chcę współczucia, admirale. Powiedz, gdzie jest Vlad!
+384	Namierzyliśmy Vlada i banitów przy Novaterra. Trzeba ich zneutralizować. Wesprzesz nasze eskadry?
+385	Możecie na mnie liczyć...
+386	Odgońcie banitów, Maxwell! My ustalimy położenie Vlada.
+387	Mamy namiar na Vlada! Wszystkie jednostki do ataku!
+388	Przepraszam, admirale, to sprawa osobista... Vlad jest mój!
+389	...\nRozumiem. Maxwell... powodzenia!
+390	Wreszcie znów się spotykamy! Ta galaktyka jest za mała dla nas obu!
+391	Nie gadaj, Borsikov! Jesteś trupem!
+392	To za Christine! Smaż się w piekle!
+393	Maxwell, oddałeś flocie wielką przysługę. Chciałbym cię znów mieć u nas.
+394	Z szacunkiem, admirale, sam wybieram swoją drogę.
+395	Spodziewałem się tego.
+396	W dalszej drodze przez galaktykę przyda ci się napęd nadprzestrzenny.
+397	Otworzy ci wszystkie kwadranty. Powodzenia, Maxwell. Uważaj na siebie!
+398	Koniec gry
+399	Odblokowano tablicę misji i mapę gwiezdną.
+400	Jeszcze raz?
+401	zniszczony.
+402	Konwój zniszczony.
+403	Koniec czasu.
+404	Terran
+405	Vossk
+406	Occular
+407	Multipod
+408	Leonid
+409	Grey
+410	Nivelian
+411	Ceti
+412	Cyborg
+413	Outlaw
+414	Typ
+415	Poz.
+416	Nieznany
+417	Zdolny
+418	Szanowany
+419	Podziwiany
+420	Osławiony
+421	Groźny
+422	Bohater
+423	Chwalebny
+424	Legendarny
+425	Klient
+426	Przedst. handlowy
+427	Handlarz organami
+428	Handlarz bronią
+429	Przemytnik
+430	Handlarz niewolnikami
+431	Aktor
+432	Muzyk
+433	Poborca podatków
+434	Turysta
+435	Reporter
+436	Księgarz
+437	Alfons
+438	Zabójca
+439	Oficer
+440	Inspektor
+441	Urzędnik
+442	Szam.
+443	Wódz klanu
+444	Alfons
+445	Handlarz narkotyków
+446	Łup
+447	Bez łupu
+448	Ładownia pełna
+449	Twój statek nie obsłuży tej broni.
+450	Taka broń jest już zamontowana. Najpierw ją sprzedaj!
+451	Masz już generator tarczy. Najpierw go sprzedaj!
+452	Zemsta
+453	Piraci
+454	Walka
+455	Poszukiwany
+456	Złom kosmiczny
+457	Pole minowe
+458	Asteroidy
+459	Eskorta
+460	Przechwycenie
+461	Pasażer
+462	Dostawa
+463	Pojmanie
+464	Zlecenie na zabójstwo. Lukratywne, ale wątpliwe. Najtrudniej znaleźć właściwy statek.
+465	Znajdź i zniszcz wszystkie statki piratów w sektorze. Atakują głównie w szykach i są bardzo agresywne.
+466	Znajdź i zniszcz wszystkie wrogie formacje myśliwców w sektorze.
+467	Znajdź i zlikwiduj dezerterów i poszukiwanych przestępców. Najtrudniej znaleźć właściwy statek.
+468	Oczyść korytarz kosmiczny z wraków i śmieci w limicie czasu. W sektorze spodziewaj się piratów.
+469	Oczyść pole minowe. Spodziewaj się piratów.
+470	Niszcz asteroidy w limicie czasu. Wypłata zależy od liczby zniszczeń.
+471	Eskortuj konwój przez wrogi teren. Min. jeden statek musi dolecieć cały.
+472	Przechwyć i zniszcz konwój. Spodziewaj się eskorty myśliwców.
+473	Lot z pasażerem przez wrogie terytorium. Najważniejsze to dotrzeć do celu, czasem w limicie czasu.
+474	Dostawa przez wrogie terytorium. Najważniejsze to dotrzeć do celu, czasem w limicie czasu.
+475	Wyeliminuj stałe działa okrętu bojowego. Spodziewaj się eskorty myśliwców.
+476	Brak dostępnych misji
+477	Dziękuję, panie Maxwell. Kredyty zostaną przelane od razu.
+478	Dobra robota! Polecę cię.
+479	Widzę, że się udało. Gratulacje, panie Maxwell!
+480	Doskonale. Powinniśmy częściej robić interesy.
+481	Wreszcie ktoś, kto zna się na rzeczy. Dobra robota!
+482	Witam, panie Maxwell, pomogę w tej misji.
+483	Keith Maxwell? Zaszczyt walczyć u twego boku. Do dzieła!
+484	Jestem do dyspozycji, sir!
+485	Panie Maxwell, jestem z panem!
+486	We dwóch jesteśmy silniejsi. Może pan liczyć na skrzydłowego.
+487	Zrób to szybko i czysto, a dobrze zapłacę.
+488	Powodzenia, panie Maxwell. Czekam na dobre wieści.
+489	No to pokaż, co umiesz.
+490	Czas to pieniądz, panie Maxwell. Do dzieła.
+491	Jesteśmy na miejscu. Odtąd radzisz sobie sam. Powodzenia!
+492	Wid.
+493	Info
+494	Lojalność
+495	Łapówki
+496	odkryty
+497	Oszust
+498	Brak danych
+499	Zdejmij go ze mnie! Masz współrzędne.
+500	Masz ochotę pozbyć się piratów? Leć za punktami trasy!
+501	Wszystkie statki w sektorze zniszczyć!
+502	W ostatnim punkcie czai się poszukiwany. Załatw go!
+503	A, śmieciarz. Lecimy!
+504	Miny są groźne. Trzeba zniszczyć wszystkie!
+505	Teraz się wzbogacisz! Premia za każdą asteroidę.
+506	Leć za punktami do konwoju i zlikwiduj go!
+507	Ten konwój musi dotrzeć na miejsce!
+508	Ruszaj, Maxwell, muszę uciekać. Zawieź nas do następnego punktu.
+509	Na pokładzie jest towar, który musi przejść sektor bez szwanku.
+510	Zniszcz wszystkie stałe działa! Dopiero wtedy przejmę statek.
+511	Brawo, Maxwell! Może kiedyś zostaniesz pilotem.
+512	Nieźle jak na człowieka. Może wkrótce znów coś dla ciebie mam.
+513	To trwało wieki. Ważny jest wynik!
+514	Oto kredyty. A teraz zostaw mnie w spokoju!
+515	Było blisko! Następnym razem potrącę!
+516	Szybciej, Maxwell! Czas to pieniądz...
+517	Czemu wybrałem tak niezdarnego pilota...
+518	Hej, mała, a może... och, zły kanał.
+519	W co ja się wpakowałem? To trwa wieki...
+520	Maxwell, wreszcie dziś czy szukać innego pilota?
+521	Maxwell, zawiodłem się. Chyba nie jesteś wart swej ceny!
+522	Szybciej! Nie płacę za włóczenie się...
+523	Cześć, Maxwell... jeszcze nie śpisz?
+524	Maxwell, co robisz? Nie płaciłem za przejażdżkę...
+525	Czemu zawsze sam sobie to robię?
+526	Ciekawe, czy ten stres był wart pieniędzy...
+527	Gorszy niż wszyscy Vossk w sektorze razem!
+528	Następnym razem uważniej dobiorę klientów...
+529	Z takim na karku to cud, że żyję...
+530	Gra zapisuje się automatycznie po każdej misji.\nZapis i odczyt w MENU.
+531	Hangar jest tylko na stacjach handlowych.
+532	Tu widzisz swój statek z całą zamontowaną bronią i tarczami.
+533	Cenę towarów określa poziom technologiczny stacji.
+534	W sklepie kupisz statki, broń i tarcze.
+535	Tu są dostępne misje. Trudniejsze dają więcej kredytów.
+536	Lataj do innych kwadrantów po większe zarobki i lepszą broń. Pilnuj prestiżu, bo zapłacisz mnóstwo łapówek.
+537	Wczytywanie. Czekaj.
+538	Szybka gra
+539	Nowa kampania
+540	Pomiń
+541	Nieźle, zbadałeś 10% galaktyki.
+542	Idzie ci, zbadano już 25% galaktyki.
+543	Świetnie! Zbadano już 50% galaktyki. Tak trzymaj!
+544	Znasz się! Zbadano 75% galaktyki.
+545	Niewiarygodne! 100%!! Zbadałeś całą galaktykę. Odtąd podróżujesz za darmo!
+546	Nowy poziom. Poziom
+547	Gang Octopod byłby dumny. Masz już 100.000 kredytów.
+548	Niesamowite! Z 500.000 kredytów nie musisz się martwić o pieniądze.
+549	1.000.000 kredytów? Z takim majątkiem handlujesz na wszystkich stacjach i planetach.
+550	Gratulacje! Rośnie twoja reputacja. Nowa ranga:
+551	SPRZEDAJ WSZ.
+552	Tryby gry
+553	Kampania:\n\nJako Keith T. Maxwell zaczniesz karierę najemnika, zarabiając na misjach różnych frakcji. Klienci to poszukiwani przestępcy, biznesmeni, Sojusz Terran i Imperium Vossk. Za nagrody lub łupy kupuj lepsze statki i broń i lataj do nieznanych kwadrantów.
+554	Lewo
+555	Prawo
+556	Góra
+557	Dół
+558	Ogień
+559	Autoogień
+560	Zmień broń
+561	Turbo
+562	Zmień kamerę
+563	Uwaga: nie można tworzyć zapisów. Brak miejsca w pamięci.
+564	Muzyka
+565	Efekty dźw.
+566	Głośność
+567	Nie masz uzbrojenia. Na pewno opuścić hangar?
+568	Pominąć?
+569	Naciśnij
+570	lub
+571	by pominąć
+572	Zmień
+573	Menu główne
+574	Nieznany
+575	Zapisywanie...
+576	Więcej gier
+577	Audio
+578	DUŻY przycisk służy do strzelania!
+579	Anuluj sprzedaż
+580	Audio wł.?
+581	Kwadrant
+582	System
+583	Na pewno sprzedać?
+584	Kup statek
+585	W szczątkach znaleziono:
+586	Cena
+587	Klasa statku
+588	Generator tarczy
+589	Turbo gotowe
+590	Wybierz slot zapisu. Ostatni to AUTOZAPIS.
+591	Wybierz zapis z listy.
+592	Wybrany slot jest pusty.
+593	Slot pusty. Wybierz inny lub zacznij nową kampanię.
+594	AUTOZAPIS
+595	Sterowanie: dotyk
+596	Sterowanie przechyłem
+597	Obrót
+598	Przechył
+599	Układ ekranu
+600	Kadłub
+601	Pad wirtualny
+602	Ogień
+603	Wybór broni
+604	Czas misji
+605	Wyłączenie 'Dotyku' wyłącza pad wirtualny i włącza sterowanie przechyłem.
+606	Włącz dotyk
+607	Czułość (dotyk)
+608	Czułość (przech.)
+609	Kalibruj (przech.)
+610	Wczytaj / Zapisz
+611	Trzymaj urządzenie w wygodnej pozycji i naciśnij OK, by skalibrować.
+612	Zlecenia
+613	Wznów
+614	OK
+615	Lot
+616	Brak czasu! Użyj też dopalacza!
+617	Maxwell, tu Feknor z Grey. Znam twoją sławę. Może nadasz się do trudnej roboty...
+618	Pozostałe kredyty
+619	Rakieta gotowa
+620	Wczytaj autozapis
+621	Brak autozapisu, zacznij nową kampanię. Powodzenia!
+622	Przetrwaj nieskończony napór wrogich statków. Każdy zabity wróg daje punkty i wytrzymałość. Siłę wroga wskazuje kolor znacznika. Jak długo wytrzymasz?
+623	Fale wrogów coraz silniejsze. Każdy zabity wróg daje punkty. Pokonaj falę w limicie czasu, by dostać bonus.
+624	Nowy rekord!
+625	Fala
+626	Bonus czasu
+627	Lepsza broń!
+628	Odblokowano rakietę!
+629	Ok!
+630	Super!
+631	Brawo!
+632	Niesamowite!
+633	Wpisz imię
+634	Miejsce
+635	Rekord
+636	Wynik
+637	Pilot testowy
+638	Rekrut
+639	Najemnik
+640	Żołnierz
+641	Wyga
+642	Elita
+643	Weteran
+644	Heros
+645	Wódz wojenny
+646	Ikona
+647	Koniec wersji lite!\nW pełnej wersji czeka cię:\n\n- Cała fabuła\n- Setki planet i stacji\n- Tryb przetrwania z rekordami\n- Wiele statków i wyposażenia\n- Niezliczone godziny zabawy
+648	Przetwarzanie danych. Czekaj...
+649	Przygotowanie zbliżenia. Czekaj...
+650	Rekord
+651	Słaby
+652	Średni
+653	Silny
+654	Siła wrogów:
+655	Tryb przetrwania
+656	Tryb fal
+657	Zwinność
+658	Twoja pozycja
+659	Panel
+660	Zmień orientację
+661	Dotyk
+662	Przechył
+663	Nie masz napędu nadprzestrzennego.
+664	Za niska reputacja.
+665	Osiągnięto limit punktów.
+666	Rakieta
+667	Wczytaj
+668	Zapisz
+669	Gra obciąża grafikę – zrestartuj urządzenie, by wyczyścić pamięć. Miłej zabawy!
+670	Cel
+671	Kup pełną wersję
+672	Pobierz teraz
+673	Może później
+674	Idź do sklepu i pobierz kontynuację.
+675	Obejrzyj film
+676	Polub GoF na Facebooku
+677	Polub Fishlabs na Facebooku
+678	Subskrybuj kanał YouTube
+679	Obserwuj nas na Twitterze
+680	Daj 5 gwiazdek w ocenie
+681	Zdobądź kredyty
+682	Za darmo
+683	chwilowo niedostępne
+684	już zdobyte
+685	Za mało kredytów. Zdobywaj je w misjach.
+686	Dziękujemy! Kredyty trafiły na Twoje konto. Gra została zapisana.
+687	Zdobywaj kredyty w misjach.
+688	Anuluj
+689	Czekaj.
+690	Zakup anulowany
+691	Wystąpił błąd. Spróbuj ponownie później.
