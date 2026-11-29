@@ -20,7 +20,8 @@ jobs:
 
       - name: 2 - stubs do kubridge (so as stubs, sem compilar o plugin)
         run: |
-          git clone --depth 1 https://github.com/bythos14/kubridge /tmp/kubridge
+          pin() { git init -q "$2"; git -C "$2" remote add origin "$1"; git -C "$2" fetch -q --depth 1 "$1" "$3" && git -C "$2" checkout -q FETCH_HEAD; }   # clone de um commit fixo
+          pin https://github.com/bythos14/kubridge /tmp/kubridge 417ddde9a744eba98d769382c1c1372b8e119139
           cmake -S /tmp/kubridge -B /tmp/kubridge/build
           cmake --build /tmp/kubridge/build --target kubridge_all
           cmake --install /tmp/kubridge/build --prefix $VITASDK/arm-vita-eabi
@@ -29,13 +30,15 @@ jobs:
 
       - name: 2b - vitaGL e dependencias
         run: |
-          git clone --depth 1 https://github.com/bythos14/SceShaccCgExt /tmp/sce_ext
+          pin() { git init -q "$2"; git -C "$2" remote add origin "$1"; git -C "$2" fetch -q --depth 1 "$1" "$3" && git -C "$2" checkout -q FETCH_HEAD; }   # clone de um commit fixo
+          # dependencias fixadas nos commits do build v00.99 (que passou); para atualizar, troque o hash (ver o passo 2d)
+          pin https://github.com/bythos14/SceShaccCgExt /tmp/sce_ext d3c83efceedeca3be863d0c1f19bb145daf1685f
           cmake -S /tmp/sce_ext -B /tmp/sce_ext/build -DCMAKE_C_FLAGS="-std=gnu11"
           cmake --build /tmp/sce_ext/build
           cmake --install /tmp/sce_ext/build --prefix $VITASDK/arm-vita-eabi
-          git clone --depth 1 https://github.com/Rinnegatamante/vitaShaRK /tmp/shark
+          pin https://github.com/Rinnegatamante/vitaShaRK /tmp/shark df24065e65098b2d1ac533760109ad4367573f28
           make -C /tmp/shark install CC="arm-vita-eabi-gcc -std=gnu11"
-          git clone --depth 1 https://github.com/Rinnegatamante/math-neon /tmp/mathneon
+          pin https://github.com/Rinnegatamante/math-neon /tmp/mathneon 0faab814782c071ff4015527f1ca955ab1ccc470
           make -C /tmp/mathneon install CC="arm-vita-eabi-gcc -std=gnu11"
           # vitaGL: o HEAD da branch principal as vezes quebra. Em 25/11/2026: 8f53fee nao compila (tex_idx undeclared em shared.h) e 9da8357
           # compila mas NAO linka (removeu unsafe_allocator_counter e gpu_alloc_mapped_aligned_unsafe_for_cpu, que vgl.c ainda usa).
@@ -62,7 +65,9 @@ jobs:
           ls $VITASDK/arm-vita-eabi/lib | grep -iE "vitagl|shark|mathneon|ShaccCgExt"
 
       - name: 2c - minimp3
-        run: git clone --depth 1 https://github.com/lieff/minimp3 /tmp/minimp3
+        run: |
+          pin() { git init -q "$2"; git -C "$2" remote add origin "$1"; git -C "$2" fetch -q --depth 1 "$1" "$3" && git -C "$2" checkout -q FETCH_HEAD; }   # clone de um commit fixo
+          pin https://github.com/lieff/minimp3 /tmp/minimp3 48e3a085f0e1a99446b34614e1e7f17f09dc2e82
 
       - name: 2d - commits das dependencias (para fixar versoes depois)
         run: |
