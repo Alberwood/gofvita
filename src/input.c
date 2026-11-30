@@ -1,11 +1,12 @@
-/* Fase 5a: entrada. Esquema Zeebo mapeado sobre os botoes de tela do jogo.
+/* Entrada: botoes, analogico, toque e acelerometro do Vita convertidos em eventos de toque do jogo (coordenadas 480x320) e em chamadas ao motor.
+   Esquema Zeebo mapeado sobre os botoes de tela do jogo (modo de controle "fisico"; no modo "toque" so a tela sensivel ao toque vale).
    MENU : direcional move o cursor; X = toque no cursor (a tela sensivel ao toque tambem funciona).
    VOO  : analogico esquerdo = direcional virtual (toque); X tiro; O turbo; quadrado missil;
           triangulo troca de arma; R botao extra; Start pausa.
    Troca MENU/VOO: mexer o analogico -> VOO; apertar o direcional -> MENU; Start no MENU -> VOO.
    Acelerometro: o movimento do Vita e entregue ao proprio jogo (como o UIAccelerometer do iOS); o jogo decide
    se usa toque ou acelerometro e se inverte o eixo, conforme as opcoes do jogo.
-   L+SELECT: alterna a inversao do acelerometro entre corrigida (padrao) e nativa do jogo. R+Triangulo: captura de tela. L+R+Start: sair. */
+   R+Triangulo: captura de tela (so com a Depuracao ligada). L+R+SELECT: +50000 creditos (so com a Depuracao ligada). L+R+Start: sair. */
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>

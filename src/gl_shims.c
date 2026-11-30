@@ -1,4 +1,5 @@
-/* Fase 3b: GL ES 1.1 (ponto fixo) do jogo -> vitaGL.
+/* GL ES 1.1 (ponto fixo) do jogo -> vitaGL: estado, matrizes, texturas, desenho, cursor do menu, HUD do modo fisico e filtros 2D
+   (escala 1,7x com laterais pretas, recuo de meio texel nas emendas das molduras, da barra de loading e do fundo do mapa estelar).
    Todos os parametros sao inteiros/ponteiros (as variantes *x recebem GLfixed), entao nao ha problema de ABI softfp;
    o trampolim ja alinha a pilha e copia os argumentos de pilha (glTexImage2D tem 9). */
 #include <string.h>
@@ -450,15 +451,20 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
   /* barra de carregamento (as duas versoes): moldura em duas pecas lado a lado (tex 2: 200x62 e 89x62, encontro em x=285) - linha escura no encontro */
   /* os ids de textura mudam entre sessoes/versoes (1.1.6: 2 ou 3): identificar pelo tamanho da textura (512x512) e pela area do atlas (u=12..412 / 12..190) */
   int loadbar = tdim[cur_tex].w == 512 && tdim[cur_tex].h == 512 && umin == 12 && qh >= 60.f && qh <= 64.f && ((qw >= 198.f && qw <= 202.f && umax == 412) || (qw >= 87.f && qw <= 91.f && umax == 190));
-  if (!sx_ok || !sy_ok || !(loadbar || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) return 0;
+  /* fundo do mapa estelar (as duas versoes): 480x320 em quatro pecas de 240x160 do atlas 1024x1024 (as de baixo espelhadas): linhas em x=240 e y=160 */
+  int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
+  if (!sx_ok || !sy_ok || !(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) return 0;
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
+  int halfv = (starbg && tm[5] > 0.f) ? (int)(0.5f / (tm[5] * tdim[cur_tex].h) + 0.5f) : 0; if (starbg && halfv < 1) halfv = 1;   /* o fundo do mapa tambem recua em V (emenda horizontal) */
   if (umax - umin < 4 * half) return 0;
   uint32_t base = arrays ? (uint32_t)first : 0, cnt = arrays ? (uint32_t)n : mx + 1;
   for (uint32_t k = 0; k < cnt; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + (base + k) * tst); seam_tc[k * 2] = u[0]; seam_tc[k * 2 + 1] = u[1]; }
-  for (int k = 0; k < n; k++) { int16_t *u = &seam_tc[(vn[k] - base) * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst); if (o[0] == umin) u[0] = (int16_t)(umin + half); else if (o[0] == umax) u[0] = (int16_t)(umax - half); }
+  for (int k = 0; k < n; k++) { int16_t *u = &seam_tc[(vn[k] - base) * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst); if (o[0] == umin) u[0] = (int16_t)(umin + half); else if (o[0] == umax) u[0] = (int16_t)(umax - half);
+    if (halfv) { if (o[1] == vmin) u[1] = (int16_t)(vmin + halfv); else if (o[1] == vmax) u[1] = (int16_t)(vmax - halfv); } }
   seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
   glTexCoordPointer(2, 0x1402, 4, (const uint8_t *)seam_tc - base * 4);
+  if (starbg) { static int sbn; if (sbn++ < 6) log_printf("[seam] fundo do mapa estelar %s tex=%u u=%d..%d v=%d..%d recuo u=%d v=%d (tm %.6f,%.6f)", arrays ? "arr" : "elem", cur_tex, umin, umax, vmin, vmax, half, halfv, tm[0], tm[5]); }
   if (seam_log_n++ < 8) log_printf("[seam] %s tex=%u largura=%.0f u=%d..%d recuo=%d", arrays ? "arr" : "elem", cur_tex, qw, umin, umax, half);
   seam_on = 1; return 1;
 }

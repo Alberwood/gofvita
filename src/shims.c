@@ -5,9 +5,11 @@
 #include <time.h>
 #include "shims.h"
 #include "gl_shims.h"
-/* Fase 1: so um punhado de funcoes simples, para testar o mecanismo.
-   ATENCAO: o binario iOS usa softfp ABI para float; as funcoes que recebem/retornam
-   float/double precisarao de adaptadores (Fase 2). */
+/* Tabela de substitutos (shims) das funcoes importadas pelo binario iOS: libc basica (malloc, funcoes de memoria e de string, time, exit), objc_msgSend, rotinas
+   aritmeticas softfp (__addsf3vfp etc.), runtime C++ (operadores new/delete, std::string/list/_Rb_tree, throws) e SjLj. As implementacoes ficam
+   em rt_shims.c; as funcoes de GL e de audio vem de gl_shims.c e audio.c (shim_lookup consulta essas duas primeiro). Imports sem substituto
+   vao para os stubs de rastreio (stubs.c). ATENCAO: o binario iOS usa a ABI softfp da Apple (floats em registradores inteiros): as funcoes
+   que recebem/retornam float/double precisam de adaptadores (pcs("aapcs") em rt_shims.c). */
 extern char s_list_hook, s_list_unhook, s_throw_fatal;
 extern char rb_insert __asm__("_ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_") __attribute__((weak));
 extern char rb_decrement __asm__("_ZSt18_Rb_tree_decrementPSt18_Rb_tree_node_base") __attribute__((weak));

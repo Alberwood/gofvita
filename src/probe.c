@@ -1,4 +1,5 @@
-/* Fase 0 / risco 1: o Vita aceita mapear memoria em enderecos baixos (0x1000)? */
+/* Diagnostico da etapa inicial do projeto: o Vita aceita mapear memoria em enderecos baixos (0x1000)? Resultado: so 0x90000000 e 0xA0000000
+   funcionam, por isso o binario iOS e carregado em 0x90000000 (LOAD_BASE). Hoje probe_memory() nao e chamada; fica para investigar outro dispositivo. */
 #include <stdint.h>
 #include <string.h>
 #include <psp2/kernel/sysmem.h>

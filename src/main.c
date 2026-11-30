@@ -1,5 +1,9 @@
-/* GoF Vita - Fase 0: diagnostico. Nao roda o jogo ainda.
-   Escreve ux0:data/gof/logs/log_AAAAMMDD_HHMMSS.txt */
+/* Galaxy on Fire 3D - PS Vita IPA Loader: ponto de entrada.
+   Mostra a tela de abertura, abre o log (so grava com a Depuracao ligada, ver log.c), le o IPA (1.1.5 ou 1.1.6), extrai os arquivos
+   do jogo na primeira execucao (ux0:data/gof/app), inicia o vitaGL e chama loader_run(), que carrega o binario iOS e executa o jogo.
+   Se o aplicativo foi aberto pelo botao de configuracoes da LiveArea (-config), mostra a tela de configuracoes antes (config_ui.c).
+   O handler de excecoes escreve no log o estado da CPU em enderecos do binario original, para facilitar a analise de travamentos.
+   Logs: ux0:data/gof/logs/log_AAAAMMDD_HHMMSS.txt (a tela de configuracoes usa log_config_*.txt). */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,7 @@
-/* Fase 1: carrega o Mach-O do iOS em LOAD_BASE, aplica rebase, liga imports a shims.
-   NAO executa nenhum codigo do jogo. */
+/* Loader do binario iOS (IPA 1.1.5 Thumb, ou fatia armv6 da 1.1.6, que e ARM): mapeia o Mach-O em LOAD_BASE, aplica o rebase,
+   liga os imports a shims (libc, GL, audio, ObjC minimo, stubs de rastreio), aplica os patches de binario (cada um confere os bytes esperados
+   e registra "[patch]" no log), roda os static initializers, cria o Engine (a sequencia do AppView initGLES, sem ObjC) e mantem o laco
+   de quadros (ApplicationManager::OnUpdate), com entrada (input.c), audio (audio.c) e GL (gl_shims.c). Enderecos fixos: duas tabelas, 1.1.5 e 1.1.6. */
 #include <sys/time.h>
 #include "input.h"
 #include "audio.h"
@@ -374,7 +376,7 @@ int loader_run(const char *ipa_path) {
      So se os bytes forem os esperados (outra versao do binario nao e alterada). */
   /* 1.1.6 (armv6): "Open Feint" (DrawString em 0x6eed0 de MenuWindow::draw, mesmos argumentos da 1.1.5) vira NOP; item "More Games": tabela de botoes por
      menu (0x2e27c4, menu 0 = 5) passa a 4. O selo GoF2/Supernova e o icone do OpenFeint sao escondidos pelo filtro por tamanho em gl_shims.c.
-     So se os bytes forem os esperados. O rotulo do 5o botao ainda nao foi localizado nesta versao: se sobrar texto, vem da analise seguinte. */
+     So se os bytes forem os esperados. O rotulo do 5o botao ("Mais jogos") e desligado mais abaixo (desvio em 0x6f23c). */
   if (g_v116) {
     uint8_t *cnt = img + (0x2e27c4u - IMG_LO), *pp = img + (0x6eed0u - IMG_LO), *lb = img + (0x6f23cu - IMG_LO);
     /* rotulo do 5o botao (texto 576): 0x6f23c = "b 0x6f7a8" (vai para o DrawString compartilhado em 0x71564); passa a "b 0x71568" (so o que vem depois do desenho) */
@@ -448,7 +450,7 @@ int loader_run(const char *ipa_path) {
   else log_printf("amostra 1.1.6: __text[0]=%08x entrada=%08x", rd32(tb + 0x3b40 - IMG_LO), rd32(tb + entry - IMG_LO));
   log_printf("== imagem pronta ==");
 
-  /* --- Fase 2a: static initializers --- */
+  /* --- static initializers do binario --- */
   typedef void (*initfn)(void);
   for (uint32_t i = 0; i < init_n; i++) {
     uint32_t f = rd32(img + mi + 4 * i);
@@ -458,7 +460,7 @@ int loader_run(const char *ipa_path) {
   }
   log_mem("apos static init");
   log_printf("== static initializers concluidos ==");
-  /* --- Fase 2b: sequencia do AppView initGLES (sem ObjC) --- */
+  /* --- criacao do Engine: sequencia do AppView initGLES (sem ObjC) --- */
   const struct advec *ad = &AD[g_v116 ? 1 : 0];
   #define G(a) ((uintptr_t)((a) + DELTA) | (g_v116 ? 0u : 1u))
   typedef uint32_t (*g1)(uint32_t);
@@ -478,7 +480,7 @@ int loader_run(const char *ipa_path) {
   log_mem("engine criada");
   log_printf("== engine criada ==");
 
-  /* --- Fase 3a: laco de quadros (AppView drawView -> ApplicationManager::OnUpdate(long long ms)) --- */
+  /* --- laco de quadros (AppView drawView -> ApplicationManager::OnUpdate(long long ms)) --- */
   input_set_engine(eng);
   uint32_t am = rd32((uint8_t *)(uintptr_t)eng + 0x40);
   log_printf("ApplicationManager @%08x (engine+0x40)", am);
