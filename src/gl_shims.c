@@ -422,7 +422,7 @@ static int hud_filter(GLenum m, GLsizei n, GLenum t, const void *i, float *dx, f
    mistura o texel vizinho do atlas (fora do pedaco) e aparece uma linha escura de ~2 px entre os pedacos. Recuamos meio texel nas bordas U dos pedacos
    de largura ~120 (so desenhos 2D, quadrados de 6 indices, coordenadas GL_SHORT). */
 extern int g_ios_v116;
-static int16_t seam_tc[256 * 4]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
+static int16_t seam_tc[256 * 4]; static float seam_tcf[256 * 2]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
 /* m/n: modo e contagem; arrays=1 -> glDrawArrays (vertices first..first+n-1), arrays=0 -> glDrawElements com indices ix (GL_UNSIGNED_SHORT).
    Aceita quadrados de 6 indices, 6 vertices (triangulos) e tiras de 4 vertices; escala da matriz +-1 (os desenhos espelhados da faixa superior usam -1). */
 static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
@@ -453,7 +453,27 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
   int loadbar = tdim[cur_tex].w == 512 && tdim[cur_tex].h == 512 && umin == 12 && qh >= 60.f && qh <= 64.f && ((qw >= 198.f && qw <= 202.f && umax == 412) || (qw >= 87.f && qw <= 91.f && umax == 190));
   /* fundo do mapa estelar (as duas versoes): 480x320 em quatro pecas de 240x160 do atlas 1024x1024 (as de baixo espelhadas): linhas em x=240 e y=160 */
   int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
-  if (!sx_ok || !sy_ok || !(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) return 0;
+  if (!sx_ok || !sy_ok) return 0;
+  if (!(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) {
+    /* demais pecas 2D (paineis, caixas de dialogo, cantos arredondados, divisoes): o mesmo sangramento de texels vizinhos do atlas aparece como
+       linhas escuras nas bordas e entre pecas (ex.: painel de estacao/planeta em duas metades na 1.1.6). Recuo de meio texel (coordenadas float) nas
+       bordas U e V da peca. Ficam de fora pecas minusculas e as celulas de letra (14 px de altura, ate 20 de largura), que o filtro nao deve alterar. */
+    if (qw < 6.f || qh < 6.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
+    float tg[16]; glGetFloatv(0x0BA8, tg);
+    float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
+    if (su <= 0.f || sv <= 0.f) return 0;
+    float hu = (umax - umin >= 4) ? 0.5f / su : 0.f, hv = (vmax - vmin >= 4) ? 0.5f / sv : 0.f;
+    if (hu <= 0.f && hv <= 0.f) return 0;
+    uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1;
+    for (uint32_t k = 0; k < gc; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + (gb + k) * tst); seam_tcf[k * 2] = u[0]; seam_tcf[k * 2 + 1] = u[1]; }
+    for (int k = 0; k < n; k++) { float *u = &seam_tcf[(vn[k] - gb) * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst);
+      if (hu > 0.f) { if (o[0] == umin) u[0] = (float)umin + hu; else if (o[0] == umax) u[0] = (float)umax - hu; }
+      if (hv > 0.f) { if (o[1] == vmin) u[1] = (float)vmin + hv; else if (o[1] == vmax) u[1] = (float)vmax - hv; } }
+    seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
+    glTexCoordPointer(2, 0x1406, 8, (const uint8_t *)seam_tcf - gb * 8);
+    { static int bn; if (bn < 40) { bn++; log_printf("[bordas] %s tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d recuo=%.2f,%.2f", arrays ? "arr" : "elem", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, umin, umax, vmin, vmax, hu, hv); } }
+    seam_on = 1; return 1;
+  }
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
   int halfv = (starbg && tm[5] > 0.f) ? (int)(0.5f / (tm[5] * tdim[cur_tex].h) + 0.5f) : 0; if (starbg && halfv < 1) halfv = 1;   /* o fundo do mapa tambem recua em V (emenda horizontal) */
