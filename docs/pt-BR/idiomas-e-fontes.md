@@ -26,6 +26,8 @@ O texto árabe fica em ordem lógica no `ar.lang`. Na hora de desenhar, `arabic.
 
 Os arquivos de polonês, russo, chinês e árabe foram escritos a partir do texto em inglês. Nenhuma string pode ser mais larga nem precisar de mais linhas que a versão em português do Brasil, para caber nas caixas de diálogo do jogo. Nomes de personagens e lugares (Maxwell, Vossk, Terran...) ficam em letras latinas, e números e marcadores do texto em inglês são mantidos.
 
+Os títulos de aba são o caso mais apertado: quando o título é mais largo que a aba o jogo não desenha nada (aba em branco). Medido como a soma das larguras dos glifos do texto em maiúsculas, títulos até 136 (português "MODO DE JOGO") aparecem e 148 ("MODOS DE JOGO") não apareceu, por isso o título de Modos de Jogo (texto 552) é "Modo de Jogo" em pt-BR. Mantenha todos os títulos de aba (textos 65, 95, 116, 552 e semelhantes) em até cerca de 136 ao adicionar um idioma.
+
 ## Ferramentas de tradução (`tools/`, `tr/`)
 
 - `tr/<idioma>.tsv` é uma planilha editável com todos os textos de um idioma: `índice<TAB>texto`, com `\n`, `\t` e `\\` escapados. Os índices 0-674 são o arquivo `.lang` (mesma ordem do `gb.lang` em inglês) e 675-691 são os 17 textos que só a IPA 1.1.6 usa (`tail116_<idioma>.lang`).
