@@ -21,7 +21,7 @@
 20	Continuar o jogo
 21	Comando
 22	Créditos
-23	(Auto) Fire\nChange weapon\nAfterburner\nPause\nChange camera
+23	Disparar (auto)\nMudar de arma\nPropulsão\nPausa\nMudar câmara
 24	© 2005-2010 Concebido e desenvolvido por FISHLABS Entertainment GmbH, patrocinado por ABYSS® Game Engine. Galaxy on Fire™ e ABYSS® são marcas registadas da FISHLABS Entertainment GmbH. Todos os direitos reservados. Para mais informações visite www.galaxy-on-fire.com e www.fishlabs.net\n\n\nCredits:\n\n-Studio Director-\nChristian Lohr\n\n-Executive Producer-\nMichael Schade\n\n-Sales Manager-\nAndreas Stecher\n\n-Technical Director-\nMarc Hehmeyer\n\n-Art Director-\nMarc Nagel\n\n-Lead Developer-\nHans-Christian Kühl\nLars Berger\n\n-Additional Programming-\nAndreas Lenz\n\n-3D Design-\nMarco Unger\n\n-Idea-\nHans-Christian Kühl\nUwe Wütherich\n\n-Music Composed by-\nAnders Köpping\n\n-Special Thanks-\nThies Ebell\nDaniel Maslanka\nStefan Görlich\nWaldemar Seng\nDominik Haslinger\nEphraim Hohn\nPeter Iwanowitsch\nMartin Wannowius\nDirk John
 25	- VAZIO -
 26	Está seguro de que deseja escrever por cima do resultado do jogo?
@@ -57,13 +57,13 @@
 56	Térmico
 57	Escudo
 58	Carga
-59	Scout
-60	Fighter
-61	Gunship
-62	Bomber
+59	Batedor
+60	Caça
+61	Caça-bombardeiro
+62	Bombardeiro
 63	Voltar
 64	Galaxy on Fire
-65	Missions
+65	Missões
 66	Missões
 67	Espaço
 68	Debate da missão
@@ -114,7 +114,7 @@
 113	Iniciar
 114	Nave
 115	Carga
-116	Shop
+116	Loja
 117	Créditos insuficientes.
 118	comprado.
 119	vendido.
@@ -201,7 +201,7 @@
 200	Bem feito. Vamos para o próximo Waypoint. E tenha cuidado com os asteróides!
 201	Agora vamos às armas. O seu navio pode ter vários sistemas de armas.
 202	Aperte o botão de troca de armas para trocar entre as suas armas instaladas.
-203	Press the fire button to shoot your current weapon. Double tap the button to activate auto fire.
+203	Aperte o botão de disparo para disparar a arma atual. Toque duas vezes no botão para ativar o disparo automático.
 204	Os aliados são assinalados por marcas em verde. As suas armas de bordo estão programadas de forma a você não poder provocar danos.
 205	Vamos ao último ponto de referência! Com o botão turbo você pode acelerar por um instante.
 206	No seu ecrã encontram-se logo vários alvos marcados em vermelho. Dispare sobre eles.
@@ -396,7 +396,7 @@
 395	Eu também não esperava outra coisa de si.
 396	Agora, na continuação do seu percurso pela Galáxia vai precisar de uma propulsão hiperespacial.
 397	Assim terá todos os quadrantes à sua disposição. Boa sorte, Maxwell. E tenha cuidado!
-398	Game Over
+398	Fim de jogo
 399	Tens à tua disposição o Missionsboard e o Mapa das Estrelas.
 400	Repetir a missão?
 401	foi abatido.
@@ -429,7 +429,7 @@
 428	Comerciante de armas
 429	Traficante
 430	Comerciante de escravos
-431	Actor
+431	Ator
 432	Músico
 433	Cobrador de impostos
 434	Turista
@@ -438,7 +438,7 @@
 437	Chulo
 438	Homicida
 439	Oficial
-440	Inspector
+440	Inspetor
 441	Funcionário público
 442	Xamã
 443	Chefe de clã
@@ -633,7 +633,7 @@
 632	Inacreditável!
 633	Introduz o teu nome
 634	Categoria
-635	Record
+635	Recorde
 636	Pontos
 637	Piloto
 638	Recruta
@@ -645,7 +645,7 @@
 644	Herói
 645	Senhor da Guerra
 646	Lenda
-647	End of lite version!\nIn the full version you can expect the following:\n\n- The whole story\n- Hundreds of planets and stations to explore\n- Survival mode with highscores\n- Lots of different space ships and equipment\n- Countless hours of fun
+647	Fim da versão lite!\nNa versão completa encontrará:\n\n- A história completa\n- Centenas de planetas e estações para explorar\n- Modo de sobrevivência com recordes\n- Muitas naves e equipamentos diferentes\n- Incontáveis horas de diversão
 648	Processando os dados... Por favor, aguarda...
 649	O zoom interno está a ser preparado. Por favor, aguarda...
 650	Pontuação máxima
@@ -670,9 +670,9 @@
 669	Por motivos relacionados com a elevada necessidade de memória deste jogo, aconselhamos que se reinicie o aparelho antes de jogar para organizares a memória do teu aparelho. Diverte-te!
 670	Cruz de manobra
 671	Comprar versão integral
-672	Get it now
-673	Maybe later
-674	Go to the app store and get the sequel.
+672	Obter agora
+673	Talvez mais tarde
+674	Aceda à loja de aplicações e obtenha a continuação.
 675	Ver um vídeo
 676	Gostar do GoF no Facebook
 677	Gostar da Fishlabs no Facebook
