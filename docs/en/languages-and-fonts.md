@@ -26,6 +26,8 @@ Arabic text is stored in logical order in `ar.lang`. At draw time `arabic.c` and
 
 The Polish, Russian, Chinese and Arabic files were written from the English text. No string may be wider or need more lines than the Brazilian Portuguese version, so that it fits the game's dialog boxes. Character and place names (Maxwell, Vossk, Terran...) stay in Latin letters, and the numbers and placeholders of the English text are kept.
 
+Tab titles are the tightest case: when a title is wider than its tab the game draws nothing (a blank tab). Measured as the sum of the glyph widths of the upper-case text, titles up to 136 (Portuguese "MODO DE JOGO") are shown and 148 ("MODOS DE JOGO") was not, so the Game Modes title (text 552) is "Modo de Jogo" in pt-BR. Keep every tab title (texts 65, 95, 116, 552 and the like) at or below about 136 when adding a language.
+
 ## Translation tools (`tools/`, `tr/`)
 
 - `tr/<lang>.tsv` is an editable spreadsheet of every text of a language: `index<TAB>text`, with `\n`, `\t` and `\\` escaped. Indices 0-674 are the `.lang` file (same order as the English `gb.lang`), 675-691 are the 17 texts that only IPA 1.1.6 uses (`tail116_<lang>.lang`).
