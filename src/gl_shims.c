@@ -456,13 +456,18 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
   if (!sx_ok || !sy_ok) return 0;
   if (!(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) {
     /* demais pecas 2D (paineis, caixas de dialogo, cantos arredondados, divisoes): o mesmo sangramento de texels vizinhos do atlas aparece como
-       linhas escuras nas bordas e entre pecas (ex.: painel de estacao/planeta em duas metades na 1.1.6). Recuo de meio texel (coordenadas float) nas
+       linhas escuras nas bordas e entre pecas (ex.: painel de estacao/planeta em duas metades na 1.1.6). Recuo minimo (coordenadas float, ~0,25 texel) nas
        bordas U e V da peca. Ficam de fora pecas minusculas e as celulas de letra (14 px de altura, ate 20 de largura), que o filtro nao deve alterar. */
     if (qw < 6.f || qh < 6.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
     float tg[16]; glGetFloatv(0x0BA8, tg);
     float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
     if (su <= 0.f || sv <= 0.f) return 0;
-    float hu = (umax - umin >= 4) ? 0.5f / su : 0.f, hv = (vmax - vmin >= 4) ? 0.5f / sv : 0.f;
+    /* recuo minimo que elimina o sangramento: o 1o pixel de borda amostra a (0,5/k) texel da borda (k = pixels de tela por texel, ~1,7 no 2D),
+       entao o vizinho pesa 0,5 - 0,5/k; recuar mais que isso desloca o conteudo (linhas de borda de pecas diferentes deixam de alinhar). */
+    float spu = (float)(umax - umin) * su, spv = (float)(vmax - vmin) * sv, iu = 0.f, iv = 0.f;
+    if (spu >= 4.f) { float k = 1.7f * qw / spu; iu = 0.5f - 0.5f / k + 0.04f; if (iu < 0.05f) iu = 0.05f; if (iu > 0.5f) iu = 0.5f; }
+    if (spv >= 4.f) { float k = 1.7f * qh / spv; iv = 0.5f - 0.5f / k + 0.04f; if (iv < 0.05f) iv = 0.05f; if (iv > 0.5f) iv = 0.5f; }
+    float hu = iu / su, hv = iv / sv;
     if (hu <= 0.f && hv <= 0.f) return 0;
     uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1;
     for (uint32_t k = 0; k < gc; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + (gb + k) * tst); seam_tcf[k * 2] = u[0]; seam_tcf[k * 2 + 1] = u[1]; }
@@ -471,7 +476,9 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
       if (hv > 0.f) { if (o[1] == vmin) u[1] = (float)vmin + hv; else if (o[1] == vmax) u[1] = (float)vmax - hv; } }
     seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
     glTexCoordPointer(2, 0x1406, 8, (const uint8_t *)seam_tcf - gb * 8);
-    { static int bn; if (bn < 40) { bn++; log_printf("[bordas] %s tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d recuo=%.2f,%.2f", arrays ? "arr" : "elem", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, umin, umax, vmin, vmax, hu, hv); } }
+    { static uint32_t seen[96]; static int ns; uint32_t key = cur_tex * 2654435761u ^ ((uint32_t)qw << 20) ^ ((uint32_t)qh << 12) ^ ((uint32_t)(umin & 0x3ff) << 2) ^ ((uint32_t)vmin * 40503u); int dup = 0;
+      for (int q = 0; q < ns; q++) if (seen[q] == key) { dup = 1; break; }
+      if (!dup && ns < 96) { seen[ns++] = key; log_printf("[bordas] %s tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d recuo=%.2f,%.2f", arrays ? "arr" : "elem", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, umin, umax, vmin, vmax, iu, iv); } }
     seam_on = 1; return 1;
   }
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
