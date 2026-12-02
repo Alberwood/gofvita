@@ -77,7 +77,19 @@ static void s_glTexImage2D(GLenum t, GLint lv, GLint ifmt, GLsizei w, GLsizei h,
   }
   size_t m0[5] = {0}, m1[5] = {0};
   if (tex_n <= 40) for (int k = 0; k < 5; k++) m0[k] = vglMemFree((vglMemType)k);
-  { PROF_BEGIN; glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px); PROF_END(P_TEX); }
+  { uint8_t *dil = NULL;
+    /* texels transparentes vem com RGB preto (0,0,0,0): o filtro bilinear mistura esse preto com a cor da borda das pecas e gera as linhas escuras
+       nas bordas arredondadas. Dilata o RGB dos texels de alpha 0 com a cor dos vizinhos opacos (alpha continua 0): sem recuo de coordenadas, nada se desloca. */
+    if (px && f == 0x1908 && ty == 0x1401 && lv == 0 && w >= 4 && h >= 4 && w <= 2048 && h <= 2048 && (dil = (uint8_t *)malloc((size_t)w * h * 4))) {
+      memcpy(dil, px, (size_t)w * h * 4);
+      const uint8_t *src = (const uint8_t *)px; uint32_t nfix = 0;
+      for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const uint8_t *p0 = src + ((size_t)y * w + x) * 4; if (p0[3]) continue;
+        unsigned r = 0, g = 0, bl = 0, c = 0, wt = 0;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int xx = x + dx, yy = y + dy; if ((dx | dy) == 0 || xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const uint8_t *q = src + ((size_t)yy * w + xx) * 4; if (!q[3]) continue; r += q[0] * q[3]; g += q[1] * q[3]; bl += q[2] * q[3]; wt += q[3]; c++; }
+        if (c) { uint8_t *o = dil + ((size_t)y * w + x) * 4; o[0] = (uint8_t)(r / wt); o[1] = (uint8_t)(g / wt); o[2] = (uint8_t)(bl / wt); nfix++; } }
+      if (nfix) { static int dn; if (dn++ < 40) log_printf("[patch] textura id=%u %dx%d: RGB de %u texels transparentes dilatado (bordas sem linha escura)", cur_tex, w, h, nfix); px = dil; } }
+    PROF_BEGIN; glTexImage2D(t, lv, ifmt, w, h, b, f, ty, px); PROF_END(P_TEX); if (dil) free(dil); }
   if (tex_n <= 40) {
     for (int k = 0; k < 5; k++) m1[k] = vglMemFree((vglMemType)k);
     log_printf("[vmem] id=%u livre antes/depois KB: vram %u/%u ram %u/%u phy %u/%u budget %u/%u ext %u/%u", cur_tex,
@@ -455,6 +467,11 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
   int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
   if (!sx_ok || !sy_ok) return 0;
   if (!(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) {
+    /* v01.01: sem recuo generico (a dilatacao do RGB transparente na textura resolve as bordas sem deslocar o conteudo). Unica excecao: pecas de
+       preenchimento das caixas de dialogo (199 px de largura, 15/40/45 de altura, empilhadas na vertical): o filtro puxa o alpha transparente do texel vizinho
+       e a emenda entre pecas vira uma linha escura de 1 px; meio texel em V (so V) prende a amostragem no texel de borda e a emenda some. */
+    int dlg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 198.f && qw <= 200.f && ((qh >= 14.5f && qh <= 15.5f) || (qh >= 39.5f && qh <= 40.5f) || (qh >= 44.5f && qh <= 45.5f));
+    if (!dlg) return 0;
     /* demais pecas 2D (paineis, caixas de dialogo, cantos arredondados, divisoes): o mesmo sangramento de texels vizinhos do atlas aparece como
        linhas escuras nas bordas e entre pecas (ex.: painel de estacao/planeta em duas metades na 1.1.6). Recuo minimo (coordenadas float, ~0,25 texel) nas
        bordas U e V da peca. Ficam de fora pecas minusculas e as celulas de letra (14 px de altura, ate 20 de largura), que o filtro nao deve alterar. */
@@ -465,8 +482,8 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
     /* recuo minimo que elimina o sangramento: o 1o pixel de borda amostra a (0,5/k) texel da borda (k = pixels de tela por texel, ~1,7 no 2D),
        entao o vizinho pesa 0,5 - 0,5/k; recuar mais que isso desloca o conteudo (linhas de borda de pecas diferentes deixam de alinhar). */
     float spu = (float)(umax - umin) * su, spv = (float)(vmax - vmin) * sv, iu = 0.f, iv = 0.f;
-    if (spu >= 4.f) { float k = 1.7f * qw / spu; iu = 0.5f - 0.5f / k + 0.04f; if (iu < 0.05f) iu = 0.05f; if (iu > 0.5f) iu = 0.5f; }
-    if (spv >= 4.f) { float k = 1.7f * qh / spv; iv = 0.5f - 0.5f / k + 0.04f; if (iv < 0.05f) iv = 0.05f; if (iv > 0.5f) iv = 0.5f; }
+    if (!dlg && spu >= 4.f) { float k = 1.7f * qw / spu; iu = 0.5f - 0.5f / k + 0.04f; if (iu < 0.05f) iu = 0.05f; if (iu > 0.5f) iu = 0.5f; }
+    if (dlg) iv = 0.5f; else if (spv >= 4.f) { float k = 1.7f * qh / spv; iv = 0.5f - 0.5f / k + 0.04f; if (iv < 0.05f) iv = 0.05f; if (iv > 0.5f) iv = 0.5f; }
     float hu = iu / su, hv = iv / sv;
     if (hu <= 0.f && hv <= 0.f) return 0;
     uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1;
