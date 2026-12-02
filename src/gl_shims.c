@@ -437,7 +437,7 @@ extern int g_ios_v116;
 static int16_t seam_tc[256 * 4]; static float seam_tcf[256 * 2]; static GLint seam_sz; static GLenum seam_t; static GLsizei seam_st; static const void *seam_p; static int seam_on; static int seam_log_n;
 /* m/n: modo e contagem; arrays=1 -> glDrawArrays (vertices first..first+n-1), arrays=0 -> glDrawElements com indices ix (GL_UNSIGNED_SHORT).
    Aceita quadrados de 6 indices, 6 vertices (triangulos) e tiras de 4 vertices; escala da matriz +-1 (os desenhos espelhados da faixa superior usam -1). */
-static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+static int seam_tex_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
   seam_on = 0;
   if (cap_b71 || !cap_de1 || !arr_tc || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
   if (!arrays && !ix) return 0;
@@ -512,7 +512,43 @@ static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t
   if (seam_log_n++ < 8) log_printf("[seam] %s tex=%u largura=%.0f u=%d..%d recuo=%d", arrays ? "arr" : "elem", cur_tex, qw, umin, umax, half);
   seam_on = 1; return 1;
 }
-static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
+/* Alinhamento das pecas 2D a pixels inteiros do jogo. As pecas de paineis/caixas/molduras tem largura impar (199, 89, 17...) e sao centradas em coordenadas
+   inteiras, ou seja, ocupam posicoes de meio pixel do jogo; com a tela ampliada ~1,7x a linha de borda de 1 texel cai em fases diferentes em cada peca (largura/brilho
+   diferentes, degraus nos encontros). Arredondamos as duas bordas de cada quad (as pecas vizinhas compartilham a mesma borda, entao continuam encostadas; a largura
+   inteira se mantem). Troca-se so o array de vertices (copia, restaurado depois). */
+static int seam_vs; static uint8_t seam_vb[256 * 16];
+static void snap_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  seam_vs = 0;
+  if (cap_b71 || !cap_de1 || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || vp_sz > 4 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return;
+  if (!arrays && !ix) return;
+  int st = vp_st ? vp_st : vp_sz * 4; if (st > 16) return;
+  uint32_t vn[6]; uint32_t mx = 0;
+  for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
+  if (!arrays && mx >= 256) return;
+  uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1; if (gc > 256) return;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) return;
+  float sx = mv[0] > 0.f ? 1.f : -1.f, sy = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
+  float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+  for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); float vx = v[0] / 65536.f, vy = v[1] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
+  float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
+  if (qw < 6.f || qh < 6.f || qw > 600.f || qh > 400.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return;
+  for (uint32_t k = 0; k < gc; k++) memcpy(seam_vb + k * st, (const uint8_t *)vp_p + (gb + k) * st, (size_t)st);
+  int changed = 0;
+  for (int k = 0; k < n; k++) { const int32_t *o = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); int32_t *d = (int32_t *)(seam_vb + (vn[k] - gb) * st);
+    float gx = tx + sx * (o[0] / 256.f), gy = ty + sy * (o[1] / 256.f);
+    float rx = floorf(gx + 0.5f), ry = floorf(gy + 0.5f);
+    if (fabsf(rx - gx) > 0.001f || fabsf(ry - gy) > 0.001f) { d[0] = (int32_t)lroundf((rx - tx) * sx * 256.f); d[1] = (int32_t)lroundf((ry - ty) * sy * 256.f); changed = 1; } }
+  if (!changed) return;
+  glVertexPointer(vp_sz, 0x140C, st, (const uint8_t *)seam_vb - gb * st);
+  seam_vs = 1;
+  { static int sn; if (sn++ < 3) log_printf("[patch] pecas 2D alinhadas a pixels inteiros do jogo (bordas sem degraus): tex=%u tam=(%.0fx%.0f)", cur_tex, qw, qh); }
+}
+static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  snap_begin(m, n, arrays, first, ix);
+  return seam_tex_begin(m, n, arrays, first, ix);
+}
+static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } if (seam_vs) { glVertexPointer(vp_sz, vp_t, vp_st, vp_p); seam_vs = 0; } }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++; bg_add(m, n);
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
