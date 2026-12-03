@@ -487,7 +487,7 @@ static int seam_tex_begin(GLenum m, GLsizei n, int arrays, int first, const uint
    bordas o U/V fica constante no centro do texel de borda, que e exatamente o que o clamp faria. So para quads 2D alinhados aos eixos, cor constante, sem
    recorte nem espelho de textura em um eixo so (U e V sao conferidos vertice a vertice). Retorna 1 se desenhou. */
 static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
-  if (cap_b71 || cap_b50 || cap_b44 || !cap_de1 || !arr_tc || arr_col || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  if (cap_b71 || cap_b50 || !cap_de1 || !arr_tc || arr_col || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
   if (!arrays && !ix) return 0;
   uint32_t vn[6], mx = 0;
   for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
@@ -522,8 +522,9 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos (0 = U/V constante) */
   int cu = (U0 == U1), cv = (V0 == V1);
   if ((!cu && spu < 0.9f) || (!cv && spv < 0.9f)) return 0;
-  /* eixo com poucos texels esticados sobre muitos pixels (faixa reta das bordas, ex. 398x23): o clamp vale do mesmo jeito; so as razoes absurdas de eixo com >= 4 texels saem */
-  if ((spu >= 4.f && (qw / spu < 0.25f || qw / spu > 4.f)) || (spv >= 4.f && (qh / spv < 0.25f || qh / spv > 4.f))) return 0;
+  /* pecas esticadas (faixas retas das bordas, ex. 398x23 com 11 texels) tambem valem; so sai quem usa coordenadas fora da textura (repeticao/mosaico) */
+  { float nu0 = (float)(U0 < U1 ? U0 : U1) * fabsf(tg[0]), nu1 = (float)(U0 < U1 ? U1 : U0) * fabsf(tg[0]), nv0 = (float)(V0 < V1 ? V0 : V1) * fabsf(tg[5]), nv1 = (float)(V0 < V1 ? V1 : V0) * fabsf(tg[5]);
+    if (nu0 < 0.f || nv0 < 0.f || nu1 > 1.0001f || nv1 > 1.0001f) return 0; }
   float hu = 0.5f / su, hv = 0.5f / sv;                       /* meio texel em unidades de coordenada */
   float du = U1 > U0 ? hu : -hu, dv = V1 > V0 ? hv : -hv;
   float bx = cu ? 0.f : 0.5f * (float)(x1 - x0) / spu, by = cv ? 0.f : 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
@@ -533,12 +534,15 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   if (cv) TV[0] = TV[1] = TV[2] = TV[3] = (float)V0;
   if (spu <= 1.05f && !cu) TU[0] = TU[1] = TU[2] = TU[3] = 0.5f * ((float)U0 + (float)U1);   /* um texel so: tudo no centro dele */
   if (spv <= 1.05f && !cv) TV[0] = TV[1] = TV[2] = TV[3] = 0.5f * ((float)V0 + (float)V1);
-  static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54]; static int ib_ok;
+  /* orientacao do desenho original (cull ligado): area do primeiro triangulo em coordenadas do vertice */
+  float area = (float)(X[1] - X[0]) * (float)(Y[2] - Y[0]) - (float)(X[2] - X[0]) * (float)(Y[1] - Y[0]);
+  if (area == 0.f) return 0;
+  static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54], ibn[54]; static int ib_ok;
   for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vb[j * 4 + i][0] = PX[i]; vb[j * 4 + i][1] = PY[j]; tb[j * 4 + i][0] = TU[i]; tb[j * 4 + i][1] = TV[j]; }
-  if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c++] = a; ib[c++] = b; ib[c++] = d; ib[c++] = b; ib[c++] = e; ib[c++] = d; } ib_ok = 1; }
-  /* a ordem dos triangulos acima e anti-horaria em X para a direita/Y para cima; sem cull ligado (cap_b44) a ordem nao importa */
+  if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c] = a; ib[c + 1] = b; ib[c + 2] = d; ib[c + 3] = b; ib[c + 4] = e; ib[c + 5] = d; ibn[c] = a; ibn[c + 1] = d; ibn[c + 2] = b; ibn[c + 3] = b; ibn[c + 4] = d; ibn[c + 5] = e; c += 6; } ib_ok = 1; }
+  /* ib: sentido de area > 0 em coordenadas do vertice; ibn: o oposto (igual ao do desenho original) */
   glVertexPointer(2, 0x140C, 8, vb); glTexCoordPointer(2, 0x1406, 8, tb);
-  { PROF_BEGIN; glDrawElements(4, 54, 0x1403, ib); PROF_END(P_DRAW); }
+  { PROF_BEGIN; glDrawElements(4, 54, 0x1403, area > 0.f ? ib : ibn); PROF_END(P_DRAW); }
   glVertexPointer(vp_sz, vp_t, vp_st, vp_p); glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
   { static uint32_t seen[400]; static int ns; float sxm = mv[0] > 0.f ? 1.f : -1.f, sym = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
     float gxa = tx + sxm * (x0 / 256.f), gxb = tx + sxm * (x1 / 256.f), gya = ty + sym * (y0 / 256.f), gyb = ty + sym * (y1 / 256.f);
