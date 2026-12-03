@@ -466,38 +466,7 @@ static int seam_tex_begin(GLenum m, GLsizei n, int arrays, int first, const uint
   /* fundo do mapa estelar (as duas versoes): 480x320 em quatro pecas de 240x160 do atlas 1024x1024 (as de baixo espelhadas): linhas em x=240 e y=160 */
   int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
   if (!sx_ok || !sy_ok) return 0;
-  if (!(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) {
-    /* v01.01: sem recuo generico (a dilatacao do RGB transparente na textura resolve as bordas sem deslocar o conteudo). Unica excecao: pecas de
-       preenchimento das caixas de dialogo (199 px de largura, 15/40/45 de altura, empilhadas na vertical): o filtro puxa o alpha transparente do texel vizinho
-       e a emenda entre pecas vira uma linha escura de 1 px; meio texel em V (so V) prende a amostragem no texel de borda e a emenda some. */
-    int dlg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 198.f && qw <= 200.f && ((qh >= 14.5f && qh <= 15.5f) || (qh >= 39.5f && qh <= 40.5f) || (qh >= 44.5f && qh <= 45.5f));
-    if (!dlg) return 0;
-    /* demais pecas 2D (paineis, caixas de dialogo, cantos arredondados, divisoes): o mesmo sangramento de texels vizinhos do atlas aparece como
-       linhas escuras nas bordas e entre pecas (ex.: painel de estacao/planeta em duas metades na 1.1.6). Recuo minimo (coordenadas float, ~0,25 texel) nas
-       bordas U e V da peca. Ficam de fora pecas minusculas e as celulas de letra (14 px de altura, ate 20 de largura), que o filtro nao deve alterar. */
-    if (qw < 6.f || qh < 6.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
-    float tg[16]; glGetFloatv(0x0BA8, tg);
-    float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
-    if (su <= 0.f || sv <= 0.f) return 0;
-    /* recuo minimo que elimina o sangramento: o 1o pixel de borda amostra a (0,5/k) texel da borda (k = pixels de tela por texel, ~1,7 no 2D),
-       entao o vizinho pesa 0,5 - 0,5/k; recuar mais que isso desloca o conteudo (linhas de borda de pecas diferentes deixam de alinhar). */
-    float spu = (float)(umax - umin) * su, spv = (float)(vmax - vmin) * sv, iu = 0.f, iv = 0.f;
-    if (!dlg && spu >= 4.f) { float k = 1.7f * qw / spu; iu = 0.5f - 0.5f / k + 0.04f; if (iu < 0.05f) iu = 0.05f; if (iu > 0.5f) iu = 0.5f; }
-    if (dlg) iv = 0.5f; else if (spv >= 4.f) { float k = 1.7f * qh / spv; iv = 0.5f - 0.5f / k + 0.04f; if (iv < 0.05f) iv = 0.05f; if (iv > 0.5f) iv = 0.5f; }
-    float hu = iu / su, hv = iv / sv;
-    if (hu <= 0.f && hv <= 0.f) return 0;
-    uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1;
-    for (uint32_t k = 0; k < gc; k++) { const int16_t *u = (const int16_t *)((const uint8_t *)tp_p + (gb + k) * tst); seam_tcf[k * 2] = u[0]; seam_tcf[k * 2 + 1] = u[1]; }
-    for (int k = 0; k < n; k++) { float *u = &seam_tcf[(vn[k] - gb) * 2]; const int16_t *o = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst);
-      if (hu > 0.f) { if (o[0] == umin) u[0] = (float)umin + hu; else if (o[0] == umax) u[0] = (float)umax - hu; }
-      if (hv > 0.f) { if (o[1] == vmin) u[1] = (float)vmin + hv; else if (o[1] == vmax) u[1] = (float)vmax - hv; } }
-    seam_sz = tp_sz; seam_t = tp_t; seam_st = tp_st; seam_p = tp_p;
-    glTexCoordPointer(2, 0x1406, 8, (const uint8_t *)seam_tcf - gb * 8);
-    { static uint32_t seen[96]; static int ns; uint32_t key = cur_tex * 2654435761u ^ ((uint32_t)qw << 20) ^ ((uint32_t)qh << 12) ^ ((uint32_t)(umin & 0x3ff) << 2) ^ ((uint32_t)vmin * 40503u); int dup = 0;
-      for (int q = 0; q < ns; q++) if (seen[q] == key) { dup = 1; break; }
-      if (!dup && ns < 96) { seen[ns++] = key; log_printf("[bordas] %s tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d recuo=%.2f,%.2f", arrays ? "arr" : "elem", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, umin, umax, vmin, vmax, iu, iv); } }
-    seam_on = 1; return 1;
-  }
+  if (!(loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f))) return 0;   /* as demais pecas 2D: clamp_quad_draw() */
   float tm[16]; glGetFloatv(0x0BA8, tm); if (tm[0] <= 0.f) return 0;
   int half = (int)(0.5f / (tm[0] * tdim[cur_tex].w) + 0.5f); if (half < 1) half = 1;
   int halfv = (starbg && tm[5] > 0.f) ? (int)(0.5f / (tm[5] * tdim[cur_tex].h) + 0.5f) : 0; if (starbg && halfv < 1) halfv = 1;   /* o fundo do mapa tambem recua em V (emenda horizontal) */
@@ -512,43 +481,63 @@ static int seam_tex_begin(GLenum m, GLsizei n, int arrays, int first, const uint
   if (seam_log_n++ < 8) log_printf("[seam] %s tex=%u largura=%.0f u=%d..%d recuo=%d", arrays ? "arr" : "elem", cur_tex, qw, umin, umax, half);
   seam_on = 1; return 1;
 }
-/* Alinhamento das pecas 2D a pixels inteiros do jogo. As pecas de paineis/caixas/molduras tem largura impar (199, 89, 17...) e sao centradas em coordenadas
-   inteiras, ou seja, ocupam posicoes de meio pixel do jogo; com a tela ampliada ~1,7x a linha de borda de 1 texel cai em fases diferentes em cada peca (largura/brilho
-   diferentes, degraus nos encontros). Arredondamos as duas bordas de cada quad (as pecas vizinhas compartilham a mesma borda, entao continuam encostadas; a largura
-   inteira se mantem). Troca-se so o array de vertices (copia, restaurado depois). */
-static int seam_vs; static uint8_t seam_vb[256 * 16];
-static void snap_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
-  seam_vs = 0;
-  if (cap_b71 || !cap_de1 || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || vp_sz > 4 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return;
-  if (!arrays && !ix) return;
-  int st = vp_st ? vp_st : vp_sz * 4; if (st > 16) return;
-  uint32_t vn[6]; uint32_t mx = 0;
+/* Emulacao exata de clamp-to-edge nas pecas 2D (v01.01rc11). O atlas nao tem margem replicada: nos pixels de borda de cada peca o filtro bilinear mistura o texel
+   transparente vizinho (alpha cai, aparece uma linha escura onde duas pecas translucidas se encontram; o RGB preto ja foi tratado pela dilatacao). Recuar as
+   coordenadas desloca o conteudo. Aqui o quad vira 3x3 sub-quads: no miolo o mapeamento e o original (linear, sem deslocamento) e nas faixas de meio texel das
+   bordas o U/V fica constante no centro do texel de borda, que e exatamente o que o clamp faria. So para quads 2D alinhados aos eixos, cor constante, sem
+   recorte nem espelho de textura em um eixo so (U e V sao conferidos vertice a vertice). Retorna 1 se desenhou. */
+static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  if (cap_b71 || cap_b50 || cap_b44 || !cap_de1 || !arr_tc || arr_col || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
+  if (!arrays && !ix) return 0;
+  uint32_t vn[6], mx = 0;
   for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
-  if (!arrays && mx >= 256) return;
-  uint32_t gb = arrays ? (uint32_t)first : 0, gc = arrays ? (uint32_t)n : mx + 1; if (gc > 256) return;
+  if (!arrays && mx >= 256) return 0;
   float mv[16]; glGetFloatv(0x0BA6, mv);
-  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) return;
-  float sx = mv[0] > 0.f ? 1.f : -1.f, sy = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
-  float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
-  for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); float vx = v[0] / 65536.f, vy = v[1] / 65536.f; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vy < y0) y0 = vy; if (vy > y1) y1 = vy; }
-  float qw = (x1 - x0) * 256.f, qh = (y1 - y0) * 256.f;
-  if (qw < 6.f || qh < 6.f || qw > 600.f || qh > 400.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return;
-  for (uint32_t k = 0; k < gc; k++) memcpy(seam_vb + k * st, (const uint8_t *)vp_p + (gb + k) * st, (size_t)st);
-  int changed = 0;
-  for (int k = 0; k < n; k++) { const int32_t *o = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); int32_t *d = (int32_t *)(seam_vb + (vn[k] - gb) * st);
-    float gx = tx + sx * (o[0] / 256.f), gy = ty + sy * (o[1] / 256.f);
-    float rx = floorf(gx + 0.5f), ry = floorf(gy + 0.5f);
-    if (fabsf(rx - gx) > 0.001f || fabsf(ry - gy) > 0.001f) { d[0] = (int32_t)lroundf((rx - tx) * sx * 256.f); d[1] = (int32_t)lroundf((ry - ty) * sy * 256.f); changed = 1; } }
-  if (!changed) return;
-  glVertexPointer(vp_sz, 0x140C, st, (const uint8_t *)seam_vb - gb * st);
-  seam_vs = 1;
-  { static int sn; if (sn++ < 3) log_printf("[patch] pecas 2D alinhadas a pixels inteiros do jogo (bordas sem degraus): tex=%u tam=(%.0fx%.0f)", cur_tex, qw, qh); }
+  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) return 0;
+  int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
+  int32_t X[6], Y[6]; int U[6], V[6];
+  int32_t x0 = 0x7fffffff, x1 = -0x7fffffff, y0 = 0x7fffffff, y1 = -0x7fffffff;
+  for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); const int16_t *t = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst);
+    X[k] = v[0]; Y[k] = v[1]; U[k] = t[0]; V[k] = t[1]; if (X[k] < x0) x0 = X[k]; if (X[k] > x1) x1 = X[k]; if (Y[k] < y0) y0 = Y[k]; if (Y[k] > y1) y1 = Y[k]; }
+  float qw = (x1 - x0) / 256.f, qh = (y1 - y0) / 256.f;
+  if (qw < 6.f || qh < 6.f || qw > 700.f || qh > 500.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
+  int umin = 32767, umax = -32768, vmin = 32767, vmax = -32768;
+  for (int k = 0; k < n; k++) { if (U[k] < umin) umin = U[k]; if (U[k] > umax) umax = U[k]; if (V[k] < vmin) vmin = V[k]; if (V[k] > vmax) vmax = V[k]; }
+  if (umax == umin || vmax == vmin) return 0;
+  /* quads das regras especificas (seam_tex_begin) ficam como estao */
+  int loadbar = tdim[cur_tex].w == 512 && tdim[cur_tex].h == 512 && umin == 12 && qh >= 60.f && qh <= 64.f && ((qw >= 198.f && qw <= 202.f && umax == 412) || (qw >= 87.f && qw <= 91.f && umax == 190));
+  int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
+  if (loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f)) return 0;
+  /* U depende so de X e V so de Y; descobre U/V nas duas bordas */
+  int U0 = 0, U1 = 0, V0 = 0, V1 = 0, hu0 = 0, hu1 = 0, hv0 = 0, hv1 = 0;
+  for (int k = 0; k < n; k++) {
+    if (X[k] == x0) { if (hu0 && U[k] != U0) return 0; U0 = U[k]; hu0 = 1; } else if (X[k] == x1) { if (hu1 && U[k] != U1) return 0; U1 = U[k]; hu1 = 1; } else return 0;
+    if (Y[k] == y0) { if (hv0 && V[k] != V0) return 0; V0 = V[k]; hv0 = 1; } else if (Y[k] == y1) { if (hv1 && V[k] != V1) return 0; V1 = V[k]; hv1 = 1; } else return 0; }
+  if (!hu0 || !hu1 || !hv0 || !hv1 || U0 == U1 || V0 == V1) return 0;
+  float tg[16]; glGetFloatv(0x0BA8, tg);
+  float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
+  if (su <= 0.f || sv <= 0.f || fabsf(tg[1]) > 1e-6f || fabsf(tg[4]) > 1e-6f) return 0;
+  float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos */
+  if (spu < 4.f || spv < 4.f || qw / spu < 0.25f || qw / spu > 4.f || qh / spv < 0.25f || qh / spv > 4.f) return 0;
+  float hu = 0.5f / su, hv = 0.5f / sv;                       /* meio texel em unidades de coordenada */
+  float du = U1 > U0 ? hu : -hu, dv = V1 > V0 ? hv : -hv;
+  float bx = 0.5f * (float)(x1 - x0) / spu, by = 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
+  int32_t PX[4] = { x0, (int32_t)lroundf((float)x0 + bx), (int32_t)lroundf((float)x1 - bx), x1 }, PY[4] = { y0, (int32_t)lroundf((float)y0 + by), (int32_t)lroundf((float)y1 - by), y1 };
+  float TU[4] = { (float)U0 + du, (float)U0 + du, (float)U1 - du, (float)U1 - du }, TV[4] = { (float)V0 + dv, (float)V0 + dv, (float)V1 - dv, (float)V1 - dv };
+  static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54]; static int ib_ok;
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vb[j * 4 + i][0] = PX[i]; vb[j * 4 + i][1] = PY[j]; tb[j * 4 + i][0] = TU[i]; tb[j * 4 + i][1] = TV[j]; }
+  if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c++] = a; ib[c++] = b; ib[c++] = d; ib[c++] = b; ib[c++] = e; ib[c++] = d; } ib_ok = 1; }
+  /* a ordem dos triangulos acima e anti-horaria em X para a direita/Y para cima; sem cull ligado (cap_b44) a ordem nao importa */
+  glVertexPointer(2, 0x140C, 8, vb); glTexCoordPointer(2, 0x1406, 8, tb);
+  { PROF_BEGIN; glDrawElements(4, 54, 0x1403, ib); PROF_END(P_DRAW); }
+  glVertexPointer(vp_sz, vp_t, vp_st, vp_p); glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
+  { static uint32_t seen[96]; static int ns; uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(umin * 31 + vmin * 7 + umax * 3 + vmax);
+    int dup = 0; for (int k = 0; k < ns; k++) if (seen[k] == h) { dup = 1; break; }
+    if (!dup && ns < 96) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d faixa=%.2f,%.2f texel", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, 0.5f, 0.5f); } }
+  return 1;
 }
-static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
-  snap_begin(m, n, arrays, first, ix);
-  return seam_tex_begin(m, n, arrays, first, ix);
-}
-static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } if (seam_vs) { glVertexPointer(vp_sz, vp_t, vp_st, vp_p); seam_vs = 0; } }
+static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
+static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++; bg_add(m, n);
   ld.m = m; ld.n = n; ld.t = t; ld.i = i; ld.vp = vp_p; ld.np = np_p; ld.tp = tp_p; ld.cp = cp_p; ld.vst = vp_st; ld.vsz = vp_sz; ld.vty = vp_t; ld.skipped = 0; ld.maxidx = 0;
@@ -572,16 +561,18 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
   int tmf = texmat_fix_begin();
-  seam_begin(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
-  { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
-  seam_end();
+  if (!clamp_quad_draw(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0)) {
+    seam_begin(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
+    { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
+    seam_end();
+  }
   texmat_fix_end(tmf);
   if (hf == 2) glPopMatrix();
   if (nrm_off) glEnableClientState(0x8075);
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); if (!clamp_quad_draw(m, n, 1, f, 0)) { seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); } }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
