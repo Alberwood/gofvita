@@ -531,11 +531,11 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   glVertexPointer(2, 0x140C, 8, vb); glTexCoordPointer(2, 0x1406, 8, tb);
   { PROF_BEGIN; glDrawElements(4, 54, 0x1403, ib); PROF_END(P_DRAW); }
   glVertexPointer(vp_sz, vp_t, vp_st, vp_p); glTexCoordPointer(tp_sz, tp_t, tp_st, tp_p);
-  { static uint32_t seen[200]; static int ns; float sxm = mv[0] > 0.f ? 1.f : -1.f, sym = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
+  { static uint32_t seen[400]; static int ns; float sxm = mv[0] > 0.f ? 1.f : -1.f, sym = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
     float gxa = tx + sxm * (x0 / 256.f), gxb = tx + sxm * (x1 / 256.f), gya = ty + sym * (y0 / 256.f), gyb = ty + sym * (y1 / 256.f);
     uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(umin * 31 + vmin * 7 + umax * 3 + vmax) ^ (uint32_t)(int)(gxa * 4.f) * 77u ^ (uint32_t)(int)(gya * 4.f) * 131u;
     int dup = 0; for (int k = 0; k < ns; k++) if (seen[k] == h) { dup = 1; break; }
-    if (!dup && ns < 200) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d pos x=%.2f..%.2f y=%.2f..%.2f espelho=%d,%d", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, gxa < gxb ? gxa : gxb, gxa < gxb ? gxb : gxa, gya < gyb ? gya : gyb, gya < gyb ? gyb : gya, sxm < 0.f, sym < 0.f); } }
+    if (!dup && ns < 400 && !(qw > 15.5f && qw < 16.5f && qh > 15.5f && qh < 16.5f)) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d pos x=%.2f..%.2f y=%.2f..%.2f espelho=%d,%d", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, gxa < gxb ? gxa : gxb, gxa < gxb ? gxb : gxa, gya < gyb ? gya : gyb, gya < gyb ? gyb : gya, sxm < 0.f, sym < 0.f); } }
   return 1;
 }
 static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
