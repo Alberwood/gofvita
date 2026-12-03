@@ -515,21 +515,24 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   for (int k = 0; k < n; k++) {
     if (X[k] == x0) { if (hu0 && U[k] != U0) return 0; U0 = U[k]; hu0 = 1; } else if (X[k] == x1) { if (hu1 && U[k] != U1) return 0; U1 = U[k]; hu1 = 1; } else return 0;
     if (Y[k] == y0) { if (hv0 && V[k] != V0) return 0; V0 = V[k]; hv0 = 1; } else if (Y[k] == y1) { if (hv1 && V[k] != V1) return 0; V1 = V[k]; hv1 = 1; } else return 0; }
-  if (!hu0 || !hu1 || !hv0 || !hv1 || U0 == U1 || V0 == V1) return 0;
+  if (!hu0 || !hu1 || !hv0 || !hv1 || (U0 == U1 && V0 == V1)) return 0;
   float tg[16]; glGetFloatv(0x0BA8, tg);
   float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
   if (su <= 0.f || sv <= 0.f || fabsf(tg[1]) > 1e-6f || fabsf(tg[4]) > 1e-6f) return 0;
-  float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos */
-  if (spu < 0.9f || spv < 0.9f) return 0;
+  float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos (0 = U/V constante) */
+  int cu = (U0 == U1), cv = (V0 == V1);
+  if ((!cu && spu < 0.9f) || (!cv && spv < 0.9f)) return 0;
+  /* eixo com poucos texels esticados sobre muitos pixels (faixa reta das bordas, ex. 398x23): o clamp vale do mesmo jeito; so as razoes absurdas de eixo com >= 4 texels saem */
   if ((spu >= 4.f && (qw / spu < 0.25f || qw / spu > 4.f)) || (spv >= 4.f && (qh / spv < 0.25f || qh / spv > 4.f))) return 0;
-  if (!thin && (spu < 4.f || spv < 4.f)) return 0;
   float hu = 0.5f / su, hv = 0.5f / sv;                       /* meio texel em unidades de coordenada */
   float du = U1 > U0 ? hu : -hu, dv = V1 > V0 ? hv : -hv;
-  float bx = 0.5f * (float)(x1 - x0) / spu, by = 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
+  float bx = cu ? 0.f : 0.5f * (float)(x1 - x0) / spu, by = cv ? 0.f : 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
   int32_t PX[4] = { x0, (int32_t)lroundf((float)x0 + bx), (int32_t)lroundf((float)x1 - bx), x1 }, PY[4] = { y0, (int32_t)lroundf((float)y0 + by), (int32_t)lroundf((float)y1 - by), y1 };
   float TU[4] = { (float)U0 + du, (float)U0 + du, (float)U1 - du, (float)U1 - du }, TV[4] = { (float)V0 + dv, (float)V0 + dv, (float)V1 - dv, (float)V1 - dv };
-  if (spu <= 1.05f) TU[0] = TU[1] = TU[2] = TU[3] = 0.5f * ((float)U0 + (float)U1);   /* um texel so: tudo no centro dele */
-  if (spv <= 1.05f) TV[0] = TV[1] = TV[2] = TV[3] = 0.5f * ((float)V0 + (float)V1);
+  if (cu) TU[0] = TU[1] = TU[2] = TU[3] = (float)U0;
+  if (cv) TV[0] = TV[1] = TV[2] = TV[3] = (float)V0;
+  if (spu <= 1.05f && !cu) TU[0] = TU[1] = TU[2] = TU[3] = 0.5f * ((float)U0 + (float)U1);   /* um texel so: tudo no centro dele */
+  if (spv <= 1.05f && !cv) TV[0] = TV[1] = TV[2] = TV[3] = 0.5f * ((float)V0 + (float)V1);
   static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54]; static int ib_ok;
   for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vb[j * 4 + i][0] = PX[i]; vb[j * 4 + i][1] = PY[j]; tb[j * 4 + i][0] = TU[i]; tb[j * 4 + i][1] = TV[j]; }
   if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c++] = a; ib[c++] = b; ib[c++] = d; ib[c++] = b; ib[c++] = e; ib[c++] = d; } ib_ok = 1; }
@@ -543,6 +546,24 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
     int dup = 0; for (int k = 0; k < ns; k++) if (seen[k] == h) { dup = 1; break; }
     if (!dup && ns < 400 && !(qw > 15.5f && qw < 16.5f && qh > 15.5f && qh < 16.5f)) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] %stex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d pos x=%.2f..%.2f y=%.2f..%.2f espelho=%d,%d", thin ? "fina " : "", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, gxa < gxb ? gxa : gxb, gxa < gxb ? gxb : gxa, gya < gyb ? gya : gyb, gya < gyb ? gyb : gya, sxm < 0.f, sym < 0.f); } }
   return 1;
+}
+/* diagnostico (so Depuracao): quads 2D grandes ou finos que o clamp nao tratou, com o motivo provavel */
+static void clamp_reject_log(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  if (!g_cfg.debug || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w || (!arrays && !ix)) return;
+  uint32_t vn[6], mx = 0; for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
+  if (!arrays && mx >= 256) return;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f) return;
+  int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
+  int32_t x0 = 0x7fffffff, x1 = -0x7fffffff, y0 = 0x7fffffff, y1 = -0x7fffffff; int um = 32767, uM = -32768, vm = 32767, vM = -32768;
+  for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); const int16_t *t = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst);
+    if (v[0] < x0) x0 = v[0]; if (v[0] > x1) x1 = v[0]; if (v[1] < y0) y0 = v[1]; if (v[1] > y1) y1 = v[1]; if (t[0] < um) um = t[0]; if (t[0] > uM) uM = t[0]; if (t[1] < vm) vm = t[1]; if (t[1] > vM) vM = t[1]; }
+  float qw = (x1 - x0) / 256.f, qh = (y1 - y0) / 256.f;
+  if ((qw < 20.f && qh < 20.f) || (qw > 15.5f && qw < 16.5f && qh > 15.5f && qh < 16.5f)) return;
+  static uint32_t seen[150]; static int ns; uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(um * 31 + vm * 7 + uM * 3 + vM) ^ (uint32_t)(int)(((mv[12] * 65536.f) + x0 / 256.f) * 4.f) * 77u ^ (uint32_t)(int)(((mv[13] * 65536.f) + y0 / 256.f) * 4.f) * 131u;
+  for (int k = 0; k < ns; k++) if (seen[k] == h) return;
+  if (ns >= 150) return; seen[ns++] = h;
+  log_printf("[clamp-nao] tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71);
 }
 static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
 static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
@@ -570,6 +591,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   if (nrm_off) glDisableClientState(0x8075);
   int tmf = texmat_fix_begin();
   if (!clamp_quad_draw(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0)) {
+    clamp_reject_log(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
     seam_begin(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
     { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
     seam_end();
@@ -580,7 +602,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); if (!clamp_quad_draw(m, n, 1, f, 0)) { seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); } }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); if (!clamp_quad_draw(m, n, 1, f, 0)) { clamp_reject_log(m, n, 1, f, 0); seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); } }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
