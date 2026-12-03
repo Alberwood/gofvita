@@ -486,14 +486,16 @@ static int seam_tex_begin(GLenum m, GLsizei n, int arrays, int first, const uint
    coordenadas desloca o conteudo. Aqui o quad vira 3x3 sub-quads: no miolo o mapeamento e o original (linear, sem deslocamento) e nas faixas de meio texel das
    bordas o U/V fica constante no centro do texel de borda, que e exatamente o que o clamp faria. So para quads 2D alinhados aos eixos, cor constante, sem
    recorte nem espelho de textura em um eixo so (U e V sao conferidos vertice a vertice). Retorna 1 se desenhou. */
+static int clamp_why;
+#define CLR(k) do { clamp_why = (k); return 0; } while (0)
 static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
-  if (cap_b71 || cap_b50 || !cap_de1 || !arr_tc || arr_col || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) return 0;
-  if (!arrays && !ix) return 0;
+  if (cap_b71 || cap_b50 || !cap_de1 || !arr_tc || arr_col || !((m == 4 && n == 6) || (m == 5 && n == 4)) || vp_t != 0x140C || !vp_p || vp_sz < 2 || !tp_p || tp_t != 0x1402 || tp_sz != 2 || cur_tex >= TDIM_N || !tdim[cur_tex].w) CLR(1);
+  if (!arrays && !ix) CLR(2);
   uint32_t vn[6], mx = 0;
   for (int k = 0; k < n; k++) { vn[k] = arrays ? (uint32_t)(first + k) : ix[k]; if (vn[k] > mx) mx = vn[k]; }
-  if (!arrays && mx >= 256) return 0;
+  if (!arrays && mx >= 256) CLR(3);
   float mv[16]; glGetFloatv(0x0BA6, mv);
-  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) return 0;
+  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) CLR(4);
   int st = vp_st ? vp_st : vp_sz * 4, tst = tp_st ? tp_st : 4;
   int32_t X[6], Y[6]; int U[6], V[6];
   int32_t x0 = 0x7fffffff, x1 = -0x7fffffff, y0 = 0x7fffffff, y1 = -0x7fffffff;
@@ -502,29 +504,29 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   float qw = (x1 - x0) / 256.f, qh = (y1 - y0) / 256.f;
   /* linhas finas (faixas retas das bordas: 1..5 px de um lado, >= 20 px do outro) tambem entram: sem o clamp elas ficavam 1 px fora da peca de canto */
   int thin = (qw >= 20.f && qh >= 1.f && qh < 6.f) || (qh >= 20.f && qw >= 1.f && qw < 6.f);
-  if ((!thin && (qw < 6.f || qh < 6.f)) || qw > 700.f || qh > 500.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
+  if ((!thin && (qw < 6.f || qh < 6.f)) || qw > 700.f || qh > 500.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) CLR(5);
   int umin = 32767, umax = -32768, vmin = 32767, vmax = -32768;
   for (int k = 0; k < n; k++) { if (U[k] < umin) umin = U[k]; if (U[k] > umax) umax = U[k]; if (V[k] < vmin) vmin = V[k]; if (V[k] > vmax) vmax = V[k]; }
-  if (umax == umin || vmax == vmin) return 0;
+  if (umax == umin || vmax == vmin) CLR(6);
   /* quads das regras especificas (seam_tex_begin) ficam como estao */
   int loadbar = tdim[cur_tex].w == 512 && tdim[cur_tex].h == 512 && umin == 12 && qh >= 60.f && qh <= 64.f && ((qw >= 198.f && qw <= 202.f && umax == 412) || (qw >= 87.f && qw <= 91.f && umax == 190));
   int starbg = tdim[cur_tex].w == 1024 && tdim[cur_tex].h == 1024 && qw >= 238.f && qw <= 242.f && qh >= 158.f && qh <= 162.f && vmin == 1 && vmax == 161 && ((umin == 1 && umax == 241) || (umin == 243 && umax == 483));
-  if (loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f)) return 0;
+  if (loadbar || starbg || (g_ios_v116 && qw >= 112.f && qw <= 128.f)) CLR(7);
   /* U depende so de X e V so de Y; descobre U/V nas duas bordas */
   int U0 = 0, U1 = 0, V0 = 0, V1 = 0, hu0 = 0, hu1 = 0, hv0 = 0, hv1 = 0;
   for (int k = 0; k < n; k++) {
-    if (X[k] == x0) { if (hu0 && U[k] != U0) return 0; U0 = U[k]; hu0 = 1; } else if (X[k] == x1) { if (hu1 && U[k] != U1) return 0; U1 = U[k]; hu1 = 1; } else return 0;
-    if (Y[k] == y0) { if (hv0 && V[k] != V0) return 0; V0 = V[k]; hv0 = 1; } else if (Y[k] == y1) { if (hv1 && V[k] != V1) return 0; V1 = V[k]; hv1 = 1; } else return 0; }
-  if (!hu0 || !hu1 || !hv0 || !hv1 || (U0 == U1 && V0 == V1)) return 0;
+    if (X[k] == x0) { if (hu0 && U[k] != U0) CLR(8); U0 = U[k]; hu0 = 1; } else if (X[k] == x1) { if (hu1 && U[k] != U1) CLR(9); U1 = U[k]; hu1 = 1; } else CLR(10);
+    if (Y[k] == y0) { if (hv0 && V[k] != V0) CLR(11); V0 = V[k]; hv0 = 1; } else if (Y[k] == y1) { if (hv1 && V[k] != V1) CLR(12); V1 = V[k]; hv1 = 1; } else CLR(13); }
+  if (!hu0 || !hu1 || !hv0 || !hv1 || (U0 == U1 && V0 == V1)) CLR(14);
   float tg[16]; glGetFloatv(0x0BA8, tg);
   float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
-  if (su <= 0.f || sv <= 0.f || fabsf(tg[1]) > 1e-6f || fabsf(tg[4]) > 1e-6f) return 0;
+  if (su <= 0.f || sv <= 0.f || fabsf(tg[1]) > 1e-6f || fabsf(tg[4]) > 1e-6f) CLR(15);
   float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos (0 = U/V constante) */
   int cu = (U0 == U1), cv = (V0 == V1);
-  if ((!cu && spu < 0.9f) || (!cv && spv < 0.9f)) return 0;
+  if ((!cu && spu < 0.9f) || (!cv && spv < 0.9f)) CLR(16);
   /* pecas esticadas (faixas retas das bordas, ex. 398x23 com 11 texels) tambem valem; so sai quem usa coordenadas fora da textura (repeticao/mosaico) */
   { float nu0 = (float)(U0 < U1 ? U0 : U1) * fabsf(tg[0]), nu1 = (float)(U0 < U1 ? U1 : U0) * fabsf(tg[0]), nv0 = (float)(V0 < V1 ? V0 : V1) * fabsf(tg[5]), nv1 = (float)(V0 < V1 ? V1 : V0) * fabsf(tg[5]);
-    if (nu0 < 0.f || nv0 < 0.f || nu1 > 1.0001f || nv1 > 1.0001f) return 0; }
+    if (nu0 < 0.f || nv0 < 0.f || nu1 > 1.0001f || nv1 > 1.0001f) CLR(17); }
   float hu = 0.5f / su, hv = 0.5f / sv;                       /* meio texel em unidades de coordenada */
   float du = U1 > U0 ? hu : -hu, dv = V1 > V0 ? hv : -hv;
   float bx = cu ? 0.f : 0.5f * (float)(x1 - x0) / spu, by = cv ? 0.f : 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
@@ -536,7 +538,7 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   if (spv <= 1.05f && !cv) TV[0] = TV[1] = TV[2] = TV[3] = 0.5f * ((float)V0 + (float)V1);
   /* orientacao do desenho original (cull ligado): area do primeiro triangulo em coordenadas do vertice */
   float area = (float)(X[1] - X[0]) * (float)(Y[2] - Y[0]) - (float)(X[2] - X[0]) * (float)(Y[1] - Y[0]);
-  if (area == 0.f) return 0;
+  if (area == 0.f) CLR(18);
   static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54], ibn[54]; static int ib_ok;
   for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vb[j * 4 + i][0] = PX[i]; vb[j * 4 + i][1] = PY[j]; tb[j * 4 + i][0] = TU[i]; tb[j * 4 + i][1] = TV[j]; }
   if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c] = a; ib[c + 1] = b; ib[c + 2] = d; ib[c + 3] = b; ib[c + 4] = e; ib[c + 5] = d; ibn[c] = a; ibn[c + 1] = d; ibn[c + 2] = b; ibn[c + 3] = b; ibn[c + 4] = d; ibn[c + 5] = e; c += 6; } ib_ok = 1; }
@@ -567,7 +569,7 @@ static void clamp_reject_log(GLenum m, GLsizei n, int arrays, int first, const u
   static uint32_t seen[150]; static int ns; uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(um * 31 + vm * 7 + uM * 3 + vM) ^ (uint32_t)(int)(((mv[12] * 65536.f) + x0 / 256.f) * 4.f) * 77u ^ (uint32_t)(int)(((mv[13] * 65536.f) + y0 / 256.f) * 4.f) * 131u;
   for (int k = 0; k < ns; k++) if (seen[k] == h) return;
   if (ns >= 150) return; seen[ns++] = h;
-  log_printf("[clamp-nao] tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71);
+  log_printf("[clamp-nao] motivo=%d tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d tex2d=%d", clamp_why, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71, cap_de1);
 }
 static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
 static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
