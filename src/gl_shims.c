@@ -500,7 +500,9 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   for (int k = 0; k < n; k++) { const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vn[k] * st); const int16_t *t = (const int16_t *)((const uint8_t *)tp_p + vn[k] * tst);
     X[k] = v[0]; Y[k] = v[1]; U[k] = t[0]; V[k] = t[1]; if (X[k] < x0) x0 = X[k]; if (X[k] > x1) x1 = X[k]; if (Y[k] < y0) y0 = Y[k]; if (Y[k] > y1) y1 = Y[k]; }
   float qw = (x1 - x0) / 256.f, qh = (y1 - y0) / 256.f;
-  if (qw < 6.f || qh < 6.f || qw > 700.f || qh > 500.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
+  /* linhas finas (faixas retas das bordas: 1..5 px de um lado, >= 20 px do outro) tambem entram: sem o clamp elas ficavam 1 px fora da peca de canto */
+  int thin = (qw >= 20.f && qh >= 1.f && qh < 6.f) || (qh >= 20.f && qw >= 1.f && qw < 6.f);
+  if ((!thin && (qw < 6.f || qh < 6.f)) || qw > 700.f || qh > 500.f || (qh >= 13.5f && qh <= 14.5f && qw <= 20.f)) return 0;
   int umin = 32767, umax = -32768, vmin = 32767, vmax = -32768;
   for (int k = 0; k < n; k++) { if (U[k] < umin) umin = U[k]; if (U[k] > umax) umax = U[k]; if (V[k] < vmin) vmin = V[k]; if (V[k] > vmax) vmax = V[k]; }
   if (umax == umin || vmax == vmin) return 0;
@@ -518,12 +520,16 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
   float su = fabsf(tg[0]) * (float)tdim[cur_tex].w, sv = fabsf(tg[5]) * (float)tdim[cur_tex].h;
   if (su <= 0.f || sv <= 0.f || fabsf(tg[1]) > 1e-6f || fabsf(tg[4]) > 1e-6f) return 0;
   float spu = fabsf((float)(U1 - U0)) * su, spv = fabsf((float)(V1 - V0)) * sv;   /* texels cobertos */
-  if (spu < 4.f || spv < 4.f || qw / spu < 0.25f || qw / spu > 4.f || qh / spv < 0.25f || qh / spv > 4.f) return 0;
+  if (spu < 0.9f || spv < 0.9f) return 0;
+  if ((spu >= 4.f && (qw / spu < 0.25f || qw / spu > 4.f)) || (spv >= 4.f && (qh / spv < 0.25f || qh / spv > 4.f))) return 0;
+  if (!thin && (spu < 4.f || spv < 4.f)) return 0;
   float hu = 0.5f / su, hv = 0.5f / sv;                       /* meio texel em unidades de coordenada */
   float du = U1 > U0 ? hu : -hu, dv = V1 > V0 ? hv : -hv;
   float bx = 0.5f * (float)(x1 - x0) / spu, by = 0.5f * (float)(y1 - y0) / spv;   /* meio texel em unidades de vertice */
   int32_t PX[4] = { x0, (int32_t)lroundf((float)x0 + bx), (int32_t)lroundf((float)x1 - bx), x1 }, PY[4] = { y0, (int32_t)lroundf((float)y0 + by), (int32_t)lroundf((float)y1 - by), y1 };
   float TU[4] = { (float)U0 + du, (float)U0 + du, (float)U1 - du, (float)U1 - du }, TV[4] = { (float)V0 + dv, (float)V0 + dv, (float)V1 - dv, (float)V1 - dv };
+  if (spu <= 1.05f) TU[0] = TU[1] = TU[2] = TU[3] = 0.5f * ((float)U0 + (float)U1);   /* um texel so: tudo no centro dele */
+  if (spv <= 1.05f) TV[0] = TV[1] = TV[2] = TV[3] = 0.5f * ((float)V0 + (float)V1);
   static int32_t vb[16][2]; static float tb[16][2]; static uint16_t ib[54]; static int ib_ok;
   for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { vb[j * 4 + i][0] = PX[i]; vb[j * 4 + i][1] = PY[j]; tb[j * 4 + i][0] = TU[i]; tb[j * 4 + i][1] = TV[j]; }
   if (!ib_ok) { int c = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { uint16_t a = (uint16_t)(j * 4 + i), b = a + 1, d = a + 4, e = d + 1; ib[c++] = a; ib[c++] = b; ib[c++] = d; ib[c++] = b; ib[c++] = e; ib[c++] = d; } ib_ok = 1; }
@@ -535,7 +541,7 @@ static int clamp_quad_draw(GLenum m, GLsizei n, int arrays, int first, const uin
     float gxa = tx + sxm * (x0 / 256.f), gxb = tx + sxm * (x1 / 256.f), gya = ty + sym * (y0 / 256.f), gyb = ty + sym * (y1 / 256.f);
     uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(umin * 31 + vmin * 7 + umax * 3 + vmax) ^ (uint32_t)(int)(gxa * 4.f) * 77u ^ (uint32_t)(int)(gya * 4.f) * 131u;
     int dup = 0; for (int k = 0; k < ns; k++) if (seen[k] == h) { dup = 1; break; }
-    if (!dup && ns < 400 && !(qw > 15.5f && qw < 16.5f && qh > 15.5f && qh < 16.5f)) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] tex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d pos x=%.2f..%.2f y=%.2f..%.2f espelho=%d,%d", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, gxa < gxb ? gxa : gxb, gxa < gxb ? gxb : gxa, gya < gyb ? gya : gyb, gya < gyb ? gyb : gya, sxm < 0.f, sym < 0.f); } }
+    if (!dup && ns < 400 && !(qw > 15.5f && qw < 16.5f && qh > 15.5f && qh < 16.5f)) { seen[ns++] = h; if (g_cfg.debug) log_printf("[clamp] %stex=%u (%ux%u) tam=(%.0fx%.0f) u=%d..%d v=%d..%d pos x=%.2f..%.2f y=%.2f..%.2f espelho=%d,%d", thin ? "fina " : "", cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, qw, qh, U0, U1, V0, V1, gxa < gxb ? gxa : gxb, gxa < gxb ? gxb : gxa, gya < gyb ? gya : gyb, gya < gyb ? gyb : gya, sxm < 0.f, sym < 0.f); } }
   return 1;
 }
 static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
