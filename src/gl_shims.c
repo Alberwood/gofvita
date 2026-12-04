@@ -571,6 +571,36 @@ static void clamp_reject_log(GLenum m, GLsizei n, int arrays, int first, const u
   if (ns >= 150) return; seen[ns++] = h;
   log_printf("[clamp-nao] motivo=%d pos=(%.2f,%.2f) cor=%.2f,%.2f,%.2f,%.2f tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d tex2d=%d", clamp_why, mv[12] * 65536.f + (mv[0] > 0 ? x0 : -x1) / 256.f, mv[13] * 65536.f + (mv[5] > 0 ? y0 : -y1) / 256.f, cur_col[0] / 65536.f, cur_col[1] / 65536.f, cur_col[2] / 65536.f, cur_col[3] / 65536.f, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71, cap_de1);
 }
+/* Linhas GL 2D alinhadas aos eixos (bordas dos paineis, caixas, barras) viram quads de 1 pixel do jogo (v01.01rc19). O jogo desenha essas linhas com GL_LINES de 1 px em
+   coordenadas inteiras, e a regra de rasterizacao do iOS escolhe: linha horizontal em Y -> linha de pixels Y-1, colunas [x1,x2); linha vertical em X -> coluna X, linhas
+   [y1,y2) (confere com as pecas de canto 11x23, cuja linha de borda fica nas linhas 48/284 e colunas 30/449). Na Vita a linha de 1 px de tela, em fronteira de pixel
+   a 1,7x, caia 1 px fora do arco; como quad de 1 pixel do jogo ela cobre exatamente a mesma faixa do arco. GL_LINES (n=2) e GL_LINE_LOOP (n=4, retangulo). */
+static int line_as_quad(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  if (!((m == 1 && n == 2) || (m == 2 && n == 4)) || cap_b71 || cap_de1 || arr_col || vp_t != 0x140C || !vp_p || vp_sz < 2 || (!arrays && !ix)) return 0;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  if (fabsf(fabsf(mv[0] * 65536.f) - 256.f) > 2.f || fabsf(fabsf(mv[5] * 65536.f) - 256.f) > 2.f || fabsf(mv[1] * 65536.f) > 2.f || fabsf(mv[4] * 65536.f) > 2.f) return 0;
+  float sx = mv[0] > 0.f ? 1.f : -1.f, sy = mv[5] > 0.f ? 1.f : -1.f, tx = mv[12] * 65536.f, ty = mv[13] * 65536.f;
+  int st = vp_st ? vp_st : vp_sz * 4; float gx[4], gy[4];
+  for (int k = 0; k < n; k++) { uint32_t vi = arrays ? (uint32_t)(first + k) : ix[k]; if (!arrays && vi >= 4096) return 0; const int32_t *v = (const int32_t *)((const uint8_t *)vp_p + vi * st);
+    gx[k] = tx + sx * (v[0] / 256.f); gy[k] = ty + sy * (v[1] / 256.f); if (fabsf(gx[k] - floorf(gx[k] + 0.5f)) > 0.01f || fabsf(gy[k] - floorf(gy[k] + 0.5f)) > 0.01f) return 0; }
+  int ne = (m == 1) ? 1 : 4; float rx0[4], rx1[4], ry0[4], ry1[4];
+  for (int e = 0; e < ne; e++) { int a = e, b = (m == 1) ? 1 : (e + 1) % 4; float xa = floorf(gx[a] + 0.5f), xb = floorf(gx[b] + 0.5f), ya = floorf(gy[a] + 0.5f), yb = floorf(gy[b] + 0.5f);
+    if (ya == yb && xa != xb) { rx0[e] = xa < xb ? xa : xb; rx1[e] = xa < xb ? xb : xa; ry0[e] = ya - 1.f; ry1[e] = ya; }
+    else if (xa == xb && ya != yb) { rx0[e] = xa; rx1[e] = xa + 1.f; ry0[e] = ya < yb ? ya : yb; ry1[e] = ya < yb ? yb : ya; }
+    else return 0; }
+  static int32_t vb[24][2]; int nv = 0;
+  for (int e = 0; e < ne; e++) { int32_t X0 = (int32_t)lroundf((rx0[e] - tx) * sx * 256.f), X1 = (int32_t)lroundf((rx1[e] - tx) * sx * 256.f), Y0 = (int32_t)lroundf((ry0[e] - ty) * sy * 256.f), Y1 = (int32_t)lroundf((ry1[e] - ty) * sy * 256.f);
+    int32_t q[6][2] = { {X0, Y0}, {X1, Y0}, {X0, Y1}, {X1, Y0}, {X1, Y1}, {X0, Y1} }; for (int k = 0; k < 6; k++) { vb[nv][0] = q[k][0]; vb[nv][1] = q[k][1]; nv++; } }
+  if (cap_b44) glDisable(0xb44);
+  if (arr_tc) glDisableClientState(0x8078);
+  glVertexPointer(2, 0x140C, 8, vb);
+  glDrawArrays(4, 0, nv);
+  glVertexPointer(vp_sz, vp_t, vp_st, vp_p);
+  if (arr_tc) glEnableClientState(0x8078);
+  if (cap_b44) glEnable(0xb44);
+  { static int ln; if (ln++ < 4) log_printf("[patch] linhas GL 2D desenhadas como quads de 1 pixel do jogo (bordas alinhadas com as pecas de canto): modo=%x n=%d", m, (int)n); }
+  return 1;
+}
 /* diagnostico (so Depuracao): desenhos que nao sao triangulos (linhas/pontos), com a geometria em pixels do jogo */
 static void prim_log(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
   if (!g_cfg.debug || m == 4 || m == 5 || m == 6 || !vp_p) return;
@@ -610,7 +640,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   int nrm_off = (!exp_on[1]) && arr_nrm && !cap_b50;
   if (nrm_off) glDisableClientState(0x8075);
   int tmf = texmat_fix_begin();
-  if (!clamp_quad_draw(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0)) {
+  if (!line_as_quad(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0) && !clamp_quad_draw(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0)) {
     clamp_reject_log(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
     seam_begin(m, n, 0, 0, (t == 0x1403) ? (const uint16_t *)i : 0);
     { PROF_BEGIN; glDrawElements(m, n, t, i); PROF_END(P_DRAW); }
@@ -622,7 +652,7 @@ static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_d
   if (cpu) cpu_texcoords_end();
   if (step_active && dtn >= 1 && dtn <= 12) { char pth[64]; snprintf(pth, sizeof pth, "ux0:data/gof/logs/step_%02d.bmp", dtn); gl_shot_scaled(pth, 2); }
 }
-static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); if (!clamp_quad_draw(m, n, 1, f, 0)) { clamp_reject_log(m, n, 1, f, 0); seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); } }
+static void d_glDrawArrays(GLenum m, GLint f, GLsizei n) { g_draws++; bg_add(m, n); f_draws++; if (cap_b71) f_3d = 1; TR("[d] DrawArrays mode=%x first=%d n=%d", m, f, n); if (!line_as_quad(m, n, 1, f, 0) && !clamp_quad_draw(m, n, 1, f, 0)) { clamp_reject_log(m, n, 1, f, 0); seam_begin(m, n, 1, f, 0); glDrawArrays(m, f, n); seam_end(); } }
 void gl_experiment(int id) { if (id >= 0 && id < 3) { exp_on[id] ^= 1; log_printf("[in] experimento %d (0=depth-always 1=PARAR-de-desligar-normais-sem-luz 2=texcoords-na-CPU) = %d", id, exp_on[id]); } }
 static void d_glEnable(GLenum c) {
   TR("[s] Enable %x", c); if (c==0xb71) cap_b71=1; if (c==0xbe2) cap_be2=1; if (c==0xb44) cap_b44=1; if (c==0xb50) cap_b50=1; if (c==0xde1) cap_de1=1;
