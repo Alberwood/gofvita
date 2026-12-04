@@ -569,9 +569,23 @@ static void clamp_reject_log(GLenum m, GLsizei n, int arrays, int first, const u
   static uint32_t seen[150]; static int ns; uint32_t h = cur_tex * 2654435761u ^ (uint32_t)(int)qw * 40503u ^ (uint32_t)(int)qh * 9973u ^ (uint32_t)(um * 31 + vm * 7 + uM * 3 + vM) ^ (uint32_t)(int)(((mv[12] * 65536.f) + x0 / 256.f) * 4.f) * 77u ^ (uint32_t)(int)(((mv[13] * 65536.f) + y0 / 256.f) * 4.f) * 131u;
   for (int k = 0; k < ns; k++) if (seen[k] == h) return;
   if (ns >= 150) return; seen[ns++] = h;
-  log_printf("[clamp-nao] motivo=%d tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d tex2d=%d", clamp_why, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71, cap_de1);
+  log_printf("[clamp-nao] motivo=%d pos=(%.2f,%.2f) cor=%.2f,%.2f,%.2f,%.2f tex=%u (%ux%u) m=%x n=%d tam=(%.0fx%.0f) u=%d..%d v=%d..%d cor=%d cull=%d luz=%d depth=%d tex2d=%d", clamp_why, mv[12] * 65536.f + (mv[0] > 0 ? x0 : -x1) / 256.f, mv[13] * 65536.f + (mv[5] > 0 ? y0 : -y1) / 256.f, cur_col[0] / 65536.f, cur_col[1] / 65536.f, cur_col[2] / 65536.f, cur_col[3] / 65536.f, cur_tex, tdim[cur_tex].w, tdim[cur_tex].h, m, (int)n, qw, qh, um, uM, vm, vM, arr_col, cap_b44, cap_b50, cap_b71, cap_de1);
 }
-static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { return seam_tex_begin(m, n, arrays, first, ix); }
+/* diagnostico (so Depuracao): desenhos que nao sao triangulos (linhas/pontos), com a geometria em pixels do jogo */
+static void prim_log(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) {
+  if (!g_cfg.debug || m == 4 || m == 5 || m == 6 || !vp_p) return;
+  static int cnt; static uint32_t seen[80]; static int ns; if (cnt > 400) return;
+  float mv[16]; glGetFloatv(0x0BA6, mv);
+  float tx = mv[12] * 65536.f, ty = mv[13] * 65536.f, sx = mv[0] * 65536.f / 256.f, sy = mv[5] * 65536.f / 256.f;
+  int st = vp_st ? vp_st : (vp_t == 0x140C ? 4 : vp_t == 0x1406 ? 4 : 2) * vp_sz; int k = n < 4 ? n : 4; float gx[4], gy[4]; uint32_t h = m * 131u + (uint32_t)n;
+  for (int i = 0; i < k; i++) { uint32_t vi = arrays ? (uint32_t)(first + i) : (ix ? ix[i] : (uint32_t)i); const uint8_t *q = (const uint8_t *)vp_p + vi * st; float a, b;
+    if (vp_t == 0x140C) { a = ((const int32_t *)q)[0] / 256.f; b = ((const int32_t *)q)[1] / 256.f; } else if (vp_t == 0x1406) { a = ((const float *)q)[0]; b = ((const float *)q)[1]; } else { a = ((const int16_t *)q)[0]; b = ((const int16_t *)q)[1]; }
+    gx[i] = tx + sx * a; gy[i] = ty + sy * b; h = h * 31u + (uint32_t)(int)(gx[i] * 2.f) * 7u + (uint32_t)(int)(gy[i] * 2.f); }
+  for (int i = 0; i < ns; i++) if (seen[i] == h) return;
+  if (ns < 80) seen[ns++] = h; cnt++;
+  log_printf("[prim] modo=%x n=%d tex=%u tex2d=%d tipo=%x cor=%.2f,%.2f,%.2f,%.2f v=(%.2f,%.2f)(%.2f,%.2f)(%.2f,%.2f)(%.2f,%.2f)", m, (int)n, cur_tex, cap_de1, vp_t, cur_col[0] / 65536.f, cur_col[1] / 65536.f, cur_col[2] / 65536.f, cur_col[3] / 65536.f, gx[0], gy[0], k > 1 ? gx[1] : 0.f, k > 1 ? gy[1] : 0.f, k > 2 ? gx[2] : 0.f, k > 2 ? gy[2] : 0.f, k > 3 ? gx[3] : 0.f, k > 3 ? gy[3] : 0.f);
+}
+static int seam_begin(GLenum m, GLsizei n, int arrays, int first, const uint16_t *ix) { prim_log(m, n, arrays, first, ix); return seam_tex_begin(m, n, arrays, first, ix); }
 static void seam_end(void) { if (seam_on) { glTexCoordPointer(seam_sz, seam_t, seam_st, seam_p); seam_on = 0; } }
 static void d_glDrawElements(GLenum m, GLsizei n, GLenum t, const void *i) { f_draws++; if (cap_b71) f_3d = 1;
   g_draws++; bg_add(m, n);
